@@ -1,0 +1,33 @@
+{
+  "entities": {
+    "scouting_data_2026": {
+      "title": "Match Scouting Record 2026",
+      "description": "FRC 2026 competition match scouting record collected by Team 7503 scouters.",
+      "type": "object",
+      "properties": {
+        "match_number": { "type": "string", "description": "Match identifier e.g. Q12 or 12" },
+        "team_number": { "type": "string", "description": "FRC Team Number e.g. 7503" },
+        "auto_moved": { "type": "boolean", "description": "Whether robot left start line in auton" },
+        "auto_climbed_lvl1": { "type": "boolean", "description": "Whether robot climbed level 1 in auton" },
+        "auto_picked_up_fuel": { "type": "boolean", "description": "Picked up fuel during auton" },
+        "auto_fuel_scored": { "type": "number", "description": "Fuel scored during auton" },
+        "teleop_climbed": { "type": "boolean", "description": "Climbed during teleop endgame" },
+        "teleop_fuel_scored": { "type": "number", "description": "Fuel scored during teleop" },
+        "driver_skill": { "type": "number", "description": "1-5 rating" },
+        "defense_rating": { "type": "number", "description": "1-5 rating" },
+        "playstyle": { "type": "string", "description": "Cycles, Feeds, or Defense" },
+        "ground_pickup": { "type": "boolean", "description": "Can pickup from ground" },
+        "outpost_pickup": { "type": "boolean", "description": "Can pickup from outpost" },
+        "is_disabled": { "type": "boolean", "description": "Whether robot broke down or got disabled" },
+        "comments": { "type": "string", "description": "Scouter notes" },
+        "overall_rating": { "type": "number", "description": "Calculated overall rating 0-100" },
+        "scouted_by": { "type": "string", "description": "Scouter name or device id" },
+        "timestamp": { "type": "number", "description": "Unix timestamp in ms" }
+      },
+      "required": ["match_number", "team_number", "overall_rating", "timestamp"]
+    }
+  },
+  "securityRules": {
+    "scouting_data_2026": "Allow public read and write for rapid pit & stand scouting collaboration during regional events."
+  }
+}
