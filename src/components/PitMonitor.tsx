@@ -119,32 +119,32 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
       {/* 1. TOP BANNER: Fixed header fetching from TBA */}
       <header 
         id="pit-monitor-header"
-        className="px-4 sm:px-6 py-3.5 rounded-2xl bg-slate-900/70 dark:bg-slate-900/70 light:bg-white border border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-sm shrink-0"
+        className="px-4 sm:px-6 py-3.5 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 shadow-xs shrink-0"
       >
         {/* Left: Radicubs Status */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md shadow-indigo-500/20 font-mono font-black text-sm">
+          <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20 font-mono font-black text-sm">
             7503
           </div>
 
           <div className="flex flex-col">
             <div className="flex items-center flex-wrap gap-2">
-              <h1 className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-slate-100 dark:text-slate-100 light:text-slate-900 flex items-center gap-2">
-                <span className="text-indigo-400">Radicubs 7503</span>
-                <span className="text-slate-600 dark:text-slate-600 light:text-slate-300">|</span>
-                <span className="text-slate-300 dark:text-slate-300 light:text-slate-700 font-medium">
-                  Current Rank: <strong className="text-emerald-400 font-mono font-bold">{rank}</strong>
+              <h1 className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span className="text-emerald-600 dark:text-emerald-400">Radicubs 7503</span>
+                <span className="text-slate-300 dark:text-slate-600">|</span>
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  Current Rank: <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">{rank}</strong>
                 </span>
-                <span className="text-slate-600 dark:text-slate-600 light:text-slate-300">|</span>
-                <span className="text-slate-300 dark:text-slate-300 light:text-slate-700 font-medium">
-                  Record: <strong className="text-slate-100 dark:text-slate-100 light:text-slate-900 font-mono">{recordStr}</strong>
+                <span className="text-slate-300 dark:text-slate-600">|</span>
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  Record: <strong className="text-slate-900 dark:text-slate-100 font-mono">{recordStr}</strong>
                 </span>
               </h1>
             </div>
-            <span className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
               <span>FIT District Farmersville Event 2026</span>
               <span>•</span>
-              <span className="text-emerald-400 font-medium">Live TBA Feed</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Live TBA Feed</span>
             </span>
           </div>
         </div>
@@ -152,14 +152,14 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
         {/* Right: Next Match & Local Time */}
         <div className="flex items-center gap-2.5 sm:gap-4">
           {nextMatchFor7503 && (
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 dark:bg-slate-950/60 light:bg-slate-100 border border-slate-800 dark:border-slate-800 light:border-slate-200 text-xs text-slate-200 dark:text-slate-200 light:text-slate-800 shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Next: <strong className="text-indigo-400 font-mono font-bold">Match Q{nextMatchFor7503.match_number}</strong></span>
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 shadow-xs">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Next: <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">Match Q{nextMatchFor7503.match_number}</strong></span>
             </div>
           )}
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 dark:bg-slate-950/60 light:bg-slate-100 border border-slate-800 dark:border-slate-800 light:border-slate-200 text-xs text-emerald-400 font-bold font-mono shadow-sm">
-            <Clock className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs text-emerald-600 dark:text-emerald-400 font-bold font-mono shadow-xs">
+            <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>{currentTime || 'LIVE'}</span>
           </div>
         </div>
@@ -169,13 +169,13 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-[560px]">
         
         {/* MAIN VIEW (Center/Left): 8 Columns on Desktop for 16:9 Display */}
-        <main className="lg:col-span-8 flex flex-col rounded-2xl bg-slate-900/60 dark:bg-slate-900/60 light:bg-white border border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 overflow-hidden shadow-sm">
+        <main className="lg:col-span-8 flex flex-col rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 overflow-hidden shadow-xs">
           
           {/* Stream Header Bar */}
-          <div className="px-4 py-3 bg-slate-950/80 dark:bg-slate-950/80 light:bg-slate-100 border-b border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 flex items-center justify-between">
+          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-100 dark:text-slate-100 light:text-slate-900">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
                 Live Event Webcast (Farmersville Field)
               </span>
             </div>
@@ -184,10 +184,10 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <button
                 id="toggle-stream-settings-btn"
                 onClick={() => setShowStreamSettings(prev => !prev)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-900 light:bg-white border border-slate-800 dark:border-slate-800 light:border-slate-300 text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-white text-xs flex items-center gap-1.5 transition-colors shadow-sm"
+                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-white text-xs flex items-center gap-1.5 transition-colors shadow-xs"
                 title="Change Stream Source"
               >
-                <Settings className="w-3.5 h-3.5 text-indigo-400" />
+                <Settings className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="hidden sm:inline font-medium">Stream URL</span>
               </button>
             </div>
@@ -195,17 +195,17 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
           {/* Stream URL Config Drawer */}
           {showStreamSettings && (
-            <div className="p-3 bg-slate-950 dark:bg-slate-950 light:bg-slate-50 border-b border-slate-800 dark:border-slate-800 light:border-slate-200 flex items-center gap-2">
+            <div className="p-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
               <input
                 type="text"
                 value={customStreamInput}
                 onChange={(e) => setCustomStreamInput(e.target.value)}
                 placeholder="Enter YouTube or Twitch livestream link..."
-                className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-900 light:bg-white border border-slate-800 dark:border-slate-800 light:border-slate-300 text-xs text-slate-100 dark:text-slate-100 light:text-slate-900 focus:outline-none focus:border-indigo-500"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
               />
               <button
                 onClick={handleApplyStream}
-                className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-500 transition-colors shadow-sm"
+                className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition-colors shadow-xs"
               >
                 Apply
               </button>
@@ -225,33 +225,33 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
             {/* Overlay badge */}
             <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-slate-800 text-[11px] text-slate-300 flex items-center gap-2 shadow-lg">
-              <Radio className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+              <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
               <span>TBA Webcast Feed • FIT District Farmersville</span>
             </div>
           </div>
 
           {/* Bottom Stream Status Strip */}
-          <div className="p-3.5 bg-slate-950/90 dark:bg-slate-950/90 light:bg-slate-50 border-t border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-3 text-slate-300 dark:text-slate-300 light:text-slate-700 font-medium">
-              <span>Host: <strong className="text-slate-100 dark:text-slate-100 light:text-slate-900">Farmersville High School</strong></span>
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3 text-slate-700 dark:text-slate-300 font-medium">
+              <span>Host: <strong className="text-slate-900 dark:text-slate-100">Farmersville High School</strong></span>
               <span>•</span>
-              <span>Division: <strong className="text-indigo-400">Texas District</strong></span>
+              <span>Division: <strong className="text-emerald-600 dark:text-emerald-400">Texas District</strong></span>
             </div>
-            <div className="flex items-center gap-2 text-slate-400 text-[11px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[11px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
               <span>Real-time Stand Scouting Updates Active</span>
             </div>
           </div>
         </main>
 
         {/* SIDEBAR (Right): 4 Columns on Desktop with Smooth Scrolling */}
-        <aside className="lg:col-span-4 flex flex-col rounded-2xl bg-slate-900/60 dark:bg-slate-900/60 light:bg-white border border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 overflow-hidden shadow-sm">
+        <aside className="lg:col-span-4 flex flex-col rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 overflow-hidden shadow-xs">
           
           {/* Leaderboard Header */}
-          <div className="p-3.5 bg-slate-950/80 dark:bg-slate-950/80 light:bg-slate-100 border-b border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 flex items-center justify-between">
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-400" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-100 dark:text-slate-100 light:text-slate-900">
+              <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
                 Live Pit Leaderboard
               </h2>
             </div>
@@ -260,11 +260,11 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <button
                 id="pause-scroll-btn"
                 onClick={() => setIsPaused(prev => !prev)}
-                className="px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 dark:bg-slate-900 light:bg-white border border-slate-800 dark:border-slate-800 light:border-slate-300 text-slate-300 dark:text-slate-300 light:text-slate-700 hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-white transition-colors"
               >
                 {isPaused ? '▶ Resume' : '⏸ Pause'}
               </button>
-              <span className="text-[11px] text-indigo-400 font-bold font-mono">
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold font-mono">
                 {sortedLeaderboard.length} TEAMS
               </span>
             </div>
@@ -272,12 +272,12 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
           {/* Scrolling Container with Framer Motion */}
           <div 
-            className="relative flex-1 overflow-hidden h-[480px] bg-slate-950/30 select-none"
+            className="relative flex-1 overflow-hidden h-[480px] bg-slate-50/50 dark:bg-slate-950/30 select-none"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             {scrollingItems.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500">
                 Loading team aggregates from Firestore...
               </div>
             ) : (
@@ -301,10 +301,10 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     <div
                       key={`${team.team_number}-${index}`}
                       onClick={() => onSelectTeam(team)}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer shadow-sm ${
+                      className={`p-3 rounded-xl border transition-all cursor-pointer shadow-xs ${
                         isRadicubs
-                          ? 'bg-indigo-950/40 border-indigo-500/60 ring-1 ring-indigo-500/30'
-                          : 'bg-slate-950/80 dark:bg-slate-950/80 light:bg-slate-50 border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 hover:border-slate-700'
+                          ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/60 ring-1 ring-emerald-500/30'
+                          : 'bg-white dark:bg-slate-950/80 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -312,26 +312,26 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                         <div className="flex items-center gap-2.5">
                           <span className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs ${
                             rankPos === 1 
-                              ? 'bg-amber-400/20 text-amber-400 border border-amber-400/40' 
+                              ? 'bg-amber-400/20 text-amber-600 dark:text-amber-400 border border-amber-400/40' 
                               : rankPos === 2
-                                ? 'bg-slate-300/20 text-slate-300 border border-slate-300/40'
+                                ? 'bg-slate-200 dark:bg-slate-300/20 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-300/40'
                                 : rankPos === 3
-                                  ? 'bg-orange-500/20 text-orange-400 border border-orange-500/40'
-                                  : 'bg-slate-900 text-slate-400 border border-slate-800'
+                                  ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border border-orange-500/40'
+                                  : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
                           }`}>
                             {rankPos}
                           </span>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-sm text-indigo-400 font-mono">
+                              <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 font-mono">
                                 #{team.team_number}
                               </span>
-                              <span className="text-slate-100 dark:text-slate-100 light:text-slate-900 text-xs font-semibold truncate max-w-[130px]">
+                              <span className="text-slate-900 dark:text-slate-100 text-xs font-semibold truncate max-w-[130px]">
                                 {team.team_name}
                               </span>
                             </div>
-                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
                               {team.dominant_playstyle} • {team.matches_scouted} scouted
                             </span>
                           </div>
@@ -340,12 +340,12 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                         {/* Overall Rating & Fuel */}
                         <div className="text-right">
                           <div className="flex items-baseline justify-end gap-1">
-                            <span className="text-lg font-black font-mono text-emerald-400">
+                            <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
                               {team.avg_overall_rating}
                             </span>
-                            <span className="text-[10px] text-slate-500 font-mono">pts</span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">pts</span>
                           </div>
-                          <span className="text-[10px] text-amber-400 font-bold block">
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold block">
                             ★ {team.avg_driver_skill} • {team.total_fuel_scored} fuel
                           </span>
                         </div>
@@ -357,12 +357,12 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             )}
 
             {/* Gradient Mask Top/Bottom for smooth scroll fade */}
-            <div className="pointer-events-none absolute top-0 inset-x-0 h-6 bg-gradient-to-b from-slate-950/80 to-transparent" />
-            <div className="pointer-events-none absolute bottom-0 inset-x-0 h-6 bg-gradient-to-t from-slate-950/80 to-transparent" />
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-6 bg-gradient-to-b from-white dark:from-slate-950/80 to-transparent" />
+            <div className="pointer-events-none absolute bottom-0 inset-x-0 h-6 bg-gradient-to-t from-white dark:from-slate-950/80 to-transparent" />
           </div>
 
           {/* Leaderboard Footer */}
-          <div className="p-2.5 bg-slate-950/80 dark:bg-slate-950/80 light:bg-slate-100 border-t border-slate-800/80 dark:border-slate-800/80 light:border-slate-200 text-[10px] text-slate-400 text-center">
+          <div className="p-2.5 bg-slate-50 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800/80 text-[10px] text-slate-500 dark:text-slate-400 text-center">
             Auto-scrolling telemetry • Hover card to freeze
           </div>
         </aside>

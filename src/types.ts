@@ -166,3 +166,74 @@ export interface TeamAggregatedStats {
   tba_rank?: number;
   tba_record?: string;
 }
+
+export type UserRole = 'admin' | 'strategist' | 'pit' | 'scouter' | 'pending';
+export type UserStatus = 'approved' | 'pending' | 'rejected';
+
+export const SUPER_ADMIN_EMAIL = 'adityabhatia280@gmail.com';
+
+export interface AppUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  role: UserRole;
+  status: UserStatus;
+  requestedRole?: UserRole;
+  createdAt: number;
+  lastLoginAt?: number;
+  approvedAt?: number;
+  approvedBy?: string;
+}
+
+export interface RolePermissionConfig {
+  canAccessScout: boolean;
+  canAccessPit: boolean;
+  canAccessStrategy: boolean;
+  canManagePermissions: boolean;
+  badgeLabel: string;
+  missionDescription: string;
+}
+
+export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
+  admin: {
+    canAccessScout: true,
+    canAccessPit: true,
+    canAccessStrategy: true,
+    canManagePermissions: true,
+    badgeLabel: 'Admin / Lead',
+    missionDescription: 'Full access: manage team roles, approve access, review strategy & pit telemetry.'
+  },
+  strategist: {
+    canAccessScout: true,
+    canAccessPit: true,
+    canAccessStrategy: true,
+    canManagePermissions: false,
+    badgeLabel: 'Strategist',
+    missionDescription: 'Full analytics access: match scouting, pit monitor, picklist ranking, and telemetry.'
+  },
+  pit: {
+    canAccessScout: false,
+    canAccessPit: true,
+    canAccessStrategy: false,
+    canManagePermissions: false,
+    badgeLabel: 'Pit Crew',
+    missionDescription: 'Pit Station: real-time event webcast, live leaderboard, and team schedule tracking.'
+  },
+  scouter: {
+    canAccessScout: true,
+    canAccessPit: false,
+    canAccessStrategy: false,
+    canManagePermissions: false,
+    badgeLabel: 'Scouter',
+    missionDescription: 'Stand Scouting Station: rapid match scouting, scoring entry, and offline QR sync.'
+  },
+  pending: {
+    canAccessScout: false,
+    canAccessPit: false,
+    canAccessStrategy: false,
+    canManagePermissions: false,
+    badgeLabel: 'Pending Approval',
+    missionDescription: 'Awaiting role authorization from team leadership.'
+  }
+};

@@ -1,0 +1,209 @@
+import { 
+  signInWithPopup, 
+  signOut, 
+  onAuthStateChanged, 
+  User as FirebaseUser 
+} from 'firebase/auth';
+import { 
+  doc, 
+  getDoc, 
+  setDoc, 
+  updateDoc, 
+  deleteDoc, 
+  collection, 
+  onSnapshot,
+  serverTimestamp
+} from 'firebase/firestore';
+import { auth, googleProvider, db } from './firebase';
+import { AppUser, SUPER_ADMIN_EMAIL, UserRole, UserStatus } from '../types';
+
+const USERS_COLLECTION = 'users_permissions_2026';
+
+/**
+ * Sign in with Google Popup
+ */
+export async function signInWithGoogle(): Promise<FirebaseUser> {
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
+
+/**
+ * Sign out of current account
+ */
+export async function logOut(): Promise<void> {
+  await signOut(auth);
+}
+
+/**
+ * Ensures the authenticated user has a record in Firestore users_permissions_2026.
+ * Guarantees that adityabhatia280@gmail.com is automatically granted the 'admin' role.
+ */
+export async function syncUserProfile(firebaseUser: FirebaseUser): Promise<AppUser> {
+  const email = (firebaseUser.email || '').toLowerCase().trim();
+  const isSuperAdmin = email === SUPER_ADMIN_EMAIL.toLowerCase().trim();
+  const userRef = doc(db, USERS_COLLECTION, firebaseUser.uid);
+
+  const snap = await getDoc(userRef);
+
+  if (!snap.exists()) {
+    const newUser: AppUser = {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || '',
+      displayName: firebaseUser.displayName || 'FRC Team Member',
+      photoURL: firebaseUser.photoURL || '',
+      role: isSuperAdmin ? 'admin' : 'pending',
+      status: isSuperAdmin ? 'approved' : 'pending',
+      requestedRole: 'scouter',
+      createdAt: Date.now(),
+      lastLoginAt: Date.now(),
+      approvedAt: isSuperAdmin ? Date.now() : undefined,
+      approvedBy: isSuperAdmin ? 'Leadership' : undefined
+    };
+
+    await setDoc(userRef, newUser);
+    return newUser;
+  } else {
+    const data = snap.data() as AppUser;
+    const updates: Partial<AppUser> = {
+      displayName: firebaseUser.displayName || data.displayName,
+      photoURL: firebaseUser.photoURL || data.photoURL,
+      lastLoginAt: Date.now()
+    };
+
+    // If super admin, enforce role: 'admin' and status: 'approved'
+    if (isSuperAdmin && (data.role !== 'admin' || data.status !== 'approved')) {
+      updates.role = 'admin';
+      updates.status = 'approved';
+      updates.approvedAt = Date.now();
+      updates.approvedBy = 'Leadership';
+    }
+
+    await updateDoc(userRef, updates);
+    return { ...data, ...updates };
+  }
+}
+
+/**
+ * Listens to a single user's permission doc in real-time
+ */
+export function subscribeToUserProfile(
+  uid: string,
+  onUpdate: (user: AppUser | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  return onSnapshot(
+    userRef,
+    (docSnap) => {
+      if (docSnap.exists()) {
+        onUpdate(docSnap.data() as AppUser);
+      } else {
+        onUpdate(null);
+      }
+    },
+    (err) => {
+      console.error('Error listening to user profile:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+/**
+ * Listens to all team users (for Admin Dashboard)
+ */
+export function subscribeToAllTeamUsers(
+  onUpdate: (users: AppUser[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const usersRef = collection(db, USERS_COLLECTION);
+  return onSnapshot(
+    usersRef,
+    (snapshot) => {
+      const users: AppUser[] = [];
+      snapshot.forEach((doc) => {
+        users.push(doc.data() as AppUser);
+      });
+      // Sort: Pending users first, then admins, then strategists, then others
+      users.sort((a, b) => {
+        if (a.status === 'pending' && b.status !== 'pending') return -1;
+        if (a.status !== 'pending' && b.status === 'pending') return 1;
+        if (a.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return -1;
+        if (b.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return 1;
+        return (b.lastLoginAt || 0) - (a.lastLoginAt || 0);
+      });
+      onUpdate(users);
+    },
+    (err) => {
+      console.error('Error fetching team users:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+/**
+ * Admin Action: Approve a user and set their station mission/role
+ */
+export async function approveUserRole(
+  uid: string,
+  role: UserRole,
+  _approverEmail?: string
+): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await updateDoc(userRef, {
+    role,
+    status: 'approved',
+    approvedAt: Date.now(),
+    approvedBy: 'Leadership'
+  });
+}
+
+/**
+ * Admin Action: Update user role (e.g. promote scouter to strategist)
+ */
+export async function updateUserRole(
+  uid: string,
+  role: UserRole,
+  _approverEmail?: string
+): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await updateDoc(userRef, {
+    role,
+    approvedBy: 'Leadership'
+  });
+}
+
+/**
+ * Admin Action: Reject/Suspend user access
+ */
+export async function rejectUser(
+  uid: string,
+  _approverEmail?: string
+): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await updateDoc(userRef, {
+    status: 'rejected',
+    role: 'pending',
+    approvedBy: 'Leadership'
+  });
+}
+
+/**
+ * Admin Action: Delete user record
+ */
+export async function removeUserRecord(uid: string): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await deleteDoc(userRef);
+}
+
+/**
+ * User Action: Request a specific role while pending or active
+ */
+export async function requestRoleUpdate(
+  uid: string,
+  requestedRole: UserRole
+): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await updateDoc(userRef, {
+    requestedRole
+  });
+}

@@ -1,8 +1,59 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email.lower() == 'adityabhatia280@gmail.com'
+      );
+    }
+
+    function isAdminUser() {
+      return isSuperAdmin() || (
+        isAuthenticated() &&
+        exists(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)).data.role == 'admin' &&
+        get(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    // Scouting Match Data 2026
     match /scouting_data_2026/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAuthenticated() || true;
+    }
+
+    // Team Permissions & Roles 2026
+    match /users_permissions_2026/{userId} {
+      // Authenticated team members can read permissions roster
+      allow read: if isAuthenticated();
+      
+      // Users can register their own initial profile
+      allow create: if isAuthenticated() && (
+        request.auth.uid == userId || isAdminUser()
+      );
+      
+      // Admins can update any user; users can update their own non-privileged fields
+      allow update: if isAuthenticated() && (
+        isAdminUser() ||
+        (request.auth.uid == userId && (
+          // Super admin auto-elevation guard
+          isSuperAdmin() ||
+          (
+            // Regular user cannot alter role or status directly
+            request.resource.data.role == resource.data.role &&
+            request.resource.data.status == resource.data.status
+          )
+        ))
+      );
+      
+      // Only admins can delete user records
+      allow delete: if isAdminUser();
     }
   }
 }
+

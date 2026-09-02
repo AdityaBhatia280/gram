@@ -25,9 +25,29 @@
         "timestamp": { "type": "number", "description": "Unix timestamp in ms" }
       },
       "required": ["match_number", "team_number", "overall_rating", "timestamp"]
+    },
+    "users_permissions_2026": {
+      "title": "User Permissions & Roles 2026",
+      "description": "User profile with assigned RBAC station permissions (scouter, pit, strategist, admin) managed by lead admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "photoURL": { "type": "string", "description": "Google profile photo URL" },
+        "role": { "type": "string", "enum": ["admin", "strategist", "pit", "scouter", "pending"] },
+        "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
+        "requestedRole": { "type": "string", "description": "Role requested by user during signup" },
+        "createdAt": { "type": "number", "description": "Unix timestamp" },
+        "lastLoginAt": { "type": "number", "description": "Unix timestamp" },
+        "approvedAt": { "type": "number", "description": "Unix timestamp" },
+        "approvedBy": { "type": "string", "description": "Email or UID of approver" }
+      },
+      "required": ["uid", "email", "role", "status"]
     }
   },
   "securityRules": {
-    "scouting_data_2026": "Allow public read and write for rapid pit & stand scouting collaboration during regional events."
+    "scouting_data_2026": "Allow read and write for team scouting collaboration.",
+    "users_permissions_2026": "Allow user registration and admin permission assignment."
   }
 }

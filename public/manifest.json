@@ -3,6 +3,11 @@
   "name": "FRC 7503 Radicubs Scouting System",
   "icons": [
     {
+      "src": "/Radicubs%20Robotics.png",
+      "type": "image/png",
+      "sizes": "192x192 512x512"
+    },
+    {
       "src": "/icon.svg",
       "type": "image/svg+xml",
       "sizes": "192x192 512x512"
