@@ -46,7 +46,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   const roleConfig = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.scouter;
-  const activeEventKey = getActiveEventKey();
+  const [activeEventKey, setActiveEventKey] = useState<string>(getActiveEventKey());
+
+  useEffect(() => {
+    const handleEventKeyChanged = (e: Event) => {
+      const custom = e as CustomEvent<{ eventKey: string }>;
+      if (custom.detail?.eventKey) {
+        setActiveEventKey(custom.detail.eventKey);
+      } else {
+        setActiveEventKey(getActiveEventKey());
+      }
+    };
+
+    window.addEventListener('eventKeyChanged', handleEventKeyChanged);
+    return () => window.removeEventListener('eventKeyChanged', handleEventKeyChanged);
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);

@@ -142,6 +142,78 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
       country: 'USA'
     },
     {
+      key: '2026txfor',
+      name: 'FIT District Fort Worth Event 2026',
+      short_name: 'Fort Worth',
+      event_type_string: 'District',
+      year: 2026,
+      start_date: '2026-03-19',
+      end_date: '2026-03-21',
+      city: 'Fort Worth',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2026txwac',
+      name: 'FIT District Waco Event 2026',
+      short_name: 'Waco',
+      event_type_string: 'District',
+      year: 2026,
+      start_date: '2026-02-26',
+      end_date: '2026-02-28',
+      city: 'Waco',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2026txpla',
+      name: 'FIT District Plano Event 2026',
+      short_name: 'Plano',
+      event_type_string: 'District',
+      year: 2026,
+      start_date: '2026-03-12',
+      end_date: '2026-03-14',
+      city: 'Plano',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2026txbel',
+      name: 'FIT District Belton Event 2026',
+      short_name: 'Belton',
+      event_type_string: 'District',
+      year: 2026,
+      start_date: '2026-03-26',
+      end_date: '2026-03-28',
+      city: 'Belton',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2026txcmp',
+      name: 'FIRST In Texas District Championship 2026',
+      short_name: 'Texas District Championship',
+      event_type_string: 'District Championship',
+      year: 2026,
+      start_date: '2026-04-01',
+      end_date: '2026-04-04',
+      city: 'Houston',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2026cmp',
+      name: 'FIRST Championship 2026',
+      short_name: 'FIRST Championship',
+      event_type_string: 'Championship',
+      year: 2026,
+      start_date: '2026-04-15',
+      end_date: '2026-04-18',
+      city: 'Houston',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
       key: '2025txwac',
       name: 'FIT District Waco Event 2025',
       short_name: 'Waco',
