@@ -29,6 +29,7 @@ interface ScoutFormProps {
   onRecordSaved: (record: ScoutingRecord) => void;
   onOpenEventSelector?: () => void;
   defaultScouterName?: string;
+  activeEventKey?: string;
 }
 
 export const ScoutForm: React.FC<ScoutFormProps> = ({
@@ -36,9 +37,10 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
   teams,
   onRecordSaved,
   onOpenEventSelector,
-  defaultScouterName
+  defaultScouterName,
+  activeEventKey
 }) => {
-  const currentEventKey = getActiveEventKey();
+  const currentEventKey = activeEventKey || getActiveEventKey();
   const [formState, setFormState] = useState<MatchScoutingState>({ 
     ...initialMatchState,
     event_key: currentEventKey

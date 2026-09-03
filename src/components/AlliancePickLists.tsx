@@ -37,6 +37,7 @@ interface AlliancePickListsProps {
   tbaTeams?: TBATeam[];
   onSelectTeam?: (team: TeamAggregatedStats) => void;
   onOpenEventSelector?: () => void;
+  activeEventKey?: string;
 }
 
 type ListCategory = 'scoring' | 'defense' | 'pathing';
@@ -48,12 +49,13 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
   teams,
   tbaTeams,
   onSelectTeam,
-  onOpenEventSelector
+  onOpenEventSelector,
+  activeEventKey: propEventKey
 }) => {
   const resolvedStats = useMemo(() => aggregatedStats || teamsData || [], [aggregatedStats, teamsData]);
   const resolvedTeams = useMemo(() => teams || tbaTeams || [], [teams, tbaTeams]);
 
-  const activeEventKey = getActiveEventKey();
+  const activeEventKey = propEventKey || getActiveEventKey();
   const [activeTab, setActiveTab] = useState<ListCategory>('scoring');
   const [pickLists, setPickLists] = useState<EventPickLists>({
     event_key: activeEventKey,

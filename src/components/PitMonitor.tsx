@@ -17,15 +17,17 @@ interface PitMonitorProps {
   matches: TBAMatch[];
   onSelectTeam: (team: TeamAggregatedStats) => void;
   onOpenEventSelector?: () => void;
+  activeEventKey?: string;
 }
 
 export const PitMonitor: React.FC<PitMonitorProps> = ({
   teamsData,
   matches,
   onSelectTeam,
-  onOpenEventSelector
+  onOpenEventSelector,
+  activeEventKey
 }) => {
-  const currentEventKey = getActiveEventKey();
+  const currentEventKey = activeEventKey || getActiveEventKey();
   const [teamStatus, setTeamStatus] = useState<TBATeamStatus | null>(null);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isPaused, setIsPaused] = useState<boolean>(false);

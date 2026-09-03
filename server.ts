@@ -10,6 +10,11 @@ const PORT = 3000;
 
 app.use(express.json());
 
+// API health route
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
 const DEFAULT_EVENT_KEY = '2026txfar';
 
 // Fallback Texas District Farmersville Event teams if TBA key not provided or offline
@@ -130,20 +135,32 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
   // Official events from Radicubs Team 7503 The Blue Alliance history
   return res.json([
     {
+      key: '2026txcmp1',
+      name: 'FIRST In Texas District Championship - Mercury Division',
+      short_name: 'Mercury Division',
+      event_type_string: 'District Championship',
+      year: 2026,
+      start_date: '2026-04-15',
+      end_date: '2026-04-18',
+      city: 'Houston',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
       key: '2026txfar',
-      name: 'FIT District Farmersville Event 2026',
+      name: 'FIT District Farmersville Event',
       short_name: 'Farmersville',
       event_type_string: 'District',
       year: 2026,
-      start_date: '2026-03-05',
-      end_date: '2026-03-07',
+      start_date: '2026-03-27',
+      end_date: '2026-03-29',
       city: 'Farmersville',
       state_prov: 'TX',
       country: 'USA'
     },
     {
       key: '2026txfor',
-      name: 'FIT District Fort Worth Event 2026',
+      name: 'FIT District Fort Worth Event',
       short_name: 'Fort Worth',
       event_type_string: 'District',
       year: 2026,
@@ -154,92 +171,68 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
       country: 'USA'
     },
     {
-      key: '2026txwac',
-      name: 'FIT District Waco Event 2026',
-      short_name: 'Waco',
+      key: '2025txfor',
+      name: 'FIT District Fort Worth Event',
+      short_name: 'Fort Worth',
       event_type_string: 'District',
-      year: 2026,
-      start_date: '2026-02-26',
-      end_date: '2026-02-28',
-      city: 'Waco',
+      year: 2025,
+      start_date: '2025-03-20',
+      end_date: '2025-03-22',
+      city: 'Fort Worth',
       state_prov: 'TX',
       country: 'USA'
     },
     {
-      key: '2026txpla',
-      name: 'FIT District Plano Event 2026',
-      short_name: 'Plano',
-      event_type_string: 'District',
-      year: 2026,
-      start_date: '2026-03-12',
-      end_date: '2026-03-14',
-      city: 'Plano',
-      state_prov: 'TX',
-      country: 'USA'
-    },
-    {
-      key: '2026txbel',
-      name: 'FIT District Belton Event 2026',
+      key: '2025txbel',
+      name: 'FIT District Belton Event',
       short_name: 'Belton',
       event_type_string: 'District',
-      year: 2026,
-      start_date: '2026-03-26',
-      end_date: '2026-03-28',
+      year: 2025,
+      start_date: '2025-03-06',
+      end_date: '2025-03-08',
       city: 'Belton',
       state_prov: 'TX',
       country: 'USA'
     },
     {
-      key: '2026txcmp',
-      name: 'FIRST In Texas District Championship 2026',
-      short_name: 'Texas District Championship',
+      key: '2024txntx',
+      name: 'NTX Tournament of Robots',
+      short_name: 'NTX Tournament of Robots',
+      event_type_string: 'Offseason',
+      year: 2024,
+      start_date: '2024-09-29',
+      end_date: '2024-09-29',
+      city: 'Dallas',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2024txsg',
+      name: 'STEM Gals',
+      short_name: 'STEM Gals',
+      event_type_string: 'Offseason',
+      year: 2024,
+      start_date: '2024-09-28',
+      end_date: '2024-09-28',
+      city: 'Dallas',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2024txcmp1',
+      name: 'FIRST In Texas District Championship - Mercury Division',
+      short_name: 'Mercury Division',
       event_type_string: 'District Championship',
-      year: 2026,
-      start_date: '2026-04-01',
-      end_date: '2026-04-04',
+      year: 2024,
+      start_date: '2024-04-03',
+      end_date: '2024-04-06',
       city: 'Houston',
-      state_prov: 'TX',
-      country: 'USA'
-    },
-    {
-      key: '2026cmp',
-      name: 'FIRST Championship 2026',
-      short_name: 'FIRST Championship',
-      event_type_string: 'Championship',
-      year: 2026,
-      start_date: '2026-04-15',
-      end_date: '2026-04-18',
-      city: 'Houston',
-      state_prov: 'TX',
-      country: 'USA'
-    },
-    {
-      key: '2025txwac',
-      name: 'FIT District Waco Event 2025',
-      short_name: 'Waco',
-      event_type_string: 'District',
-      year: 2025,
-      start_date: '2025-02-27',
-      end_date: '2025-03-01',
-      city: 'Waco',
-      state_prov: 'TX',
-      country: 'USA'
-    },
-    {
-      key: '2025txpla',
-      name: 'FIT District Plano Event 2025',
-      short_name: 'Plano',
-      event_type_string: 'District',
-      year: 2025,
-      start_date: '2025-03-20',
-      end_date: '2025-03-22',
-      city: 'Plano',
       state_prov: 'TX',
       country: 'USA'
     },
     {
       key: '2024txfor',
-      name: 'FIT District Fort Worth Event 2024',
+      name: 'FIT District Fort Worth Event',
       short_name: 'Fort Worth',
       event_type_string: 'District',
       year: 2024,
@@ -250,14 +243,122 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
       country: 'USA'
     },
     {
-      key: '2024txcmp1',
-      name: 'FIRST In Texas District Championship 2024',
-      short_name: 'Texas District Championship',
-      event_type_string: 'District Championship',
+      key: '2024txpla',
+      name: 'FIT District Plano Event',
+      short_name: 'Plano',
+      event_type_string: 'District',
       year: 2024,
-      start_date: '2024-04-03',
-      end_date: '2024-04-06',
+      start_date: '2024-03-08',
+      end_date: '2024-03-10',
+      city: 'Plano',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2023txcmp1',
+      name: 'FIRST In Texas District Championship presented by Phillips 66 - APOLLO Division',
+      short_name: 'APOLLO Division',
+      event_type_string: 'District Championship',
+      year: 2023,
+      start_date: '2023-04-05',
+      end_date: '2023-04-08',
       city: 'Houston',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2023txfor',
+      name: 'FIT District Fort Worth Event',
+      short_name: 'Fort Worth',
+      event_type_string: 'District',
+      year: 2023,
+      start_date: '2023-03-16',
+      end_date: '2023-03-18',
+      city: 'Fort Worth',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2023txdal',
+      name: 'FIT District Dallas Event',
+      short_name: 'Dallas',
+      event_type_string: 'District',
+      year: 2023,
+      start_date: '2023-03-03',
+      end_date: '2023-03-05',
+      city: 'Dallas',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2022txirv',
+      name: 'FIT District Irving Event',
+      short_name: 'Irving',
+      event_type_string: 'District',
+      year: 2022,
+      start_date: '2022-03-24',
+      end_date: '2022-03-26',
+      city: 'Irving',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2022txfor',
+      name: 'FIT District Fort Worth Event',
+      short_name: 'Fort Worth',
+      event_type_string: 'District',
+      year: 2022,
+      start_date: '2022-03-17',
+      end_date: '2022-03-19',
+      city: 'Fort Worth',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2020txfor',
+      name: '* FIT District Fort Worth Event (Cancelled)',
+      short_name: 'Fort Worth',
+      event_type_string: 'District',
+      year: 2020,
+      start_date: '2020-03-12',
+      end_date: '2020-03-14',
+      city: 'Fort Worth',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2020txpla',
+      name: 'FIT District Plano Event',
+      short_name: 'Plano',
+      event_type_string: 'District',
+      year: 2020,
+      start_date: '2020-03-06',
+      end_date: '2020-03-08',
+      city: 'Plano',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2019txgre',
+      name: 'FIT District Greenville Event',
+      short_name: 'Greenville',
+      event_type_string: 'District',
+      year: 2019,
+      start_date: '2019-03-21',
+      end_date: '2019-03-23',
+      city: 'Greenville',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2019txpla',
+      name: 'FIT District Plano Event',
+      short_name: 'Plano',
+      event_type_string: 'District',
+      year: 2019,
+      start_date: '2019-03-14',
+      end_date: '2019-03-16',
+      city: 'Plano',
       state_prov: 'TX',
       country: 'USA'
     }

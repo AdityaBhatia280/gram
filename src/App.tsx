@@ -66,10 +66,22 @@ export default function App() {
     }
     return false; // Default: White & Blue / Light Mode
   });
+  const [activeEventKey, setActiveEventKey] = useState<string>(() => getActiveEventKey());
   const [scoutingRecords, setScoutingRecords] = useState<ScoutingRecord[]>(() => getLocalRecords());
   const [tbaTeams, setTbaTeams] = useState<TBATeam[]>([]);
   const [tbaMatches, setTbaMatches] = useState<TBAMatch[]>([]);
   const [isLoadingTBA, setIsLoadingTBA] = useState<boolean>(true);
+
+  // Sync active event key if changed anywhere in the window
+  useEffect(() => {
+    const handleKeyChanged = (e: Event) => {
+      const custom = e as CustomEvent<{ eventKey: string }>;
+      const newKey = custom.detail?.eventKey || getActiveEventKey();
+      setActiveEventKey(newKey);
+    };
+    window.addEventListener('eventKeyChanged', handleKeyChanged);
+    return () => window.removeEventListener('eventKeyChanged', handleKeyChanged);
+  }, []);
 
   // Modals
   const [activeQRRecord, setActiveQRRecord] = useState<ScoutingRecord | null>(null);
@@ -175,24 +187,25 @@ export default function App() {
     }
   };
 
-  // Set up real-time listener on Firestore collection 'scouting_data_2026'
+  // Set up real-time listener on Firestore collection 'scouting_data_2026' for the active event
   useEffect(() => {
-    const unsubscribe = subscribeToScoutingData((records) => {
+    const unsubscribe = subscribeToScoutingData(activeEventKey, (records) => {
       setScoutingRecords(records);
     });
 
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [activeEventKey]);
 
-  // Fetch TBA event teams and match schedule
-  const loadTBAData = useCallback(async () => {
+  // Fetch TBA event teams and match schedule dynamically for active event
+  const loadTBAData = useCallback(async (eventKeyToLoad?: string) => {
+    const key = eventKeyToLoad || activeEventKey;
     setIsLoadingTBA(true);
     try {
       const [teams, matches] = await Promise.all([
-        getEventTeams(),
-        getEventMatches()
+        getEventTeams(key),
+        getEventMatches(key)
       ]);
       setTbaTeams(teams);
       setTbaMatches(matches);
@@ -201,11 +214,11 @@ export default function App() {
     } finally {
       setIsLoadingTBA(false);
     }
-  }, []);
+  }, [activeEventKey]);
 
   useEffect(() => {
-    loadTBAData();
-  }, [loadTBAData]);
+    loadTBAData(activeEventKey);
+  }, [activeEventKey, loadTBAData]);
 
   // Manage Dark / Light theme
   useEffect(() => {
@@ -294,6 +307,7 @@ export default function App() {
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
         pendingUsersCount={pendingUsersCount}
         onOpenEventSelector={() => setIsEventSelectorOpen(true)}
+        activeEventKey={activeEventKey}
       />
 
       {/* Main View Switcher (Enforced by Role Permissions) */}
@@ -307,6 +321,8 @@ export default function App() {
             onRecordSaved={(record) => {
               setScoutingRecords(prev => [record, ...prev.filter(r => r.id !== record.id)]);
             }}
+            activeEventKey={activeEventKey}
+            onOpenEventSelector={() => setIsEventSelectorOpen(true)}
           />
         )}
 
@@ -324,6 +340,8 @@ export default function App() {
             teamsData={teamsAggregated}
             tbaTeams={tbaTeams}
             onSelectTeam={(team) => setSelectedTeamDetail(team)}
+            activeEventKey={activeEventKey}
+            onOpenEventSelector={() => setIsEventSelectorOpen(true)}
           />
         )}
 
@@ -334,6 +352,7 @@ export default function App() {
             matches={tbaMatches}
             onSelectTeam={(team) => setSelectedTeamDetail(team)}
             onOpenEventSelector={() => setIsEventSelectorOpen(true)}
+            activeEventKey={activeEventKey}
           />
         )}
       </div>
@@ -341,10 +360,13 @@ export default function App() {
       {/* Dynamic FRC Event Selector Modal */}
       <EventSelectorModal
         isOpen={isEventSelectorOpen}
+        activeEventKey={activeEventKey}
         onClose={() => setIsEventSelectorOpen(false)}
-        onSelectEvent={(_key) => {
+        onSelectEvent={(newKey) => {
+          const clean = newKey.trim().toLowerCase();
+          setActiveEventKey(clean);
           setIsEventSelectorOpen(false);
-          loadTBAData();
+          loadTBAData(clean);
         }}
       />
 

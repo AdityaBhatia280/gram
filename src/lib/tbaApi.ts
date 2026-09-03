@@ -4,23 +4,35 @@ export const DEFAULT_EVENT_KEY = '2026txfar';
 const EVENT_KEY_STORAGE = 'radicubs_active_event_key';
 const CUSTOM_EVENTS_STORAGE = 'radicubs_custom_events';
 
-// Curated official FIRST in Texas / FIRST Championship events for Team 7503 Radicubs
+// Curated official The Blue Alliance events for Team 7503 Radicubs
 export const OFFICIAL_EVENTS_CATALOG: TBAEventSummary[] = [
   {
+    key: '2026txcmp1',
+    name: 'FIRST In Texas District Championship - Mercury Division',
+    short_name: 'Mercury Division',
+    event_type_string: 'District Championship',
+    year: 2026,
+    start_date: '2026-04-15',
+    end_date: '2026-04-18',
+    city: 'Houston',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
     key: '2026txfar',
-    name: 'FIT District Farmersville Event 2026',
+    name: 'FIT District Farmersville Event',
     short_name: 'Farmersville',
     event_type_string: 'District',
     year: 2026,
-    start_date: '2026-03-05',
-    end_date: '2026-03-07',
+    start_date: '2026-03-27',
+    end_date: '2026-03-29',
     city: 'Farmersville',
     state_prov: 'TX',
     country: 'USA'
   },
   {
     key: '2026txfor',
-    name: 'FIT District Fort Worth Event 2026',
+    name: 'FIT District Fort Worth Event',
     short_name: 'Fort Worth',
     event_type_string: 'District',
     year: 2026,
@@ -31,104 +43,68 @@ export const OFFICIAL_EVENTS_CATALOG: TBAEventSummary[] = [
     country: 'USA'
   },
   {
-    key: '2026txwac',
-    name: 'FIT District Waco Event 2026',
-    short_name: 'Waco',
+    key: '2025txfor',
+    name: 'FIT District Fort Worth Event',
+    short_name: 'Fort Worth',
     event_type_string: 'District',
-    year: 2026,
-    start_date: '2026-02-26',
-    end_date: '2026-02-28',
-    city: 'Waco',
+    year: 2025,
+    start_date: '2025-03-20',
+    end_date: '2025-03-22',
+    city: 'Fort Worth',
     state_prov: 'TX',
     country: 'USA'
   },
   {
-    key: '2026txpla',
-    name: 'FIT District Plano Event 2026',
-    short_name: 'Plano',
-    event_type_string: 'District',
-    year: 2026,
-    start_date: '2026-03-12',
-    end_date: '2026-03-14',
-    city: 'Plano',
-    state_prov: 'TX',
-    country: 'USA'
-  },
-  {
-    key: '2026txbel',
-    name: 'FIT District Belton Event 2026',
+    key: '2025txbel',
+    name: 'FIT District Belton Event',
     short_name: 'Belton',
     event_type_string: 'District',
-    year: 2026,
-    start_date: '2026-03-26',
-    end_date: '2026-03-28',
+    year: 2025,
+    start_date: '2025-03-06',
+    end_date: '2025-03-08',
     city: 'Belton',
     state_prov: 'TX',
     country: 'USA'
   },
   {
-    key: '2026txcmp',
-    name: 'FIRST In Texas District Championship 2026',
-    short_name: 'Texas District Championship',
+    key: '2024txntx',
+    name: 'NTX Tournament of Robots',
+    short_name: 'NTX Tournament of Robots',
+    event_type_string: 'Offseason',
+    year: 2024,
+    start_date: '2024-09-29',
+    end_date: '2024-09-29',
+    city: 'Dallas',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2024txsg',
+    name: 'STEM Gals',
+    short_name: 'STEM Gals',
+    event_type_string: 'Offseason',
+    year: 2024,
+    start_date: '2024-09-28',
+    end_date: '2024-09-28',
+    city: 'Dallas',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2024txcmp1',
+    name: 'FIRST In Texas District Championship - Mercury Division',
+    short_name: 'Mercury Division',
     event_type_string: 'District Championship',
-    year: 2026,
-    start_date: '2026-04-01',
-    end_date: '2026-04-04',
-    city: 'Houston',
-    state_prov: 'TX',
-    country: 'USA'
-  },
-  {
-    key: '2026cmp',
-    name: 'FIRST Championship 2026',
-    short_name: 'FIRST Championship',
-    event_type_string: 'Championship',
-    year: 2026,
-    start_date: '2026-04-15',
-    end_date: '2026-04-18',
-    city: 'Houston',
-    state_prov: 'TX',
-    country: 'USA'
-  },
-  {
-    key: '2025txwac',
-    name: 'FIT District Waco Event 2025',
-    short_name: 'Waco',
-    event_type_string: 'District',
-    year: 2025,
-    start_date: '2025-02-27',
-    end_date: '2025-03-01',
-    city: 'Waco',
-    state_prov: 'TX',
-    country: 'USA'
-  },
-  {
-    key: '2025txpla',
-    name: 'FIT District Plano Event 2025',
-    short_name: 'Plano',
-    event_type_string: 'District',
-    year: 2025,
-    start_date: '2025-03-20',
-    end_date: '2025-03-22',
-    city: 'Plano',
-    state_prov: 'TX',
-    country: 'USA'
-  },
-  {
-    key: '2025txcmp1',
-    name: 'FIRST In Texas District Championship 2025',
-    short_name: 'Texas District Championship',
-    event_type_string: 'District Championship',
-    year: 2025,
-    start_date: '2025-04-02',
-    end_date: '2025-04-05',
+    year: 2024,
+    start_date: '2024-04-03',
+    end_date: '2024-04-06',
     city: 'Houston',
     state_prov: 'TX',
     country: 'USA'
   },
   {
     key: '2024txfor',
-    name: 'FIT District Fort Worth Event 2024',
+    name: 'FIT District Fort Worth Event',
     short_name: 'Fort Worth',
     event_type_string: 'District',
     year: 2024,
@@ -139,18 +115,138 @@ export const OFFICIAL_EVENTS_CATALOG: TBAEventSummary[] = [
     country: 'USA'
   },
   {
-    key: '2024txcmp1',
-    name: 'FIRST In Texas District Championship 2024',
-    short_name: 'Texas District Championship',
-    event_type_string: 'District Championship',
+    key: '2024txpla',
+    name: 'FIT District Plano Event',
+    short_name: 'Plano',
+    event_type_string: 'District',
     year: 2024,
-    start_date: '2024-04-03',
-    end_date: '2024-04-06',
+    start_date: '2024-03-08',
+    end_date: '2024-03-10',
+    city: 'Plano',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2023txcmp1',
+    name: 'FIRST In Texas District Championship presented by Phillips 66 - APOLLO Division',
+    short_name: 'APOLLO Division',
+    event_type_string: 'District Championship',
+    year: 2023,
+    start_date: '2023-04-05',
+    end_date: '2023-04-08',
     city: 'Houston',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2023txfor',
+    name: 'FIT District Fort Worth Event',
+    short_name: 'Fort Worth',
+    event_type_string: 'District',
+    year: 2023,
+    start_date: '2023-03-16',
+    end_date: '2023-03-18',
+    city: 'Fort Worth',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2023txdal',
+    name: 'FIT District Dallas Event',
+    short_name: 'Dallas',
+    event_type_string: 'District',
+    year: 2023,
+    start_date: '2023-03-03',
+    end_date: '2023-03-05',
+    city: 'Dallas',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2022txirv',
+    name: 'FIT District Irving Event',
+    short_name: 'Irving',
+    event_type_string: 'District',
+    year: 2022,
+    start_date: '2022-03-24',
+    end_date: '2022-03-26',
+    city: 'Irving',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2022txfor',
+    name: 'FIT District Fort Worth Event',
+    short_name: 'Fort Worth',
+    event_type_string: 'District',
+    year: 2022,
+    start_date: '2022-03-17',
+    end_date: '2022-03-19',
+    city: 'Fort Worth',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2020txfor',
+    name: '* FIT District Fort Worth Event (Cancelled)',
+    short_name: 'Fort Worth',
+    event_type_string: 'District',
+    year: 2020,
+    start_date: '2020-03-12',
+    end_date: '2020-03-14',
+    city: 'Fort Worth',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2020txpla',
+    name: 'FIT District Plano Event',
+    short_name: 'Plano',
+    event_type_string: 'District',
+    year: 2020,
+    start_date: '2020-03-06',
+    end_date: '2020-03-08',
+    city: 'Plano',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2019txgre',
+    name: 'FIT District Greenville Event',
+    short_name: 'Greenville',
+    event_type_string: 'District',
+    year: 2019,
+    start_date: '2019-03-21',
+    end_date: '2019-03-23',
+    city: 'Greenville',
+    state_prov: 'TX',
+    country: 'USA'
+  },
+  {
+    key: '2019txpla',
+    name: 'FIT District Plano Event',
+    short_name: 'Plano',
+    event_type_string: 'District',
+    year: 2019,
+    start_date: '2019-03-14',
+    end_date: '2019-03-16',
+    city: 'Plano',
     state_prov: 'TX',
     country: 'USA'
   }
 ];
+
+// Legacy fabricated keys to prune from previous local storage
+export const INVALID_LEGACY_KEYS = new Set([
+  '2026cmp',
+  '2026txwac',
+  '2026txpla',
+  '2026txbel',
+  '2026txcmp',
+  '2025txwac',
+  '2025txpla',
+  '2025txcmp1'
+]);
 
 export const FALLBACK_TEAMS: TBATeam[] = [
   { key: 'frc7503', team_number: 7503, nickname: 'Radicubs', name: 'Farmersville High School & Community', city: 'Farmersville', state_prov: 'TX', country: 'USA' },
@@ -234,14 +330,28 @@ export function getUserCustomEvents(): TBAEventSummary[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(CUSTOM_EVENTS_STORAGE);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    
+    // Prune invalid legacy keys and official catalog duplicates
+    return parsed.filter(e => {
+      const k = (e.key || '').toLowerCase().trim();
+      return k && !INVALID_LEGACY_KEYS.has(k) && !OFFICIAL_EVENTS_CATALOG.some(o => o.key.toLowerCase() === k);
+    });
   } catch {
     return [];
   }
 }
 
-export function saveUserCustomEvent(key: string, name?: string): TBAEventSummary {
+export function saveUserCustomEvent(key: string, name?: string): TBAEventSummary | null {
   const cleanKey = key.trim().toLowerCase();
+  if (!cleanKey || INVALID_LEGACY_KEYS.has(cleanKey)) return null;
+
+  // If already in official catalog, don't duplicate into custom storage
+  const official = OFFICIAL_EVENTS_CATALOG.find(e => e.key.toLowerCase() === cleanKey);
+  if (official) return official;
+
   const existing = getUserCustomEvents();
   const yearMatch = cleanKey.match(/^(\d{4})/);
   const year = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
@@ -275,16 +385,23 @@ export function saveUserCustomEvent(key: string, name?: string): TBAEventSummary
 export function getActiveEventKey(): string {
   if (typeof window !== 'undefined') {
     const saved = localStorage.getItem(EVENT_KEY_STORAGE);
-    if (saved && saved.trim()) return saved.trim();
+    if (saved && saved.trim()) {
+      const clean = saved.trim().toLowerCase();
+      // Ensure we don't restore old invalid keys like 2026cmp or 2025txwac
+      if (!INVALID_LEGACY_KEYS.has(clean)) {
+        return clean;
+      }
+      localStorage.setItem(EVENT_KEY_STORAGE, DEFAULT_EVENT_KEY);
+    }
   }
   return DEFAULT_EVENT_KEY;
 }
 
 export function setActiveEventKey(key: string, eventName?: string): void {
   const cleanKey = key.trim().toLowerCase();
-  if (!cleanKey) return;
+  if (!cleanKey || INVALID_LEGACY_KEYS.has(cleanKey)) return;
   
-  // Ensure the custom event is saved in the user's catalog if not already present
+  // Save to custom if not in official catalog
   saveUserCustomEvent(cleanKey, eventName);
 
   if (typeof window !== 'undefined') {

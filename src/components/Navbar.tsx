@@ -28,6 +28,7 @@ interface NavbarProps {
   onOpenAdminModal?: () => void;
   pendingUsersCount?: number;
   onOpenEventSelector?: () => void;
+  activeEventKey?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -41,12 +42,19 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSignOut,
   onOpenAdminModal,
   pendingUsersCount = 0,
-  onOpenEventSelector
+  onOpenEventSelector,
+  activeEventKey: activeEventKeyProp
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   const roleConfig = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.scouter;
-  const [activeEventKey, setActiveEventKey] = useState<string>(getActiveEventKey());
+  const [activeEventKey, setActiveEventKey] = useState<string>(activeEventKeyProp || getActiveEventKey());
+
+  useEffect(() => {
+    if (activeEventKeyProp) {
+      setActiveEventKey(activeEventKeyProp);
+    }
+  }, [activeEventKeyProp]);
 
   useEffect(() => {
     const handleEventKeyChanged = (e: Event) => {

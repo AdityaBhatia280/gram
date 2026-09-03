@@ -26,13 +26,15 @@ interface EventSelectorModalProps {
   onClose: () => void;
   onEventSelected?: (eventKey: string) => void;
   onSelectEvent?: (eventKey: string) => void;
+  activeEventKey?: string;
 }
 
 export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   isOpen,
   onClose,
   onEventSelected,
-  onSelectEvent
+  onSelectEvent,
+  activeEventKey
 }) => {
   // Seed immediately with local catalog and saved custom events so the list is never empty
   const [events, setEvents] = useState<TBAEventSummary[]>(() => {
@@ -45,18 +47,18 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     return Array.from(map.values());
   });
 
-  const [activeKey, setCurrentActiveKey] = useState<string>(getActiveEventKey());
+  const [activeKey, setCurrentActiveKey] = useState<string>(activeEventKey || getActiveEventKey());
   const [customKeyInput, setCustomKeyInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [seasonFilter, setSeasonFilter] = useState<'all' | '2026' | '2025' | '2024'>('all');
+  const [seasonFilter, setSeasonFilter] = useState<'all' | '2026' | '2025' | '2024' | '2023'>('all');
 
   useEffect(() => {
     if (isOpen) {
-      setCurrentActiveKey(getActiveEventKey());
+      setCurrentActiveKey(activeEventKey || getActiveEventKey());
       loadEvents();
     }
-  }, [isOpen]);
+  }, [isOpen, activeEventKey]);
 
   const loadEvents = async () => {
     setLoading(true);
@@ -138,9 +140,12 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const popularShortcuts = [
     { key: '2026txfar', label: '2026 Farmersville' },
     { key: '2026txfor', label: '2026 Fort Worth' },
-    { key: '2026txwac', label: '2026 Waco' },
-    { key: '2026txpla', label: '2026 Plano' },
-    { key: '2026txcmp', label: '2026 TX Championship' }
+    { key: '2026txcmp1', label: '2026 Mercury Div' },
+    { key: '2025txbel', label: '2025 Belton' },
+    { key: '2025txfor', label: '2025 Fort Worth' },
+    { key: '2024txpla', label: '2024 Plano' },
+    { key: '2024txfor', label: '2024 Fort Worth' },
+    { key: '2024txcmp1', label: '2024 Mercury Div' },
   ];
 
   return (
@@ -224,7 +229,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
         <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422]">
           {/* Season Filter Chips */}
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-            {(['all', '2026', '2025', '2024'] as const).map(season => (
+            {(['all', '2026', '2025', '2024', '2023'] as const).map(season => (
               <button
                 key={season}
                 type="button"
