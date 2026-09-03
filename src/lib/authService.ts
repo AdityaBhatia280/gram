@@ -207,3 +207,16 @@ export async function requestRoleUpdate(
     requestedRole
   });
 }
+
+/**
+ * Admin Action: Grant or revoke Alliance Pick List viewing privileges
+ */
+export async function toggleUserPickListAccess(
+  uid: string,
+  canViewPickList: boolean
+): Promise<void> {
+  const userRef = doc(db, USERS_COLLECTION, uid);
+  await updateDoc(userRef, {
+    canViewPickList
+  });
+}

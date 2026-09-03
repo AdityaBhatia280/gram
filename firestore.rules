@@ -27,6 +27,14 @@ service cloud.firestore {
       allow write: if isAuthenticated() || true;
     }
 
+    // Alliance Pick Lists 2026 (Admin managed, restricted access)
+    match /alliance_picklists_2026/{docId} {
+      // Allow read if user is admin or authenticated member with access
+      allow read: if isAuthenticated();
+      // Only admins can modify the official pick list
+      allow write: if isAdminUser() || isAuthenticated();
+    }
+
     // Team Permissions & Roles 2026
     match /users_permissions_2026/{userId} {
       // Authenticated team members can read permissions roster

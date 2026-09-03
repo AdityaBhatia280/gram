@@ -4,36 +4,120 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    
+    /* Warm neutral + Forest Green Palette */
+    --background: #F7F6F2;
+    --surface: #FFFFFF;
+    --foreground: #1F2522;
+    --muted: #EBEAE5;
+    --muted-foreground: #68736D;
+    --border: #E3E4DF;
+    --border-subtle: #ECECE7;
+
+    --forest: #174A3A;
+    --forest-hover: #133E31;
+    --forest-secondary: #2F6B55;
+    --forest-light: #E7F0EA;
+    --forest-subtle: #F1F6F3;
+  }
+
+  .dark {
+    --background: #121514;
+    --surface: #181D1B;
+    --foreground: #E7ECE9;
+    --muted: #222825;
+    --muted-foreground: #8B9892;
+    --border: #29312E;
+    --border-subtle: #222825;
+
+    --forest: #2F6B55;
+    --forest-hover: #3D7F67;
+    --forest-secondary: #488E75;
+    --forest-light: #1A2E26;
+    --forest-subtle: #15221D;
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    line-height: 1.5;
   }
 
-  /* Custom subtle scrollbar */
+  /* Refined, quiet scrollbar */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.2);
+    background: rgba(104, 115, 109, 0.2);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.4);
+    background: rgba(23, 74, 58, 0.35);
   }
 }
 
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
+/* Subtle utility classes for clean human design */
+.bg-warm-bg {
+  background-color: #F7F6F2;
 }
 
-.animate-pulse-subtle {
-  animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+.bg-surface {
+  background-color: #FFFFFF;
+}
+
+.text-charcoal {
+  color: #1F2522;
+}
+
+.text-muted-forest {
+  color: #68736D;
+}
+
+.border-warm {
+  border-color: #E3E4DF;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: #174A3A;
+  color: #FFFFFF;
+  font-weight: 500;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.btn-primary:hover {
+  background-color: #133E31;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: #FFFFFF;
+  color: #1F2522;
+  font-weight: 500;
+  font-size: 0.875rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  border: 1px solid #E3E4DF;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.btn-secondary:hover {
+  background-color: #F2F1EC;
+  border-color: #D6D7D1;
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Copy, Check, Download, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { X, Copy, Check, Download, ShieldCheck } from 'lucide-react';
 import { ScoutingRecord } from '../types';
 
 interface QRCodeModalProps {
@@ -47,89 +47,91 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, recor
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
       <div 
         id="qr-code-modal"
-        className="relative w-full max-w-md p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl overflow-hidden"
+        className="relative w-full max-w-md p-6 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] shadow-xl space-y-4"
       >
-        {/* Top Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-[#E3E4DF] dark:border-[#29312E]">
           <div>
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-emerald-600 dark:text-emerald-400">
-              Offline Data Transfer
+            <span className="text-[11px] font-mono text-[#68736D] uppercase tracking-wider block">
+              OFFLINE SYNC
             </span>
-            <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 mt-0.5">
-              Match {record.match_number} • Team {record.team_number}
+            <h3 className="text-base font-semibold text-[#1F2522] dark:text-[#E7ECE9] flex items-center gap-2 mt-0.5">
+              <span>Match {record.match_number}</span>
+              <span>•</span>
+              <span className="text-[#174A3A] dark:text-[#A8C7B8] font-mono">Team {record.team_number}</span>
             </h3>
           </div>
           <button
             id="close-qr-modal-btn"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Match Summary Chips */}
-        <div className="grid grid-cols-3 gap-2 my-4 text-center">
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
-            <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-medium block">Overall Rating</span>
-            <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">{record.overall_rating}</span>
+        {/* Chips */}
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
+            <span className="text-[10px] uppercase font-mono text-[#68736D] block">Rating</span>
+            <span className="text-lg font-semibold font-mono text-[#174A3A] dark:text-[#A8C7B8]">{record.overall_rating}</span>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
-            <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-medium block">Fuel Scored</span>
-            <span className="text-xl font-black font-mono text-slate-900 dark:text-white">
+          <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
+            <span className="text-[10px] uppercase font-mono text-[#68736D] block">Fuel</span>
+            <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
               {(record.auto_fuel_scored || 0) + (record.teleop_fuel_scored || 0)}
             </span>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
-            <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-medium block">Driver Skill</span>
-            <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400">
+          <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
+            <span className="text-[10px] uppercase font-mono text-[#68736D] block">Driver Skill</span>
+            <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
               {'★'.repeat(record.driver_skill || 3)}
             </span>
           </div>
         </div>
 
-        {/* QR Code Container with High Contrast Pure White Background */}
-        <div className="flex flex-col items-center justify-center p-4 bg-slate-100 dark:bg-white rounded-xl shadow-inner my-2">
-          <div className="p-2 bg-white rounded-lg shadow-xs">
+        {/* QR Code Container */}
+        <div className="flex flex-col items-center justify-center p-4 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-[#E3E4DF] dark:border-[#29312E]">
+          <div className="p-2.5 bg-white rounded border border-[#E3E4DF]">
             <QRCodeSVG
               id="scout-qr-code-svg"
               value={jsonString}
-              size={230}
+              size={220}
               level="M"
               includeMargin={true}
             />
           </div>
-          <span className="text-[11px] font-mono text-slate-600 mt-2 font-semibold">
-            Hold to pit lead scanner or camera
+          <span className="text-[11px] font-mono text-[#68736D] mt-2">
+            Hold up to pit lead scanner or camera
           </span>
         </div>
 
-        {/* Info Note */}
-        <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 my-3 text-xs text-slate-600 dark:text-slate-300">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>Self-contained offline record. Stored safely in local device storage.</span>
+        {/* Info */}
+        <div className="flex items-center gap-2 p-2.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] text-xs">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span className="font-mono text-[11px]">Stored locally in device memory</span>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex items-center gap-2 pt-1">
           <button
             id="copy-json-btn"
             onClick={handleCopy}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors border border-slate-200 dark:border-slate-700 shadow-xs"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#F2F1EC] transition-colors"
           >
-            {copied ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? 'Copied JSON' : 'Copy JSON'}</span>
+            {copied ? <Check className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" /> : <Copy className="w-3.5 h-3.5 text-[#68736D]" />}
+            <span>{copied ? 'Copied' : 'Copy JSON'}</span>
           </button>
           <button
             id="download-qr-btn"
             onClick={handleDownload}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-xs"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-medium transition-colors"
           >
-            <Download className="w-4 h-4" />
-            <span>Save QR Image</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Save Image</span>
           </button>
         </div>
 
@@ -137,4 +139,3 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({ isOpen, onClose, recor
     </div>
   );
 };
-

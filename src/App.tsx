@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth } from './lib/firebase';
 import { 
@@ -11,6 +11,8 @@ import { Navbar } from './components/Navbar';
 import { ScoutForm } from './components/ScoutForm';
 import { StrategyDashboard } from './components/StrategyDashboard';
 import { PitMonitor } from './components/PitMonitor';
+import { AlliancePickLists } from './components/AlliancePickLists';
+import { EventSelectorModal } from './components/EventSelectorModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { QRScannerModal } from './components/QRScannerModal';
 import { TeamDetailModal } from './components/TeamDetailModal';
@@ -30,7 +32,7 @@ import {
   aggregateTeamStats, 
   getLocalRecords 
 } from './lib/scoutingStore';
-import { getEventTeams, getEventMatches } from './lib/tbaApi';
+import { getEventTeams, getEventMatches, getActiveEventKey } from './lib/tbaApi';
 
 export default function App() {
   // Authentication State
@@ -41,12 +43,13 @@ export default function App() {
   // Admin Pending Users tracking
   const [pendingUsersCount, setPendingUsersCount] = useState<number>(0);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+  const [isEventSelectorOpen, setIsEventSelectorOpen] = useState<boolean>(false);
 
-  const [currentView, setCurrentView] = useState<'scout' | 'dashboard' | 'pit'>(() => {
+  const [currentView, setCurrentView] = useState<'scout' | 'dashboard' | 'pit' | 'picklists'>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.replace('#', '').replace('/', '');
-      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit') {
-        return hash;
+      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit' || hash === 'picklists') {
+        return hash as any;
       }
       // On mobile devices, default to scout form
       if (window.innerWidth < 768) {
@@ -61,7 +64,7 @@ export default function App() {
       const saved = localStorage.getItem('radicubs_theme');
       if (saved) return saved === 'dark';
     }
-    return false; // Default: White & Green
+    return false; // Default: White & Blue / Light Mode
   });
   const [scoutingRecords, setScoutingRecords] = useState<ScoutingRecord[]>(() => getLocalRecords());
   const [tbaTeams, setTbaTeams] = useState<TBATeam[]>([]);
@@ -131,37 +134,39 @@ export default function App() {
       handleViewChange('scout');
     } else if (appUser.role === 'pit' && currentView !== 'pit') {
       handleViewChange('pit');
-    } else if (appUser.role === 'strategist' || appUser.role === 'admin') {
-      // Allowed on all views
+    } else if (currentView === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) {
+      handleViewChange('dashboard');
     }
-  }, [appUser?.role, appUser?.status, currentView]);
+  }, [appUser?.role, appUser?.status, appUser?.canViewPickList, currentView]);
 
   // Sync hash routing with view state
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '').replace('/', '');
-      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit') {
-        // Only switch if user has permission
+      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit' || hash === 'picklists') {
+        // Check permissions
         if (appUser && appUser.status === 'approved') {
           const perms = ROLE_PERMISSIONS[appUser.role];
           if (hash === 'scout' && !perms.canAccessScout) return;
           if (hash === 'pit' && !perms.canAccessPit) return;
           if (hash === 'dashboard' && !perms.canAccessStrategy) return;
+          if (hash === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) return;
         }
-        setCurrentView(hash);
+        setCurrentView(hash as any);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [appUser]);
 
-  const handleViewChange = (view: 'scout' | 'dashboard' | 'pit') => {
+  const handleViewChange = (view: 'scout' | 'dashboard' | 'pit' | 'picklists') => {
     // Check permission
     if (appUser && appUser.status === 'approved') {
       const perms = ROLE_PERMISSIONS[appUser.role];
       if (view === 'scout' && !perms.canAccessScout) return;
       if (view === 'pit' && !perms.canAccessPit) return;
       if (view === 'dashboard' && !perms.canAccessStrategy) return;
+      if (view === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) return;
     }
 
     setCurrentView(view);
@@ -169,15 +174,6 @@ export default function App() {
       window.location.hash = view;
     }
   };
-
-  // Register PWA service worker
-  useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js').catch(err => {
-        console.warn('SW registration skipped:', err);
-      });
-    }
-  }, []);
 
   // Set up real-time listener on Firestore collection 'scouting_data_2026'
   useEffect(() => {
@@ -191,29 +187,25 @@ export default function App() {
   }, []);
 
   // Fetch TBA event teams and match schedule
-  useEffect(() => {
-    let isMounted = true;
-    async function loadTBAData() {
-      setIsLoadingTBA(true);
-      try {
-        const [teams, matches] = await Promise.all([
-          getEventTeams(),
-          getEventMatches()
-        ]);
-        if (isMounted) {
-          setTbaTeams(teams);
-          setTbaMatches(matches);
-        }
-      } catch (err) {
-        console.warn('TBA load error:', err);
-      } finally {
-        if (isMounted) setIsLoadingTBA(false);
-      }
+  const loadTBAData = useCallback(async () => {
+    setIsLoadingTBA(true);
+    try {
+      const [teams, matches] = await Promise.all([
+        getEventTeams(),
+        getEventMatches()
+      ]);
+      setTbaTeams(teams);
+      setTbaMatches(matches);
+    } catch (err) {
+      console.warn('TBA load error:', err);
+    } finally {
+      setIsLoadingTBA(false);
     }
-
-    loadTBAData();
-    return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    loadTBAData();
+  }, [loadTBAData]);
 
   // Manage Dark / Light theme
   useEffect(() => {
@@ -256,9 +248,9 @@ export default function App() {
   if (isAuthLoading) {
     return (
       <div className={`min-h-screen flex flex-col items-center justify-center p-6 ${
-        isDark ? 'bg-[#0B0E14] text-slate-100' : 'bg-white text-slate-900'
+        isDark ? 'bg-[#0F172A] text-slate-100' : 'bg-[#FAFAFA] text-[#0F172A]'
       }`}>
-        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-800 p-2 shadow-lg shadow-emerald-600/15 mb-4 flex items-center justify-center">
+        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 shadow-accent-lg mb-4 flex items-center justify-center">
           <img 
             src="/Radicubs%20Robotics.png" 
             alt="Radicubs 7503" 
@@ -266,7 +258,7 @@ export default function App() {
           />
         </div>
         <div className="flex items-center gap-2 text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-          <div className="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+          <div className="w-3.5 h-3.5 border-2 border-[#0052FF] border-t-transparent rounded-full animate-spin" />
           <span>Verifying team credentials...</span>
         </div>
       </div>
@@ -286,7 +278,7 @@ export default function App() {
   // 4. Approved User: Main Station Interface with Role Gating
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-200 ${
-      isDark ? 'bg-[#0B0E14] text-slate-100' : 'bg-white text-slate-900'
+      isDark ? 'bg-[#0F172A] text-slate-100' : 'bg-[#FAFAFA] text-[#0F172A]'
     }`}>
       
       {/* Universal Radicubs Header Navigation */}
@@ -301,6 +293,7 @@ export default function App() {
         onSignOut={() => logOut()}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
         pendingUsersCount={pendingUsersCount}
+        onOpenEventSelector={() => setIsEventSelectorOpen(true)}
       />
 
       {/* Main View Switcher (Enforced by Role Permissions) */}
@@ -325,15 +318,35 @@ export default function App() {
           />
         )}
 
+        {currentView === 'picklists' && (appUser.role === 'admin' || appUser.canViewPickList) && (
+          <AlliancePickLists
+            currentUser={appUser}
+            teamsData={teamsAggregated}
+            tbaTeams={tbaTeams}
+            onSelectTeam={(team) => setSelectedTeamDetail(team)}
+          />
+        )}
+
         {currentView === 'pit' && ROLE_PERMISSIONS[appUser.role]?.canAccessPit && (
           <PitMonitor
             teamsData={teamsAggregated}
             tbaTeams={tbaTeams}
             matches={tbaMatches}
             onSelectTeam={(team) => setSelectedTeamDetail(team)}
+            onOpenEventSelector={() => setIsEventSelectorOpen(true)}
           />
         )}
       </div>
+
+      {/* Dynamic FRC Event Selector Modal */}
+      <EventSelectorModal
+        isOpen={isEventSelectorOpen}
+        onClose={() => setIsEventSelectorOpen(false)}
+        onSelectEvent={(_key) => {
+          setIsEventSelectorOpen(false);
+          loadTBAData();
+        }}
+      />
 
       {/* Offline QR Code Display Modal */}
       <QRCodeModal
@@ -357,7 +370,9 @@ export default function App() {
         onClose={() => setSelectedTeamDetail(null)}
         onScoutTeam={handleScoutSpecificTeam}
         onAddToPicklist={() => {
-          if (ROLE_PERMISSIONS[appUser.role]?.canAccessStrategy) {
+          if (appUser.role === 'admin' || appUser.canViewPickList) {
+            handleViewChange('picklists');
+          } else if (ROLE_PERMISSIONS[appUser.role]?.canAccessStrategy) {
             handleViewChange('dashboard');
           }
         }}
@@ -374,4 +389,3 @@ export default function App() {
     </div>
   );
 }
-

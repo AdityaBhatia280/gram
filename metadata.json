@@ -1,6 +1,6 @@
 {
   "name": "FRC 7503 Radicubs Scouting System",
-  "description": "Comprehensive offline-capable robotics match scouting, alliance picklist strategy dashboard, and 16:9 pit monitor for FRC Team 7503 Radicubs.",
+  "description": "Comprehensive robotics match scouting, alliance picklist strategy dashboard, and 1080p pit monitor for FRC Team 7503 Radicubs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

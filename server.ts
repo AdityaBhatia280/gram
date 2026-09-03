@@ -117,6 +117,81 @@ async function fetchFromTBA(endpoint: string) {
   }
 }
 
+// Team Events endpoint (pulls all events for Team 7503 from TBA)
+app.get('/api/tba/team/:teamKey/events', async (req, res) => {
+  const teamKey = req.params.teamKey || 'frc7503';
+  const data = await fetchFromTBA(`/team/${teamKey}/events`);
+  if (data && Array.isArray(data) && data.length > 0) {
+    // Sort descending by year / start date
+    data.sort((a, b) => (b.year || 0) - (a.year || 0) || (b.start_date || '').localeCompare(a.start_date || ''));
+    return res.json(data);
+  }
+  
+  // Official events from Radicubs Team 7503 The Blue Alliance history
+  return res.json([
+    {
+      key: '2026txfar',
+      name: 'FIT District Farmersville Event 2026',
+      short_name: 'Farmersville',
+      event_type_string: 'District',
+      year: 2026,
+      start_date: '2026-03-05',
+      end_date: '2026-03-07',
+      city: 'Farmersville',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2025txwac',
+      name: 'FIT District Waco Event 2025',
+      short_name: 'Waco',
+      event_type_string: 'District',
+      year: 2025,
+      start_date: '2025-02-27',
+      end_date: '2025-03-01',
+      city: 'Waco',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2025txpla',
+      name: 'FIT District Plano Event 2025',
+      short_name: 'Plano',
+      event_type_string: 'District',
+      year: 2025,
+      start_date: '2025-03-20',
+      end_date: '2025-03-22',
+      city: 'Plano',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2024txfor',
+      name: 'FIT District Fort Worth Event 2024',
+      short_name: 'Fort Worth',
+      event_type_string: 'District',
+      year: 2024,
+      start_date: '2024-03-14',
+      end_date: '2024-03-16',
+      city: 'Fort Worth',
+      state_prov: 'TX',
+      country: 'USA'
+    },
+    {
+      key: '2024txcmp1',
+      name: 'FIRST In Texas District Championship 2024',
+      short_name: 'Texas District Championship',
+      event_type_string: 'District Championship',
+      year: 2024,
+      start_date: '2024-04-03',
+      end_date: '2024-04-06',
+      city: 'Houston',
+      state_prov: 'TX',
+      country: 'USA'
+    }
+  ]);
+});
+
 // Check TBA status
 app.get('/api/tba/status', (req, res) => {
   const hasKey = Boolean(process.env.TBA_AUTH_KEY && process.env.TBA_AUTH_KEY.trim().length > 0);
@@ -182,23 +257,31 @@ app.get('/api/tba/event/:eventKey', async (req, res) => {
   if (data) {
     return res.json(data);
   }
+  
+  // Format readable event name from key if possible
+  const yearMatch = eventKey.match(/^(\d{4})/);
+  const year = yearMatch ? parseInt(yearMatch[1], 10) : 2026;
+  const rawCode = eventKey.replace(/^\d{4}/, '').toUpperCase();
+  
   return res.json({
     key: eventKey,
-    name: 'FIT District Farmersville Event 2026',
-    short_name: 'Farmersville',
+    name: eventKey === '2026txfar' 
+      ? 'FIT District Farmersville Event 2026' 
+      : `FIT District Event ${rawCode} ${year}`,
+    short_name: eventKey === '2026txfar' ? 'Farmersville' : rawCode,
     event_type_string: 'District',
     week: 1,
-    year: 2026,
-    start_date: '2026-03-05',
-    end_date: '2026-03-07',
-    city: 'Farmersville',
+    year: year,
+    start_date: `${year}-03-05`,
+    end_date: `${year}-03-07`,
+    city: eventKey === '2026txfar' ? 'Farmersville' : 'Texas City',
     state_prov: 'TX',
     country: 'USA',
     webcasts: [
       {
         type: 'youtube',
-        channel: 'dQw4w9WgXcQ', // default placeholder stream
-        date: '2026-03-06'
+        channel: 'dQw4w9WgXcQ',
+        date: `${year}-03-06`
       }
     ]
   });

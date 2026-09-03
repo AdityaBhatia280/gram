@@ -37,6 +37,7 @@
         "photoURL": { "type": "string", "description": "Google profile photo URL" },
         "role": { "type": "string", "enum": ["admin", "strategist", "pit", "scouter", "pending"] },
         "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
+        "canViewPickList": { "type": "boolean", "description": "Whether user is explicitly granted pick list viewing privileges" },
         "requestedRole": { "type": "string", "description": "Role requested by user during signup" },
         "createdAt": { "type": "number", "description": "Unix timestamp" },
         "lastLoginAt": { "type": "number", "description": "Unix timestamp" },
@@ -44,10 +45,25 @@
         "approvedBy": { "type": "string", "description": "Email or UID of approver" }
       },
       "required": ["uid", "email", "role", "status"]
+    },
+    "alliance_picklists_2026": {
+      "title": "Alliance Pick Lists 2026",
+      "description": "Custom alliance selection ranked pick lists (Scoring, Defense, Pathing) managed by team admin.",
+      "type": "object",
+      "properties": {
+        "event_key": { "type": "string", "description": "TBA Event Key" },
+        "scoring": { "type": "array", "description": "Ranked scoring pick list" },
+        "defense": { "type": "array", "description": "Ranked defensive pick list" },
+        "pathing": { "type": "array", "description": "Ranked pathing pick list" },
+        "updated_at": { "type": "number", "description": "Timestamp of last modification" },
+        "updated_by": { "type": "string", "description": "User who last modified list" }
+      },
+      "required": ["event_key"]
     }
   },
   "securityRules": {
     "scouting_data_2026": "Allow read and write for team scouting collaboration.",
-    "users_permissions_2026": "Allow user registration and admin permission assignment."
+    "users_permissions_2026": "Allow user registration and admin permission assignment.",
+    "alliance_picklists_2026": "Allow admin management and authorized team member viewing."
   }
 }

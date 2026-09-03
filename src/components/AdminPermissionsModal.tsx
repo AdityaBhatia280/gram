@@ -5,21 +5,20 @@ import {
   Users, 
   Tv, 
   BarChart3, 
-  UserCheck, 
   UserX, 
   Trash2, 
-  AlertCircle,
-  Search,
-  Sparkles,
-  CheckCircle2
+  Search, 
+  CheckCircle2, 
+  Trophy
 } from 'lucide-react';
-import { AppUser, SUPER_ADMIN_EMAIL, UserRole, UserStatus, ROLE_PERMISSIONS } from '../types';
+import { AppUser, SUPER_ADMIN_EMAIL, UserRole, ROLE_PERMISSIONS } from '../types';
 import { 
   subscribeToAllTeamUsers, 
   approveUserRole, 
   updateUserRole, 
   rejectUser, 
-  removeUserRecord 
+  removeUserRecord,
+  toggleUserPickListAccess
 } from '../lib/authService';
 
 interface AdminPermissionsModalProps {
@@ -107,6 +106,20 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     }
   };
 
+  const handleTogglePickList = async (targetUser: AppUser) => {
+    const nextState = !targetUser.canViewPickList;
+    setProcessingUid(targetUser.uid);
+    try {
+      await toggleUserPickListAccess(targetUser.uid, nextState);
+      showNotification(`${targetUser.displayName} pick list access: ${nextState ? 'GRANTED' : 'REVOKED'}`);
+    } catch (err: any) {
+      console.error('Error toggling pick list access:', err);
+      showNotification(`Failed to update pick list access`);
+    } finally {
+      setProcessingUid(null);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     if (filter === 'pending') {
       if (u.status !== 'pending') return false;
@@ -126,28 +139,28 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
       <div 
         id="admin-permissions-modal"
-        className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl overflow-hidden"
+        className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] shadow-xl overflow-hidden"
       >
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/60">
+        <div className="p-5 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between bg-[#F7F6F2] dark:bg-[#1E2422]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
-              <ShieldCheck className="w-6 h-6" />
+            <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] flex items-center justify-center">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Team Access & Permissions
+                <h2 className="text-base font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                  Team Roster & Access
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-mono text-[11px] font-bold border border-purple-200 dark:border-purple-800">
-                  Leadership Mode
+                <span className="px-2 py-0.5 rounded bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] font-mono text-[10px] font-medium">
+                  ADMIN
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Assign team missions: Scouter (Scout Form), Pit Crew (Pit Monitor), or Strategist (All)
+              <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+                Assign team roles: Scouter (Scout Form), Pit Crew (Pit Monitor), or Strategist (All access)
               </p>
             </div>
           </div>
@@ -155,35 +168,35 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
           <button
             id="close-admin-modal-btn"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Status notification toast */}
+        {/* Status toast */}
         {statusMsg && (
-          <div className="px-5 py-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium animate-fade-in">
+          <div className="px-5 py-2 bg-[#E7F0EA] dark:bg-[#1A2E26] border-b border-[#E3E4DF] dark:border-[#29312E] text-[#174A3A] dark:text-[#A8C7B8] text-xs flex items-center gap-2 font-mono">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusMsg}</span>
           </div>
         )}
 
         {/* Filter Bar & Search */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 border-b border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] flex flex-wrap items-center justify-between gap-3">
           {/* Segmented Filter */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="flex items-center p-1 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
             <button
               onClick={() => setFilter('pending')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1 rounded-md font-medium flex items-center gap-1.5 transition-colors ${
                 filter === 'pending'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                  : 'text-[#68736D] hover:text-[#1F2522]'
               }`}
             >
-              <span>Pending Requests</span>
+              <span>Pending</span>
               {pendingCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-black">
+                <span className="px-1.5 py-0.2 rounded bg-amber-600 text-white text-[10px] font-mono">
                   {pendingCount}
                 </span>
               )}
@@ -191,59 +204,58 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setFilter('active')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1 rounded-md font-medium transition-colors ${
                 filter === 'active'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                  : 'text-[#68736D] hover:text-[#1F2522]'
               }`}
             >
-              Active Roster ({users.filter(u => u.status === 'approved').length})
+              Active ({users.filter(u => u.status === 'approved').length})
             </button>
 
             <button
               onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+              className={`px-3 py-1 rounded-md font-medium transition-colors ${
                 filter === 'all'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                  : 'text-[#68736D] hover:text-[#1F2522]'
               }`}
             >
-              All Users ({users.length})
+              All ({users.length})
             </button>
           </div>
 
           {/* Search Bar */}
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#68736D]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search member or email..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
             />
           </div>
         </div>
 
         {/* Member List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 divide-y divide-slate-100 dark:divide-slate-800/60">
+        <div className="flex-1 overflow-y-auto p-4 space-y-2.5 divide-y divide-[#E3E4DF] dark:divide-[#29312E]">
           {filteredUsers.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 dark:text-slate-500 text-xs">
+            <div className="p-8 text-center text-[#68736D] text-xs font-mono">
               {filter === 'pending'
-                ? 'No pending approval requests. All team members have been authorized!'
+                ? 'No pending approval requests.'
                 : 'No team members match the search query.'}
             </div>
           ) : (
             filteredUsers.map((user) => {
               const isSuperAdmin = user.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
               const isPending = user.status === 'pending';
-              const isRejected = user.status === 'rejected';
               const isProcessing = processingUid === user.uid;
 
               return (
                 <div 
                   key={user.uid}
-                  className="pt-3 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  className="pt-2.5 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-3"
                 >
                   {/* Member Profile */}
                   <div className="flex items-center gap-3">
@@ -251,51 +263,32 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                       <img
                         src={user.photoURL}
                         alt={user.displayName}
-                        className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shadow-xs shrink-0"
+                        className="w-9 h-9 rounded-lg object-cover border border-[#E3E4DF] dark:border-[#29312E] shrink-0"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
+                      <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-semibold text-xs flex items-center justify-center shrink-0 border border-[#E3E4DF] dark:border-[#29312E]">
                         {user.displayName.charAt(0).toUpperCase()}
                       </div>
                     )}
 
                     <div>
                       <div className="flex items-center flex-wrap gap-2">
-                        <span className="font-bold text-sm text-slate-900 dark:text-white">
+                        <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9]">
                           {user.displayName}
                         </span>
-                        {/* Current Status Pill */}
-                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                          user.role === 'admin'
-                            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
-                            : user.role === 'strategist'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                              : user.role === 'pit'
-                                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                                : user.role === 'scouter'
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                        }`}>
-                          {ROLE_PERMISSIONS[user.role]?.badgeLabel || user.role}
+                        <span className="px-1.5 py-0.2 rounded font-mono text-[10px] bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]">
+                          {user.role === 'admin' ? 'Strategist' : (ROLE_PERMISSIONS[user.role]?.badgeLabel || user.role)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
+                      <div className="flex items-center gap-2 text-[11px] text-[#68736D] mt-0.5 flex-wrap font-mono">
                         <span>{user.email}</span>
                         {user.requestedRole && isPending && (
                           <>
                             <span>•</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                              Requested: <strong>{ROLE_PERMISSIONS[user.requestedRole]?.badgeLabel}</strong>
-                            </span>
-                          </>
-                        )}
-                        {user.approvedBy && !isPending && (
-                          <>
-                            <span>•</span>
-                            <span className="text-slate-400 text-[10px]">
-                              Approved
+                            <span className="text-[#174A3A] dark:text-[#A8C7B8]">
+                              Requested: {ROLE_PERMISSIONS[user.requestedRole]?.badgeLabel}
                             </span>
                           </>
                         )}
@@ -306,33 +299,30 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                   {/* Action Controls */}
                   <div className="flex items-center gap-2 self-end md:self-center shrink-0">
                     {isPending ? (
-                      /* Quick Approve Options for Pending Members */
+                      /* Quick Approve Options */
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           onClick={() => handleApprove(user, 'scouter')}
                           disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 transition-all shadow-xs cursor-pointer"
-                          title="Grant Scouter access (Scout Form only)"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                         >
-                          <Users className="w-3.5 h-3.5" />
+                          <Users className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
                           <span>Scouter</span>
                         </button>
 
                         <button
                           onClick={() => handleApprove(user, 'pit')}
                           disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 transition-all shadow-xs cursor-pointer"
-                          title="Grant Pit access (Pit Monitor & Webcast only)"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                         >
-                          <Tv className="w-3.5 h-3.5" />
+                          <Tv className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
                           <span>Pit Crew</span>
                         </button>
 
                         <button
                           onClick={() => handleApprove(user, 'strategist')}
                           disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 transition-all shadow-xs cursor-pointer"
-                          title="Grant Strategist access (All views & analytics)"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <BarChart3 className="w-3.5 h-3.5" />
                           <span>Strategist</span>
@@ -341,7 +331,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                         <button
                           onClick={() => handleReject(user)}
                           disabled={isProcessing}
-                          className="p-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/60 text-slate-500 hover:text-rose-600 transition-colors"
+                          className="p-1.5 rounded-lg text-[#68736D] hover:text-rose-600 transition-colors"
                           title="Decline access"
                         >
                           <UserX className="w-4 h-4" />
@@ -352,14 +342,14 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                       <div className="flex items-center gap-2">
                         {!isSuperAdmin ? (
                           <>
-                            <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                            <div className="flex items-center p-0.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
                               <button
                                 onClick={() => handleRoleChange(user, 'scouter')}
                                 disabled={isProcessing || user.role === 'scouter'}
-                                className={`px-2 py-1 rounded-lg font-medium text-[11px] transition-colors ${
+                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                                   user.role === 'scouter'
-                                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                                    : 'text-[#68736D] hover:text-[#1F2522]'
                                 }`}
                               >
                                 Scouter
@@ -367,10 +357,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                               <button
                                 onClick={() => handleRoleChange(user, 'pit')}
                                 disabled={isProcessing || user.role === 'pit'}
-                                className={`px-2 py-1 rounded-lg font-medium text-[11px] transition-colors ${
+                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                                   user.role === 'pit'
-                                    ? 'bg-blue-600 text-white font-bold shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                                    : 'text-[#68736D] hover:text-[#1F2522]'
                                 }`}
                               >
                                 Pit
@@ -378,10 +368,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                               <button
                                 onClick={() => handleRoleChange(user, 'strategist')}
                                 disabled={isProcessing || user.role === 'strategist'}
-                                className={`px-2 py-1 rounded-lg font-medium text-[11px] transition-colors ${
+                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                                   user.role === 'strategist'
-                                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                                    : 'text-[#68736D] hover:text-[#1F2522]'
                                 }`}
                               >
                                 Strategist
@@ -389,10 +379,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                               <button
                                 onClick={() => handleRoleChange(user, 'admin')}
                                 disabled={isProcessing || user.role === 'admin'}
-                                className={`px-2 py-1 rounded-lg font-medium text-[11px] transition-colors ${
+                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                                   user.role === 'admin'
-                                    ? 'bg-purple-600 text-white font-bold shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
+                                    : 'text-[#68736D] hover:text-[#1F2522]'
                                 }`}
                               >
                                 Admin
@@ -400,17 +390,32 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                             </div>
 
                             <button
+                              type="button"
+                              onClick={() => handleTogglePickList(user)}
+                              disabled={isProcessing}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-mono flex items-center gap-1 border transition-colors ${
+                                user.canViewPickList || user.role === 'admin'
+                                  ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
+                                  : 'bg-white dark:bg-[#181D1B] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]'
+                              }`}
+                              title={user.canViewPickList || user.role === 'admin' ? "Picklist: Granted" : "Picklist: Blocked"}
+                            >
+                              <Trophy className="w-3 h-3" />
+                              <span>{user.canViewPickList || user.role === 'admin' ? 'Picklist: Allowed' : 'Picklist: Blocked'}</span>
+                            </button>
+
+                            <button
                               onClick={() => handleDelete(user)}
                               disabled={isProcessing}
-                              className="p-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/60 text-slate-400 hover:text-rose-600 transition-colors"
+                              className="p-1.5 rounded-lg text-[#68736D] hover:text-rose-600 transition-colors"
                               title="Delete user record"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </>
                         ) : (
-                          <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400 font-semibold px-2 py-1 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800/50">
-                            Admin
+                          <span className="text-[11px] font-mono text-[#174A3A] dark:text-[#A8C7B8] font-medium px-2 py-0.5 bg-[#E7F0EA] dark:bg-[#1A2E26] rounded">
+                            Super Admin
                           </span>
                         )}
                       </div>
@@ -422,16 +427,15 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
           )}
         </div>
 
-        {/* Footer info strip */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-            <Sparkles className="w-4 h-4 text-emerald-500" />
-            <span>Changes sync instantly to member devices in real time via Firestore</span>
+        {/* Footer */}
+        <div className="p-3.5 border-t border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-[11px] text-[#68736D] font-mono">
+            Permissions sync in real time across team devices
           </div>
 
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
           >
             Done
           </button>

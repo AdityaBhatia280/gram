@@ -1,39 +1,31 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { 
-  Tv, 
   Radio, 
   Trophy, 
-  Flame, 
-  Star, 
   Maximize2, 
-  ExternalLink, 
   Clock, 
-  Sparkles, 
-  Volume2, 
-  VolumeX,
-  Play,
-  Settings,
-  RefreshCw,
-  Activity,
-  Calendar
+  Settings, 
+  Timer
 } from 'lucide-react';
 import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch } from '../types';
-import { getTeamEventStatus } from '../lib/tbaApi';
+import { getTeamEventStatus, getActiveEventKey } from '../lib/tbaApi';
 
 interface PitMonitorProps {
   teamsData: TeamAggregatedStats[];
   tbaTeams: TBATeam[];
   matches: TBAMatch[];
   onSelectTeam: (team: TeamAggregatedStats) => void;
+  onOpenEventSelector?: () => void;
 }
 
 export const PitMonitor: React.FC<PitMonitorProps> = ({
   teamsData,
-  tbaTeams,
   matches,
-  onSelectTeam
+  onSelectTeam,
+  onOpenEventSelector
 }) => {
+  const currentEventKey = getActiveEventKey();
   const [teamStatus, setTeamStatus] = useState<TBATeamStatus | null>(null);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -41,28 +33,30 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   const [customStreamInput, setCustomStreamInput] = useState<string>('');
   const [showStreamSettings, setShowStreamSettings] = useState<boolean>(false);
 
-  // Fetch Team 7503 status
+  // Fetch Team 7503 status dynamically for active event
   useEffect(() => {
     let isMounted = true;
     const fetchStatus = async () => {
-      const data = await getTeamEventStatus('frc7503', '2026txfar');
+      const data = await getTeamEventStatus('frc7503', currentEventKey);
       if (isMounted && data) {
         setTeamStatus(data);
       }
     };
 
     fetchStatus();
-    const interval = setInterval(fetchStatus, 30000); // refresh every 30s
+    const interval = setInterval(fetchStatus, 30000);
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [currentEventKey]);
 
-  // Update real-time clock
+  // Update real-time clock & match countdown timer every second
+  const [nowTimestamp, setNowTimestamp] = useState<number>(Date.now());
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
+      setNowTimestamp(now.getTime());
       setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     };
     updateTime();
@@ -70,7 +64,31 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Sort teams by overall rating descending for the pit leaderboard
+  // Find next qualification match for Radicubs 7503
+  const nextMatchFor7503 = useMemo(() => {
+    return matches.find(m => {
+      const has7503 = m.alliances.red.team_keys.includes('frc7503') || m.alliances.blue.team_keys.includes('frc7503');
+      return has7503 && (m.alliances.red.score === null || m.alliances.red.score === -1);
+    });
+  }, [matches]);
+
+  const nextGeneralMatch = useMemo(() => {
+    return matches.find(m => m.alliances.red.score === null || m.alliances.red.score === -1);
+  }, [matches]);
+
+  const activeUpcomingMatch = nextMatchFor7503 || nextGeneralMatch;
+
+  const matchCountdownStr = useMemo(() => {
+    if (!activeUpcomingMatch) return null;
+    const matchTime = (activeUpcomingMatch.predicted_time || activeUpcomingMatch.time || 0) * 1000;
+    if (matchTime <= 0) return 'Scheduled Soon';
+    const diff = matchTime - nowTimestamp;
+    if (diff <= 0) return 'Queuing on Field';
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    return `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
+  }, [activeUpcomingMatch, nowTimestamp]);
+
   const sortedLeaderboard = useMemo(() => {
     return [...teamsData].sort((a, b) => {
       if (b.avg_overall_rating !== a.avg_overall_rating) {
@@ -80,20 +98,10 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     });
   }, [teamsData]);
 
-  // Find next match for 7503
-  const nextMatchFor7503 = useMemo(() => {
-    return matches.find(m => {
-      const has7503 = m.alliances.red.team_keys.includes('frc7503') || m.alliances.blue.team_keys.includes('frc7503');
-      return has7503 && m.alliances.red.score === null;
-    });
-  }, [matches]);
-
-  // Rank and Record display formatting
   const rank = teamStatus?.qual?.ranking?.rank ?? 4;
   const record = teamStatus?.qual?.ranking?.record ?? { wins: 7, losses: 1, ties: 0 };
   const recordStr = `${record.wins}-${record.losses}-${record.ties}`;
 
-  // Double list for smooth infinite looping with Framer Motion
   const scrollingItems = useMemo(() => {
     if (sortedLeaderboard.length === 0) return [];
     return [...sortedLeaderboard, ...sortedLeaderboard];
@@ -113,146 +121,197 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     setShowStreamSettings(false);
   };
 
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
   return (
-    <div className="w-full min-h-[calc(100vh-4rem)] p-3 sm:p-5 flex flex-col gap-4">
+    <div className="w-full min-h-[calc(100vh-4rem)] p-4 sm:p-6 flex flex-col gap-5 max-w-[1920px] mx-auto">
       
-      {/* 1. TOP BANNER: Fixed header fetching from TBA */}
+      {/* 1. TOP STATUS BAR */}
       <header 
         id="pit-monitor-header"
-        className="px-4 sm:px-6 py-3.5 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 shadow-xs shrink-0"
+        className="px-5 py-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-4 shrink-0"
       >
-        {/* Left: Radicubs Status */}
+        {/* Left: Radicubs Status & Active Event */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20 font-mono font-black text-sm">
+          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-semibold text-base">
             7503
           </div>
 
           <div className="flex flex-col">
             <div className="flex items-center flex-wrap gap-2">
-              <h1 className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span className="text-emerald-600 dark:text-emerald-400">Radicubs 7503</span>
-                <span className="text-slate-300 dark:text-slate-600">|</span>
-                <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  Current Rank: <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">{rank}</strong>
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-[#1F2522] dark:text-[#E7ECE9] flex items-center gap-2">
+                <span>Radicubs 7503</span>
+                <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+                <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
+                  Rank: <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-mono font-semibold">{rank}</strong>
                 </span>
-                <span className="text-slate-300 dark:text-slate-600">|</span>
-                <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  Record: <strong className="text-slate-900 dark:text-slate-100 font-mono">{recordStr}</strong>
+                <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+                <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
+                  Record: <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono">{recordStr}</strong>
                 </span>
               </h1>
             </div>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
-              <span>FIT District Farmersville Event 2026</span>
+            
+            <div className="flex items-center gap-2 mt-0.5 text-xs text-[#68736D] dark:text-[#8B9892]">
+              <span>Event:</span>
+              <button
+                type="button"
+                onClick={onOpenEventSelector}
+                className="font-mono font-medium text-[#174A3A] dark:text-[#A8C7B8] hover:underline uppercase"
+              >
+                {currentEventKey}
+              </button>
               <span>•</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Live TBA Feed</span>
-            </span>
+              <span className="text-xs text-[#174A3A] dark:text-[#A8C7B8] flex items-center gap-1.5 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#174A3A] dark:bg-[#A8C7B8]" />
+                Live Sync
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Right: Next Match & Local Time */}
-        <div className="flex items-center gap-2.5 sm:gap-4">
-          {nextMatchFor7503 && (
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 shadow-xs">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Next: <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">Match Q{nextMatchFor7503.match_number}</strong></span>
+        {/* Right: Next Match Countdown & Clock & Fullscreen */}
+        <div className="flex items-center gap-3 flex-wrap">
+          {activeUpcomingMatch && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+              <Timer className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
+              <div>
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">
+                  {nextMatchFor7503 ? 'Next 7503 Match' : 'Upcoming Match'}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
+                    Q{activeUpcomingMatch.match_number}
+                  </strong>
+                  <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-[#E7F0EA] text-[#174A3A] dark:bg-[#1A2E26] dark:text-[#A8C7B8]">
+                    {matchCountdownStr}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs text-emerald-600 dark:text-emerald-400 font-bold font-mono shadow-xs">
-            <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
+            <Clock className="w-3.5 h-3.5 text-[#68736D]" />
             <span>{currentTime || 'LIVE'}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="p-2 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-[#68736D] transition-colors"
+            title="Toggle Fullscreen Pit View"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </header>
 
-      {/* 2. 16:9 GRID LAYOUT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-[560px]">
+      {/* 2. MAIN GRID (STREAM + LIVE LEADERBOARD) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[580px]">
         
-        {/* MAIN VIEW (Center/Left): 8 Columns on Desktop for 16:9 Display */}
-        <main className="lg:col-span-8 flex flex-col rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 overflow-hidden shadow-xs">
+        {/* STREAM PANEL (8 Cols) */}
+        <main className="lg:col-span-8 flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">
           
-          {/* Stream Header Bar */}
-          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                Live Event Webcast (Farmersville Field)
+          {/* Stream Header */}
+          <div className="px-4 py-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-rose-600" />
+              <span className="text-xs font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                Live Competition Feed ({currentEventKey.toUpperCase()})
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                id="toggle-stream-settings-btn"
-                onClick={() => setShowStreamSettings(prev => !prev)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-white text-xs flex items-center gap-1.5 transition-colors shadow-xs"
-                title="Change Stream Source"
-              >
-                <Settings className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="hidden sm:inline font-medium">Stream URL</span>
-              </button>
-            </div>
+            <button
+              id="toggle-stream-settings-btn"
+              onClick={() => setShowStreamSettings(prev => !prev)}
+              className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+              <span>Change Stream</span>
+            </button>
           </div>
 
-          {/* Stream URL Config Drawer */}
+          {/* Stream Settings */}
           {showStreamSettings && (
-            <div className="p-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center gap-2">
               <input
                 type="text"
                 value={customStreamInput}
                 onChange={(e) => setCustomStreamInput(e.target.value)}
-                placeholder="Enter YouTube or Twitch livestream link..."
-                className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                placeholder="Paste YouTube or Twitch stream URL..."
+                className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
               />
               <button
                 onClick={handleApplyStream}
-                className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition-colors shadow-xs"
+                className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
               >
                 Apply
               </button>
             </div>
           )}
 
-          {/* Livestream Iframe Container */}
-          <div className="relative flex-1 bg-black min-h-[380px] flex items-center justify-center overflow-hidden">
+          {/* Video Stream */}
+          <div className="relative flex-1 bg-black min-h-[420px] flex items-center justify-center overflow-hidden">
             <iframe
               id="tba-livestream-iframe"
               src={streamUrl}
-              title="FRC Farmersville Webcast"
+              title="FRC Event Webcast"
               className="w-full h-full border-0 absolute inset-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
 
-            {/* Overlay badge */}
-            <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-slate-800 text-[11px] text-slate-300 flex items-center gap-2 shadow-lg">
-              <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-              <span>TBA Webcast Feed • FIT District Farmersville</span>
+            <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-[#181D1B]/80 backdrop-blur-xs border border-[#29312E] text-xs text-stone-300 flex items-center gap-2">
+              <Radio className="w-3 h-3 text-[#A8C7B8]" />
+              <span className="font-mono text-[11px]">Field Webcast • {currentEventKey.toUpperCase()}</span>
             </div>
           </div>
 
-          {/* Bottom Stream Status Strip */}
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-950/90 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-3 text-slate-700 dark:text-slate-300 font-medium">
-              <span>Host: <strong className="text-slate-900 dark:text-slate-100">Farmersville High School</strong></span>
-              <span>•</span>
-              <span>Division: <strong className="text-emerald-600 dark:text-emerald-400">Texas District</strong></span>
+          {/* Next Match strip */}
+          {activeUpcomingMatch && (
+            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                  Match Q{activeUpcomingMatch.match_number}:
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-mono text-[10px] font-semibold">RED</span>
+                  <span className="font-mono text-xs text-rose-700">
+                    {activeUpcomingMatch.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ')}
+                  </span>
+                </div>
+                <span className="text-[#68736D]">vs</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono text-[10px] font-semibold">BLUE</span>
+                  <span className="font-mono text-xs text-blue-700">
+                    {activeUpcomingMatch.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="text-[11px] font-mono text-[#68736D]">
+                Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[11px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              <span>Real-time Stand Scouting Updates Active</span>
-            </div>
-          </div>
+          )}
         </main>
 
-        {/* SIDEBAR (Right): 4 Columns on Desktop with Smooth Scrolling */}
-        <aside className="lg:col-span-4 flex flex-col rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 overflow-hidden shadow-xs">
+        {/* SIDEBAR: Live Leaderboard (4 Cols) */}
+        <aside className="lg:col-span-4 flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">
           
-          {/* Leaderboard Header */}
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+          {/* Header */}
+          <div className="p-3.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                Live Pit Leaderboard
+              <Trophy className="w-4 h-4 text-amber-500" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1F2522] dark:text-[#E7ECE9]">
+                Live Standings
               </h2>
             </div>
 
@@ -260,29 +319,29 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <button
                 id="pause-scroll-btn"
                 onClick={() => setIsPaused(prev => !prev)}
-                className="px-2.5 py-1 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-white transition-colors"
+                className="px-2 py-0.5 rounded text-[11px] bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] transition-colors"
               >
                 {isPaused ? '▶ Resume' : '⏸ Pause'}
               </button>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold font-mono">
+              <span className="text-[11px] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-medium">
                 {sortedLeaderboard.length} TEAMS
               </span>
             </div>
           </div>
 
-          {/* Scrolling Container with Framer Motion */}
+          {/* Scrolling List */}
           <div 
-            className="relative flex-1 overflow-hidden h-[480px] bg-slate-50/50 dark:bg-slate-950/30 select-none"
+            className="relative flex-1 overflow-hidden h-[480px] bg-white dark:bg-[#181D1B] select-none"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             {scrollingItems.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500">
-                Loading team aggregates from Firestore...
+              <div className="p-8 text-center text-xs text-[#68736D] font-mono">
+                No scouting data recorded yet.
               </div>
             ) : (
               <motion.div
-                className="space-y-2.5 p-3"
+                className="space-y-2 p-3"
                 animate={isPaused ? {} : { y: ['0%', '-50%'] }}
                 transition={{
                   y: {
@@ -301,51 +360,40 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     <div
                       key={`${team.team_number}-${index}`}
                       onClick={() => onSelectTeam(team)}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer shadow-xs ${
+                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
                         isRadicubs
-                          ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/60 ring-1 ring-emerald-500/30'
-                          : 'bg-white dark:bg-slate-950/80 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
+                          ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A]'
+                          : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        {/* Rank and Team Number */}
-                        <div className="flex items-center gap-2.5">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs ${
-                            rankPos === 1 
-                              ? 'bg-amber-400/20 text-amber-600 dark:text-amber-400 border border-amber-400/40' 
-                              : rankPos === 2
-                                ? 'bg-slate-200 dark:bg-slate-300/20 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-300/40'
-                                : rankPos === 3
-                                  ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border border-orange-500/40'
-                                  : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
-                          }`}>
-                            {rankPos}
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 font-mono text-xs text-[#68736D] text-center">
+                            #{rankPos}
                           </span>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 font-mono">
+                              <span className="font-semibold text-xs text-[#174A3A] dark:text-[#A8C7B8] font-mono">
                                 #{team.team_number}
                               </span>
-                              <span className="text-slate-900 dark:text-slate-100 text-xs font-semibold truncate max-w-[130px]">
+                              <span className="text-[#1F2522] dark:text-[#E7ECE9] text-xs font-medium truncate max-w-[120px]">
                                 {team.team_name}
                               </span>
                             </div>
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                              {team.dominant_playstyle} • {team.matches_scouted} scouted
-                            </span>
+                            <div className="text-[10px] text-[#68736D] mt-0.5 font-mono">
+                              <span>Reliability: {team.avg_reliability}/5</span>
+                              <span className="mx-1">•</span>
+                              <span>{team.matches_scouted} scouted</span>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Overall Rating & Fuel */}
-                        <div className="text-right">
-                          <div className="flex items-baseline justify-end gap-1">
-                            <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
-                              {team.avg_overall_rating}
-                            </span>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">pts</span>
+                        <div className="text-right font-mono">
+                          <div className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                            {team.avg_overall_rating} <span className="text-[10px] font-normal text-[#68736D]">pts</span>
                           </div>
-                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold block">
+                          <span className="text-[10px] text-[#68736D] block">
                             ★ {team.avg_driver_skill} • {team.total_fuel_scored} fuel
                           </span>
                         </div>
@@ -355,15 +403,10 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                 })}
               </motion.div>
             )}
-
-            {/* Gradient Mask Top/Bottom for smooth scroll fade */}
-            <div className="pointer-events-none absolute top-0 inset-x-0 h-6 bg-gradient-to-b from-white dark:from-slate-950/80 to-transparent" />
-            <div className="pointer-events-none absolute bottom-0 inset-x-0 h-6 bg-gradient-to-t from-white dark:from-slate-950/80 to-transparent" />
           </div>
 
-          {/* Leaderboard Footer */}
-          <div className="p-2.5 bg-slate-50 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800/80 text-[10px] text-slate-500 dark:text-slate-400 text-center">
-            Auto-scrolling telemetry • Hover card to freeze
+          <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] text-[10px] font-mono text-[#68736D] text-center">
+            Click team card to view telemetry
           </div>
         </aside>
 
@@ -372,4 +415,3 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     </div>
   );
 };
-
