@@ -5,6 +5,7 @@ export interface MatchScoutingState {
   
   // Auton (Pure factual actions - no point values shown to prevent bias)
   auto_moved: boolean; // Left starting line
+  movement_status?: 'yes' | 'partial' | 'no'; // 'yes' = fully moved, 'partial' = moved a little / twitch, 'no' = did not move
   auto_climbed_lvl1: boolean; // Level 1 climb during autonomous
   auto_picked_up_fuel: boolean; // Picked up fuel during autonomous
   auto_fuel_scored: number; // Rough estimate of fuel pieces scored
@@ -28,6 +29,7 @@ export interface MatchScoutingState {
   
   // Notes
   is_disabled: boolean; // Boolean flag for breakdown/damage
+  breakdown_status?: 'none' | 'partial' | 'dead'; // 'none' = ran smoothly, 'partial' = mechanism broke / impaired, 'dead' = completely stopped
   comments: string;
 }
 
@@ -37,7 +39,8 @@ export const initialMatchState: MatchScoutingState = {
   team_number: '',
   
   // Auton
-  auto_moved: false,
+  auto_moved: true,
+  movement_status: 'yes',
   auto_climbed_lvl1: false,
   auto_picked_up_fuel: false,
   auto_fuel_scored: 0,
@@ -50,13 +53,14 @@ export const initialMatchState: MatchScoutingState = {
   // Subjective Ratings
   reliability: 5,
   driver_skill: 3,
-  defense_rating: 3,
+  defense_rating: 1,
   playstyle: 'Cycles',
   ground_pickup: false,
   outpost_pickup: false,
   
   // Notes
   is_disabled: false,
+  breakdown_status: 'none',
   comments: ''
 };
 
@@ -73,34 +77,38 @@ export interface ScoutingRecord extends MatchScoutingState {
 export function calculateOverallRating(state: MatchScoutingState): number {
   let score = 0;
   
-  // Auton actions
-  if (state.auto_moved) score += 5;
-  if (state.auto_climbed_lvl1) score += 5;
-  score += (Number(state.auto_fuel_scored) || 0) * 2;
+  // Did they move ('yes' = 20, 'partial' = 10, 'no' = 0)
+  if (state.movement_status === 'yes' || (!state.movement_status && state.auto_moved)) {
+    score += 20;
+  } else if (state.movement_status === 'partial') {
+    score += 10;
+  }
+
+  // Driver Skill (1-5 stars -> up to 35 pts)
+  const driverStars = Math.min(5, Math.max(1, Number(state.driver_skill) || 3));
+  score += driverStars * 7;
   
-  // Teleop actions
+  // Defense Rating (1-5 stars -> up to 25 pts)
+  const defenseStars = Math.min(5, Math.max(1, Number(state.defense_rating) || 1));
+  score += defenseStars * 5;
+  
+  // Robot Intact vs Partial vs Broken
+  if (state.breakdown_status === 'dead' || (!state.breakdown_status && state.is_disabled)) {
+    score -= 25;
+  } else if (state.breakdown_status === 'partial') {
+    score += 5; // impaired / mechanism broke but moving
+  } else {
+    score += 20; // ran smoothly
+  }
+
+  // Support legacy fields if present in older records
+  if (state.auto_climbed_lvl1) score += 5;
+  score += (Number(state.auto_fuel_scored) || 0) * 1.5;
   if (state.teleop_climbed) {
     const lvl = Number(state.teleop_climb_level) || 1;
-    score += lvl === 3 ? 20 : lvl === 2 ? 15 : 10;
+    score += lvl === 3 ? 15 : lvl === 2 ? 10 : 5;
   }
-  score += (Number(state.teleop_fuel_scored) || 0) * 1;
-  
-  // Reliability: 1 to 5 stars (scale to 20 pts)
-  const relStars = Math.min(5, Math.max(1, Number(state.reliability) || 5));
-  score += relStars * 4;
-
-  // Driver Skill: 1 to 5 stars (scale to 15 pts)
-  const driverStars = Math.min(5, Math.max(1, Number(state.driver_skill) || 3));
-  score += driverStars * 3;
-  
-  // Defense Rating: 1 to 5 stars (scale to 15 pts)
-  const defenseStars = Math.min(5, Math.max(1, Number(state.defense_rating) || 3));
-  score += defenseStars * 3;
-  
-  // Disabled/Broken penalty
-  if (state.is_disabled) {
-    score -= 25;
-  }
+  score += (Number(state.teleop_fuel_scored) || 0) * 0.5;
   
   // Clamp total between 0 and 100
   return Math.min(100, Math.max(0, Math.round(score)));
