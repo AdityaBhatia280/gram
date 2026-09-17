@@ -299,13 +299,21 @@ export default function App() {
       loadTBAData(activeEventKey);
     };
 
+    const handleImpersonationChanged = () => {
+      const currentKey = getActiveEventKey();
+      setActiveEventKey(currentKey);
+      loadTBAData(currentKey);
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('tbaKeyChanged', handleTBAKeyChanged);
+    window.addEventListener('teamImpersonationChanged', handleImpersonationChanged);
 
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('tbaKeyChanged', handleTBAKeyChanged);
+      window.removeEventListener('teamImpersonationChanged', handleImpersonationChanged);
     };
   }, [activeEventKey, loadTBAData]);
 

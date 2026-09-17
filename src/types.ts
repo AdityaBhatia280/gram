@@ -258,6 +258,7 @@ export interface TBAMatch {
   };
   winning_alliance: string;
   time?: number;
+  predicted_time?: number;
 }
 
 export interface TBATeamStatus {

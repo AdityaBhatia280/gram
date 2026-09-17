@@ -51,13 +51,15 @@ import {
   getImpersonatedTeam, 
   setImpersonatedTeam,
   getPitDisplayConfig,
-  savePitDisplayConfig
+  savePitDisplayConfig,
+  DEFAULT_PIT_DISPLAY_CONFIG
 } from '../lib/scoutingStore';
 import { 
   getClientTBAKey, 
   setClientTBAKey, 
   getActiveEventKey,
-  getEventMatches
+  getEventMatches,
+  activateTeamTestingMode
 } from '../lib/tbaApi';
 
 interface AdminPermissionsModalProps {
@@ -80,7 +82,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   const currentEventKey = propEventKey || getActiveEventKey();
 
   // Navigation tabs
-  type AdminTab = 'users' | 'assignments' | 'settings' | 'testing' | 'reset';
+  type AdminTab = 'users' | 'assignments' | 'settings' | 'pit' | 'testing' | 'reset';
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
 
   // 1. Users state
@@ -106,9 +108,14 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     message: ''
   });
 
+  // 3b. Pit Display 3-Squares State
+  const [pitConfig, setPitConfig] = useState<PitDisplayConfig>(() => getPitDisplayConfig());
+  const [hasSavedPitConfig, setHasSavedPitConfig] = useState(false);
+
   // 4. Testing Mode (Team Impersonation)
   const [currentImpersonated, setCurrentImpersonated] = useState<string | null>(getImpersonatedTeam());
   const [impersonateInput, setImpersonateInput] = useState(getImpersonatedTeam() || '');
+  const [isActivatingTestMode, setIsActivatingTestMode] = useState(false);
 
   // 5. Reset Event Data (High Friction)
   const [resetConfirmInput, setResetConfirmInput] = useState('');
@@ -274,22 +281,46 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     }
   };
 
+  // Pit Display Actions
+  const handleSavePitConfig = (updated: PitDisplayConfig) => {
+    setPitConfig(updated);
+    savePitDisplayConfig(updated);
+    setHasSavedPitConfig(true);
+    showNotification('Pit Display (3 Squares) configuration saved and synced');
+    setTimeout(() => setHasSavedPitConfig(false), 2500);
+  };
+
+  const handleResetPitConfig = () => {
+    setPitConfig(DEFAULT_PIT_DISPLAY_CONFIG);
+    savePitDisplayConfig(DEFAULT_PIT_DISPLAY_CONFIG);
+    showNotification('Pit Display reset to default widgets');
+  };
+
   // Impersonation Actions
-  const handleToggleImpersonation = () => {
-    if (currentImpersonated) {
-      setImpersonatedTeam(null);
-      setCurrentImpersonated(null);
-      setImpersonateInput('');
-      showNotification('Testing Mode deactivated');
-    } else {
-      const cleanTeam = impersonateInput.trim().replace(/\D/g, '');
-      if (!cleanTeam) {
-        alert('Please enter a team number to test as (e.g. 148)');
-        return;
+  const handleToggleImpersonation = async (overrideTeam?: string) => {
+    setIsActivatingTestMode(true);
+    try {
+      if (currentImpersonated && !overrideTeam) {
+        const res = await activateTeamTestingMode(null);
+        setCurrentImpersonated(null);
+        setImpersonateInput('');
+        showNotification(`Testing Mode deactivated. Reverted to Radicubs #7503 at ${res.eventKey.toUpperCase()}`);
+      } else {
+        const cleanTeam = (overrideTeam || impersonateInput).trim().replace(/\D/g, '');
+        if (!cleanTeam) {
+          alert('Please enter a team number to test as (e.g. 254, 118, 148)');
+          return;
+        }
+        const res = await activateTeamTestingMode(cleanTeam);
+        setCurrentImpersonated(cleanTeam);
+        setImpersonateInput(cleanTeam);
+        showNotification(`Testing Mode Active: ${res.nickname} #${cleanTeam} — Active Event set to ${res.eventName} (${res.eventKey.toUpperCase()})`);
       }
-      setImpersonatedTeam(cleanTeam);
-      setCurrentImpersonated(cleanTeam);
-      showNotification(`Testing Mode active: Impersonating Team #${cleanTeam}`);
+    } catch (err: any) {
+      console.error('Error updating testing mode:', err);
+      showNotification('Failed to update testing mode');
+    } finally {
+      setIsActivatingTestMode(false);
     }
   };
 
@@ -409,6 +440,18 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
           >
             <Key className="w-3.5 h-3.5" />
             <span>System & TBA Key</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('pit')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'pit'
+                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Pit Display (3 Squares)</span>
           </button>
 
           <button
@@ -883,6 +926,240 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
             </div>
           )}
 
+          {/* TAB: PIT DISPLAY (3 SQUARES CONFIGURATION) */}
+          {activeTab === 'pit' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2 shadow-xs">
+                <div className="flex items-center gap-2">
+                  <LayoutGrid className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+                  <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                    Pit Monitor 3-Squares Setup & Pinning
+                  </h3>
+                </div>
+                <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+                  Configure the 3 equally shaped information squares located directly under the 16:9 webcast feed. Choose which widget each square displays, and toggle pinning to prevent a specific card from auto-cycling away.
+                </p>
+              </div>
+
+              {/* 3 Squares Grid Config */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                {/* SLOT 1 (LEFT SQUARE) */}
+                <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-col justify-between space-y-3 shadow-xs">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3E4DF] dark:border-[#29312E]">
+                      <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                        Square 1 (Left)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = {
+                            ...pitConfig,
+                            slot1: { ...pitConfig.slot1, isPinned: !pitConfig.slot1.isPinned }
+                          };
+                          handleSavePitConfig(updated);
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          pitConfig.slot1.isPinned
+                            ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715]'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                        }`}
+                      >
+                        {pitConfig.slot1.isPinned ? <Pin className="w-3 h-3" /> : <PinOff className="w-3 h-3" />}
+                        <span>{pitConfig.slot1.isPinned ? 'Pinned' : 'Auto-Rotating'}</span>
+                      </button>
+                    </div>
+
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892] mt-2 block">
+                      Active Widget:
+                    </label>
+                    <select
+                      value={pitConfig.slot1.widget}
+                      onChange={(e) => {
+                        const updated = {
+                          ...pitConfig,
+                          slot1: { ...pitConfig.slot1, widget: e.target.value as PitWidgetType }
+                        };
+                        handleSavePitConfig(updated);
+                      }}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] font-medium focus:outline-none focus:border-[#174A3A]"
+                    >
+                      <option value="current_qual_match">Current Qual Match</option>
+                      <option value="next_qual_match">Next Qual Match</option>
+                      <option value="our_next_match">Our Next Match</option>
+                      <option value="our_team_status">Team Standing & Record</option>
+                      <option value="event_progress">Event Schedule Progress</option>
+                      <option value="top_scorer_snapshot">Scoring Leader Snapshot</option>
+                      <option value="playoff_alliance_alert">Playoff Alliance Outlook</option>
+                    </select>
+                  </div>
+                  <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono">
+                    {pitConfig.slot1.isPinned ? 'Stays locked on this widget' : `Rotates every ${pitConfig.cycleIntervalSeconds}s`}
+                  </div>
+                </div>
+
+                {/* SLOT 2 (CENTER SQUARE) */}
+                <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-col justify-between space-y-3 shadow-xs">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3E4DF] dark:border-[#29312E]">
+                      <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                        Square 2 (Center)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = {
+                            ...pitConfig,
+                            slot2: { ...pitConfig.slot2, isPinned: !pitConfig.slot2.isPinned }
+                          };
+                          handleSavePitConfig(updated);
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          pitConfig.slot2.isPinned
+                            ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715]'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                        }`}
+                      >
+                        {pitConfig.slot2.isPinned ? <Pin className="w-3 h-3" /> : <PinOff className="w-3 h-3" />}
+                        <span>{pitConfig.slot2.isPinned ? 'Pinned' : 'Auto-Rotating'}</span>
+                      </button>
+                    </div>
+
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892] mt-2 block">
+                      Active Widget:
+                    </label>
+                    <select
+                      value={pitConfig.slot2.widget}
+                      onChange={(e) => {
+                        const updated = {
+                          ...pitConfig,
+                          slot2: { ...pitConfig.slot2, widget: e.target.value as PitWidgetType }
+                        };
+                        handleSavePitConfig(updated);
+                      }}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] font-medium focus:outline-none focus:border-[#174A3A]"
+                    >
+                      <option value="our_next_match">Our Next Match (Recommended)</option>
+                      <option value="current_qual_match">Current Qual Match</option>
+                      <option value="next_qual_match">Next Qual Match</option>
+                      <option value="our_team_status">Team Standing & Record</option>
+                      <option value="event_progress">Event Schedule Progress</option>
+                      <option value="top_scorer_snapshot">Scoring Leader Snapshot</option>
+                      <option value="playoff_alliance_alert">Playoff Alliance Outlook</option>
+                    </select>
+                  </div>
+                  <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono">
+                    {pitConfig.slot2.isPinned ? 'Stays locked on this widget' : `Rotates every ${pitConfig.cycleIntervalSeconds}s`}
+                  </div>
+                </div>
+
+                {/* SLOT 3 (RIGHT SQUARE) */}
+                <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-col justify-between space-y-3 shadow-xs">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3E4DF] dark:border-[#29312E]">
+                      <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                        Square 3 (Right)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = {
+                            ...pitConfig,
+                            slot3: { ...pitConfig.slot3, isPinned: !pitConfig.slot3.isPinned }
+                          };
+                          handleSavePitConfig(updated);
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          pitConfig.slot3.isPinned
+                            ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715]'
+                            : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                        }`}
+                      >
+                        {pitConfig.slot3.isPinned ? <Pin className="w-3 h-3" /> : <PinOff className="w-3 h-3" />}
+                        <span>{pitConfig.slot3.isPinned ? 'Pinned' : 'Auto-Rotating'}</span>
+                      </button>
+                    </div>
+
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892] mt-2 block">
+                      Active Widget:
+                    </label>
+                    <select
+                      value={pitConfig.slot3.widget}
+                      onChange={(e) => {
+                        const updated = {
+                          ...pitConfig,
+                          slot3: { ...pitConfig.slot3, widget: e.target.value as PitWidgetType }
+                        };
+                        handleSavePitConfig(updated);
+                      }}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] font-medium focus:outline-none focus:border-[#174A3A]"
+                    >
+                      <option value="next_qual_match">Next Qual Match</option>
+                      <option value="current_qual_match">Current Qual Match</option>
+                      <option value="our_next_match">Our Next Match</option>
+                      <option value="our_team_status">Team Standing & Record</option>
+                      <option value="event_progress">Event Schedule Progress</option>
+                      <option value="top_scorer_snapshot">Scoring Leader Snapshot</option>
+                      <option value="playoff_alliance_alert">Playoff Alliance Outlook</option>
+                    </select>
+                  </div>
+                  <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono">
+                    {pitConfig.slot3.isPinned ? 'Stays locked on this widget' : `Rotates every ${pitConfig.cycleIntervalSeconds}s`}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Cycle Interval Controls & Reset */}
+              <div className="p-4 rounded-xl bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <RotateCw className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+                  <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                    Auto-Rotation Interval:
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[5, 8, 12, 15, 20, 30].map(sec => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          const updated = { ...pitConfig, cycleIntervalSeconds: sec };
+                          handleSavePitConfig(updated);
+                        }}
+                        className={`px-2 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                          pitConfig.cycleIntervalSeconds === sec
+                            ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] font-bold'
+                            : 'bg-white dark:bg-[#181D1B] text-[#68736D] dark:text-[#8B9892] border border-[#E3E4DF] dark:border-[#29312E]'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetPitConfig}
+                    className="px-3 py-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-xs text-[#68736D] hover:text-[#1F2522] transition-colors cursor-pointer"
+                  >
+                    Reset Defaults
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSavePitConfig(pitConfig)}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white hover:bg-[#133E31] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Save Configuration</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* TAB 4: TESTING MODE (IMPERSONATE ANOTHER TEAM) */}
           {activeTab === 'testing' && (
             <div className="p-5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-4 shadow-xs">
@@ -914,37 +1191,35 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                     type="number"
                     value={impersonateInput}
                     onChange={(e) => setImpersonateInput(e.target.value)}
-                    placeholder="Enter team # (e.g. 148, 118, 3310)..."
+                    placeholder="Enter team # (e.g. 254, 148, 118, 3310)..."
                     className="flex-1 py-2 px-3 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
                   />
 
                   <button
                     type="button"
                     id="toggle-testing-mode-btn"
-                    onClick={handleToggleImpersonation}
-                    className={`py-2 px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    disabled={isActivatingTestMode}
+                    onClick={() => handleToggleImpersonation()}
+                    className={`py-2 px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                       currentImpersonated
                         ? 'bg-rose-600 hover:bg-rose-700 text-white'
                         : 'bg-amber-600 hover:bg-amber-700 text-white'
                     }`}
                   >
-                    {currentImpersonated ? 'Deactivate Testing Mode' : 'Enable Testing Mode'}
+                    {isActivatingTestMode && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{currentImpersonated ? 'Deactivate Testing Mode' : 'Enable Testing Mode'}</span>
                   </button>
                 </div>
 
                 {/* Quick Shortcuts to test famous teams */}
                 <div className="pt-2 border-t border-amber-500/20 flex items-center gap-1.5 flex-wrap text-xs">
                   <span className="text-[11px] text-amber-800 dark:text-amber-300">Quick Test Teams:</span>
-                  {['148', '118', '254', '3310', '6357'].map(num => (
+                  {['254', '118', '148', '3310', '1678', '6357'].map(num => (
                     <button
                       key={num}
                       type="button"
-                      onClick={() => {
-                        setImpersonateInput(num);
-                        setImpersonatedTeam(num);
-                        setCurrentImpersonated(num);
-                        showNotification(`Impersonating Team #${num}`);
-                      }}
+                      disabled={isActivatingTestMode}
+                      onClick={() => handleToggleImpersonation(num)}
                       className="px-2 py-1 rounded bg-white dark:bg-[#181D1B] border border-amber-500/30 text-amber-900 dark:text-amber-200 font-mono text-[11px] font-semibold hover:bg-amber-500/20 transition-colors cursor-pointer"
                     >
                       #{num}

@@ -329,10 +329,93 @@ export function setActiveEventKey(key: string, eventName?: string): void {
 
 function getEffectiveHomeTeamKey(): string {
   if (typeof window !== 'undefined') {
-    const imp = localStorage.getItem('radicubs_impersonated_team');
+    const imp = localStorage.getItem('radicubs_test_team_impersonation') || localStorage.getItem('radicubs_impersonated_team');
     if (imp && imp.trim()) return `frc${imp.trim().replace(/\D/g, '')}`;
   }
   return 'frc7503';
+}
+
+/**
+ * Activates full Testing Mode for another team (e.g. 254).
+ * Fetches their official name, their events from TBA, and switches the app's
+ * active event and data to match that team's competition.
+ */
+export async function activateTeamTestingMode(targetTeamNumber: string | null): Promise<{
+  team: string;
+  eventKey: string;
+  eventName: string;
+  nickname: string;
+}> {
+  if (typeof window === 'undefined') {
+    return { team: '7503', eventKey: DEFAULT_EVENT_KEY, eventName: 'FIT District Farmersville Event', nickname: 'Radicubs' };
+  }
+
+  if (!targetTeamNumber || !targetTeamNumber.trim()) {
+    localStorage.removeItem('radicubs_test_team_impersonation');
+    localStorage.removeItem('radicubs_impersonated_team');
+    setActiveEventKey(DEFAULT_EVENT_KEY, 'FIT District Farmersville Event');
+    window.dispatchEvent(new CustomEvent('teamImpersonationChanged', { detail: null }));
+    return {
+      team: '7503',
+      eventKey: DEFAULT_EVENT_KEY,
+      eventName: 'FIT District Farmersville Event',
+      nickname: 'Radicubs'
+    };
+  }
+
+  const cleanNum = targetTeamNumber.trim().replace(/\D/g, '');
+  localStorage.setItem('radicubs_test_team_impersonation', cleanNum);
+  localStorage.setItem('radicubs_impersonated_team', cleanNum);
+
+  // 1. Fetch team nickname
+  let nickname = `Team ${cleanNum}`;
+  try {
+    const info = await fetchTeamInfo(cleanNum);
+    if (info && info.nickname) {
+      nickname = info.nickname;
+      localStorage.setItem(`team_name_${cleanNum}`, nickname);
+    }
+  } catch (err) {
+    console.warn('Could not fetch team info for testing:', err);
+  }
+
+  // 2. Fetch team's events
+  let targetEventKey = DEFAULT_EVENT_KEY;
+  let targetEventName = `${cleanNum} Competition`;
+
+  try {
+    const events = await getTeamEvents(`frc${cleanNum}`);
+    if (events && events.length > 0) {
+      // Sort: highest year first, then latest start_date
+      const sorted = [...events].sort((a, b) => {
+        if ((b.year || 0) !== (a.year || 0)) {
+          return (b.year || 0) - (a.year || 0);
+        }
+        return (b.start_date || '').localeCompare(a.start_date || '');
+      });
+
+      // Prefer a 2026 or 2025 event if available
+      const best = sorted[0];
+      if (best && best.key) {
+        targetEventKey = best.key.toLowerCase().trim();
+        targetEventName = best.name || best.short_name || targetEventKey.toUpperCase();
+        saveUserCustomEvent(targetEventKey, targetEventName);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not fetch team events for testing mode:', err);
+  }
+
+  // 3. Switch event key and dispatch
+  setActiveEventKey(targetEventKey, targetEventName);
+  window.dispatchEvent(new CustomEvent('teamImpersonationChanged', { detail: cleanNum }));
+
+  return {
+    team: cleanNum,
+    eventKey: targetEventKey,
+    eventName: targetEventName,
+    nickname
+  };
 }
 
 /**
