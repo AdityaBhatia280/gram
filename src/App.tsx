@@ -29,6 +29,7 @@ import {
   TBAEventRankings,
   TBAEventOPRs
 } from './types';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { 
   subscribeToScoutingData, 
   aggregateTeamStats, 
@@ -81,6 +82,8 @@ export default function App() {
   const [tbaRankings, setTbaRankings] = useState<TBAEventRankings | null>(null);
   const [tbaOPRs, setTbaOPRs] = useState<TBAEventOPRs | null>(null);
   const [isLoadingTBA, setIsLoadingTBA] = useState<boolean>(true);
+  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
+  const [tbaError, setTbaError] = useState<string | null>(null);
 
   // Sync active event key if changed anywhere in the window
   useEffect(() => {
@@ -248,7 +251,7 @@ export default function App() {
     };
   }, [activeEventKey]);
 
-  // Fetch TBA event teams and match schedule dynamically for active event
+  // Fetch TBA event teams and match schedule dynamically for active event (live directly from TBA)
   const loadTBAData = useCallback(async (eventKeyToLoad?: string) => {
     const key = (eventKeyToLoad || activeEventKey).toLowerCase().trim();
     setIsLoadingTBA(true);
@@ -263,15 +266,49 @@ export default function App() {
       setTbaMatches(matches);
       setTbaRankings(rankings);
       setTbaOPRs(oprs);
-    } catch (err) {
-      console.warn('TBA load error:', err);
+      setLastSyncTime(new Date());
+
+      if (teams.length === 0) {
+        setTbaError(`The Blue Alliance returned 0 teams for event "${key}". Roster or schedule may not be published yet.`);
+      } else {
+        setTbaError(null);
+      }
+    } catch (err: any) {
+      console.warn('TBA live sync error:', err);
+      setTbaError(err?.message || 'Could not reach The Blue Alliance API');
     } finally {
       setIsLoadingTBA(false);
     }
   }, [activeEventKey]);
 
+  // Initial load and periodic 30-second auto-update from The Blue Alliance
   useEffect(() => {
     loadTBAData(activeEventKey);
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        loadTBAData(activeEventKey);
+      }
+    }, 30000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadTBAData(activeEventKey);
+      }
+    };
+
+    const handleTBAKeyChanged = () => {
+      loadTBAData(activeEventKey);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('tbaKeyChanged', handleTBAKeyChanged);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('tbaKeyChanged', handleTBAKeyChanged);
+    };
   }, [activeEventKey, loadTBAData]);
 
   // Manage Dark / Light theme
@@ -362,7 +399,40 @@ export default function App() {
         pendingUsersCount={pendingUsersCount}
         onOpenEventSelector={() => setIsEventSelectorOpen(true)}
         activeEventKey={activeEventKey}
+        onRefreshTBA={() => loadTBAData(activeEventKey)}
+        isLoadingTBA={isLoadingTBA}
+        lastSyncTime={lastSyncTime}
+        tbaTeamsCount={tbaTeams.length}
+        tbaError={tbaError}
       />
+
+      {/* TBA Live Empty/Warning Banner - Strict Live Mode: No Mock Data */}
+      {tbaTeams.length === 0 && !isLoadingTBA && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 px-4 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>The Blue Alliance live query:</strong> 0 teams or match schedule found for event <code className="font-mono font-bold bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">{activeEventKey}</code>. 
+              (No fallback or synthetic data is substituted).
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => loadTBAData(activeEventKey)}
+              className="px-2.5 py-1 rounded bg-[#174A3A] hover:bg-[#133E31] text-white font-medium text-[11px] transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Retry TBA</span>
+            </button>
+            <button
+              onClick={() => setIsEventSelectorOpen(true)}
+              className="px-2.5 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] hover:bg-stone-50 dark:hover:bg-stone-900 font-medium text-[11px] transition-colors cursor-pointer text-stone-800 dark:text-stone-200"
+            >
+              Select Another Event
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main View Switcher (Enforced by Role Permissions) */}
       <div className="flex-1">

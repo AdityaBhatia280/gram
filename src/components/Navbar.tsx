@@ -29,6 +29,11 @@ interface NavbarProps {
   pendingUsersCount?: number;
   onOpenEventSelector?: () => void;
   activeEventKey?: string;
+  onRefreshTBA?: () => void;
+  isLoadingTBA?: boolean;
+  lastSyncTime?: Date | null;
+  tbaTeamsCount?: number;
+  tbaError?: string | null;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -43,7 +48,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAdminModal,
   pendingUsersCount = 0,
   onOpenEventSelector,
-  activeEventKey: activeEventKeyProp
+  activeEventKey: activeEventKeyProp,
+  onRefreshTBA,
+  isLoadingTBA = false,
+  lastSyncTime = null,
+  tbaTeamsCount = 0,
+  tbaError = null
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
@@ -118,6 +128,39 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="font-mono uppercase text-[11px]">{activeEventKey}</span>
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
+
+            {/* TBA Live Indicator & Manual Refresh */}
+            {onRefreshTBA && (
+              <div className="flex items-center gap-1 pl-1">
+                <button
+                  type="button"
+                  onClick={onRefreshTBA}
+                  disabled={isLoadingTBA}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                    tbaTeamsCount > 0
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
+                      : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
+                  }`}
+                  title={
+                    isLoadingTBA
+                      ? 'Fetching live data directly from The Blue Alliance...'
+                      : tbaTeamsCount > 0
+                      ? `TBA Live: ${tbaTeamsCount} teams loaded directly from The Blue Alliance. Auto-updates every 30s. Click to refresh now.`
+                      : `TBA: No teams found for ${activeEventKey}. Click to retry.`
+                  }
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    isLoadingTBA 
+                      ? 'bg-amber-500 animate-ping' 
+                      : tbaTeamsCount > 0 
+                      ? 'bg-emerald-500' 
+                      : 'bg-amber-500'
+                  }`} />
+                  <span className="hidden sm:inline font-semibold">TBA</span>
+                  <RefreshCw className={`w-2.5 h-2.5 ${isLoadingTBA ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

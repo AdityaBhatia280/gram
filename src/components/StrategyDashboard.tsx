@@ -49,9 +49,9 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
     round2: string[];
     backups: string[];
   }>({
-    round1: ['148', '118'],
-    round2: ['3310', '5417'],
-    backups: ['6357', '2714']
+    round1: [],
+    round2: [],
+    backups: []
   });
 
   const handleSort = (field: SortField) => {

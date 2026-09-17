@@ -9,7 +9,9 @@ import {
   RefreshCw, 
   Globe2,
   Plus,
-  Sparkles
+  Sparkles,
+  Key,
+  ShieldCheck
 } from 'lucide-react';
 import { TBAEventSummary } from '../types';
 import { 
@@ -18,7 +20,9 @@ import {
   setActiveEventKey,
   OFFICIAL_EVENTS_CATALOG,
   getUserCustomEvents,
-  saveUserCustomEvent
+  saveUserCustomEvent,
+  getClientTBAKey,
+  setClientTBAKey
 } from '../lib/tbaApi';
 
 interface EventSelectorModalProps {
@@ -52,6 +56,17 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [seasonFilter, setSeasonFilter] = useState<'all' | '2026' | '2025' | '2024' | '2023'>('all');
+  const [showKeyConfig, setShowKeyConfig] = useState<boolean>(false);
+  const [clientKeyInput, setClientKeyInput] = useState<string>(() => getClientTBAKey());
+  const [savedKeyMsg, setSavedKeyMsg] = useState<string | null>(null);
+
+  const handleSaveClientKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    setClientTBAKey(clientKeyInput);
+    setSavedKeyMsg(clientKeyInput.trim() ? 'Direct Client TBA API Key applied!' : 'Client key cleared. Using server proxy.');
+    setTimeout(() => setSavedKeyMsg(null), 3000);
+    loadEvents();
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -223,6 +238,76 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
               </button>
             ))}
           </div>
+
+          {/* Live TBA Transparency & Client Key Drawer Toggle */}
+          <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-[#68736D]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Direct TBA:</span>
+              <a
+                href={`https://www.thebluealliance.com/event/${activeKey}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[#174A3A] dark:text-[#A8C7B8] hover:underline flex items-center gap-0.5"
+              >
+                thebluealliance.com/event/{activeKey}
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowKeyConfig(!showKeyConfig)}
+              className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1 font-mono text-[10px]"
+            >
+              <Key className="w-3 h-3" />
+              <span>{getClientTBAKey() ? 'Client Key: Active' : 'Configure TBA Key'}</span>
+            </button>
+          </div>
+
+          {/* Expandable Client TBA Auth Key Drawer */}
+          {showKeyConfig && (
+            <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+              <div className="text-[11px] text-[#68736D]">
+                Enter your optional read key from <a href="https://www.thebluealliance.com/account" target="_blank" rel="noreferrer" className="text-[#174A3A] dark:text-[#A8C7B8] underline">thebluealliance.com/account</a> to query TBA directly from your browser. Leave blank to use server proxy.
+              </div>
+              <form onSubmit={handleSaveClientKey} className="flex gap-1.5">
+                <input
+                  type="password"
+                  value={clientKeyInput}
+                  onChange={(e) => setClientKeyInput(e.target.value)}
+                  placeholder="Paste X-TBA-Auth-Key..."
+                  className="flex-1 px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors"
+                >
+                  Save
+                </button>
+                {clientKeyInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClientKeyInput('');
+                      setClientTBAKey('');
+                      setSavedKeyMsg('Client key removed.');
+                      setTimeout(() => setSavedKeyMsg(null), 3000);
+                      loadEvents();
+                    }}
+                    className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200"
+                  >
+                    Clear
+                  </button>
+                )}
+              </form>
+              {savedKeyMsg && (
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                  ✓ {savedKeyMsg}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Filter Bar: Season Tabs & Search */}
