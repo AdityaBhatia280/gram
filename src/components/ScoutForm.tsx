@@ -31,7 +31,7 @@ import {
   ROBOT_ARCHETYPES,
   ScoutAssignment
 } from '../types';
-import { submitScoutingData, subscribeToAssignments } from '../lib/scoutingStore';
+import { submitScoutingData, subscribeToAssignments, saveScoutAssignment } from '../lib/scoutingStore';
 import { getActiveEventKey } from '../lib/tbaApi';
 
 interface ScoutFormProps {
@@ -97,20 +97,25 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     return () => unsub();
   }, [currentEventKey]);
 
-  // Active assignment assigned to this logged-in scouter
-  const myActiveAssignment = useMemo(() => {
-    if (!currentUser?.uid) return null;
-    return assignments.find(a => a.user_uid === currentUser.uid && !a.completed) || null;
+  // All assignments assigned to this logged-in scouter
+  const myAssignments = useMemo(() => {
+    if (!currentUser?.uid) return [];
+    return assignments.filter(a => a.user_uid === currentUser.uid);
   }, [assignments, currentUser?.uid]);
+
+  // Next active uncompleted assignment
+  const myActiveAssignment = useMemo(() => {
+    return myAssignments.find(a => !a.completed) || myAssignments[0] || null;
+  }, [myAssignments]);
 
   // Automatic match and team number logic
   useEffect(() => {
-    // 1. If assigned by admin, prioritize assignment
-    if (myActiveAssignment) {
+    // 1. If assigned by admin and current form is blank, auto-populate first pending assignment
+    if (myActiveAssignment && !formState.match_number && !formState.team_number) {
       setFormState(prev => ({
         ...prev,
-        match_number: prev.match_number || myActiveAssignment.match_number,
-        team_number: prev.team_number || myActiveAssignment.team_number
+        match_number: myActiveAssignment.match_number,
+        team_number: myActiveAssignment.team_number
       }));
       return;
     }
@@ -124,7 +129,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
         setFormState(prev => ({ ...prev, match_number: `Q${qual[0].match_number}` }));
       }
     }
-  }, [myActiveAssignment, matches, formState.match_number]);
+  }, [myActiveAssignment, matches, formState.match_number, formState.team_number]);
 
   useEffect(() => {
     setFormState(prev => ({ ...prev, event_key: currentEventKey }));
@@ -218,6 +223,21 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
         accountScouterName
       );
       onRecordSaved(result.record);
+
+      // Auto-complete matching assignment if exists
+      const cleanMatch = formState.match_number.replace(/\s+/g, '').toUpperCase();
+      const cleanTeam = formState.team_number.trim();
+      const matchingAssignment = myAssignments.find(
+        a => !a.completed &&
+        a.team_number.trim() === cleanTeam &&
+        a.match_number.replace(/\s+/g, '').toUpperCase() === cleanMatch
+      );
+      if (matchingAssignment) {
+        saveScoutAssignment({
+          ...matchingAssignment,
+          completed: true
+        }).catch(err => console.warn('Could not mark assignment completed:', err));
+      }
 
       setFeedback({
         text: `Match ${formState.match_number} for Team #${formState.team_number} recorded successfully!`,
@@ -320,26 +340,59 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
         </div>
       </div>
 
-      {/* Admin Assigned Task Notification Banner */}
-      {myActiveAssignment && (
-        <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 flex items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-200">
-          <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-            <span>
-              <strong>Assigned by Admin:</strong> Match <span className="font-mono font-bold">{myActiveAssignment.match_number}</span> • Team <span className="font-mono font-bold">#{myActiveAssignment.team_number}</span> {myActiveAssignment.alliance_station ? `(${myActiveAssignment.alliance_station})` : ''}
+      {/* Admin Assigned Tasks Notification & Queue */}
+      {myAssignments.length > 0 && (
+        <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 space-y-2 text-xs text-sky-950 dark:text-sky-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="font-semibold font-mono uppercase">
+                Your Scouting Queue Today ({myAssignments.filter(a => a.completed).length}/{myAssignments.length} Done)
+              </span>
+            </div>
+            <span className="text-[11px] text-sky-700 dark:text-sky-300">
+              Click any match to load into form:
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setFormState(prev => ({
-              ...prev,
-              match_number: myActiveAssignment.match_number,
-              team_number: myActiveAssignment.team_number
-            }))}
-            className="px-2 py-1 rounded bg-sky-600 text-white font-medium hover:bg-sky-700 transition-colors cursor-pointer shrink-0"
-          >
-            Apply
-          </button>
+
+          {/* Horizontal scrollable chips of assigned matches */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
+            {myAssignments.map((a) => {
+              const isSelected = formState.match_number.replace(/\s+/g, '').toUpperCase() === a.match_number.replace(/\s+/g, '').toUpperCase() &&
+                formState.team_number.trim() === a.team_number.trim();
+
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setFormState(prev => ({
+                    ...prev,
+                    match_number: a.match_number,
+                    team_number: a.team_number
+                  }))}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono font-semibold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-sky-600 text-white border-sky-700 shadow-xs ring-2 ring-sky-300 dark:ring-sky-700'
+                      : a.completed
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-300 line-through opacity-75'
+                      : 'bg-white dark:bg-[#181D1B] text-sky-950 dark:text-sky-200 border-sky-200 dark:border-sky-800 hover:border-sky-400'
+                  }`}
+                >
+                  <span>{a.match_number}</span>
+                  <span>•</span>
+                  <span>#{a.team_number}</span>
+                  {a.alliance_station && (
+                    <span className={`text-[9px] px-1 rounded ${
+                      a.alliance_station.startsWith('R') ? 'bg-rose-100 text-rose-800' : 'bg-sky-100 text-sky-800'
+                    }`}>
+                      {a.alliance_station}
+                    </span>
+                  )}
+                  {a.completed && <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

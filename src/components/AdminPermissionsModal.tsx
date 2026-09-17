@@ -47,8 +47,6 @@ import {
 } from '../lib/authService';
 import { 
   subscribeToAssignments, 
-  saveScoutAssignment, 
-  deleteScoutAssignment, 
   resetEventScoutingData, 
   getImpersonatedTeam, 
   setImpersonatedTeam,
@@ -67,6 +65,7 @@ import {
   isStatboticsDisabled,
   setStatboticsDisabled
 } from '../lib/statboticsApi';
+import { ScoutingAssignmentManager } from './ScoutingAssignmentManager';
 
 interface AdminPermissionsModalProps {
   currentUser: AppUser;
@@ -104,11 +103,6 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
   // 2. Assignments state
   const [assignments, setAssignments] = useState<ScoutAssignment[]>([]);
-  const [assignUserUid, setAssignUserUid] = useState('');
-  const [assignMatchNumber, setAssignMatchNumber] = useState('');
-  const [assignTeamNumber, setAssignTeamNumber] = useState('');
-  const [assignStation, setAssignStation] = useState<'R1' | 'R2' | 'R3' | 'B1' | 'B2' | 'B3' | ''>('R1');
-  const [isSavingAssignment, setIsSavingAssignment] = useState(false);
 
   // 3. Settings state
   const [customKeyInput, setCustomKeyInput] = useState(() => getClientTBAKey() || '');
@@ -246,49 +240,6 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
       showNotification(`Failed to update pick list access`);
     } finally {
       setProcessingUid(null);
-    }
-  };
-
-  // Assignment Actions
-  const handleCreateAssignment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!assignUserUid || !assignMatchNumber || !assignTeamNumber) {
-      alert('Please select a scouter, enter a match number, and enter a team number.');
-      return;
-    }
-
-    const assignedUser = users.find(u => u.uid === assignUserUid);
-    const scouterName = assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Scouter';
-
-    setIsSavingAssignment(true);
-    try {
-      await saveScoutAssignment({
-        user_uid: assignUserUid,
-        user_name: scouterName,
-        event_key: currentEventKey,
-        match_number: assignMatchNumber.trim().toUpperCase(),
-        team_number: assignTeamNumber.trim(),
-        alliance_station: assignStation || undefined,
-        assigned_by: currentUser.displayName || currentUser.email
-      });
-      showNotification(`Assigned Match ${assignMatchNumber} Team #${assignTeamNumber} to ${scouterName}`);
-      setAssignMatchNumber('');
-      setAssignTeamNumber('');
-    } catch (err: any) {
-      console.error('Error assigning scout:', err);
-      alert(`Assignment error: ${err?.message || 'Could not save assignment'}`);
-    } finally {
-      setIsSavingAssignment(false);
-    }
-  };
-
-  const handleDeleteAssignment = async (id: string) => {
-    try {
-      await deleteScoutAssignment(id);
-      showNotification('Assignment removed');
-    } catch (err: any) {
-      console.error('Error deleting assignment:', err);
-      alert('Failed to remove assignment');
     }
   };
 
@@ -690,159 +641,15 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
           {/* TAB 2: SCOUT ASSIGNMENTS */}
           {activeTab === 'assignments' && (
-            <div className="space-y-5">
-              <div className="p-4 rounded-xl bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
-                <div className="flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
-                  <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-                    Assign Scouter to Match & Team
-                  </h3>
-                </div>
-                <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-                  Assigned scouters will automatically see their designated Match and Team numbers pre-filled in their Scouting Form via live cloud sync.
-                </p>
-
-                <form onSubmit={handleCreateAssignment} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-1">
-                  {/* Select Scouter */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
-                      Select Scouter:
-                    </label>
-                    <select
-                      id="assign-scouter-select"
-                      value={assignUserUid}
-                      onChange={(e) => setAssignUserUid(e.target.value)}
-                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
-                    >
-                      <option value="">-- Choose Scouter --</option>
-                      {users.map(u => (
-                        <option key={u.uid} value={u.uid}>
-                          {u.displayName} ({u.email})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Match Number */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
-                      Match Number:
-                    </label>
-                    <input
-                      id="assign-match-input"
-                      type="text"
-                      value={assignMatchNumber}
-                      onChange={(e) => setAssignMatchNumber(e.target.value)}
-                      placeholder="e.g. Q1, Q14"
-                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Team Number */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
-                      Team Number:
-                    </label>
-                    <input
-                      id="assign-team-input"
-                      type="number"
-                      value={assignTeamNumber}
-                      onChange={(e) => setAssignTeamNumber(e.target.value)}
-                      placeholder="e.g. 7503"
-                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8] focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Station & Submit */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
-                      Alliance Station:
-                    </label>
-                    <div className="flex gap-2">
-                      <select
-                        value={assignStation}
-                        onChange={(e) => setAssignStation(e.target.value as any)}
-                        className="flex-1 py-2 px-2 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
-                      >
-                        <option value="R1">Red 1</option>
-                        <option value="R2">Red 2</option>
-                        <option value="R3">Red 3</option>
-                        <option value="B1">Blue 1</option>
-                        <option value="B2">Blue 2</option>
-                        <option value="B3">Blue 3</option>
-                      </select>
-
-                      <button
-                        type="submit"
-                        id="submit-assignment-btn"
-                        disabled={isSavingAssignment}
-                        className="px-3.5 py-2 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Assign</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-
-              {/* Active Assignments List */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-                    Active Event Assignments ({assignments.length})
-                  </h4>
-                  <span className="text-[11px] text-[#68736D]">Syncs to all devices automatically</span>
-                </div>
-
-                {assignments.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-[#68736D] dark:text-[#8B9892] border border-dashed border-[#E3E4DF] dark:border-[#29312E] rounded-xl">
-                    No active assignments for this event yet. Add one above.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {assignments.map((a) => (
-                      <div
-                        key={a.id}
-                        className="p-3 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between gap-3 shadow-xs"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
-                              {a.match_number} • Team #{a.team_number}
-                            </span>
-                            {a.alliance_station && (
-                              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
-                                a.alliance_station.startsWith('R')
-                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                                  : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
-                              }`}>
-                                {a.alliance_station}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-[#1F2522] dark:text-[#E7ECE9]">
-                            Scouter: <strong>{a.user_name}</strong>
-                          </div>
-                          <div className="text-[10px] text-[#68736D] dark:text-[#8B9892]">
-                            Assigned by {a.assigned_by || 'Admin'}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAssignment(a.id)}
-                          className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-rose-600 transition-colors cursor-pointer"
-                          title="Cancel Assignment"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ScoutingAssignmentManager
+              currentUser={currentUser}
+              activeEventKey={currentEventKey}
+              users={users}
+              teams={teams}
+              matches={matches}
+              assignments={assignments}
+              onNotification={showNotification}
+            />
           )}
 
           {/* TAB 3: SYSTEM & TBA SETTINGS */}

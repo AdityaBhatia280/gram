@@ -10,7 +10,8 @@ import {
   getDoc,
   getDocs,
   deleteDoc,
-  where
+  where,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { 
@@ -699,6 +700,87 @@ export async function deleteScoutAssignment(assignmentId: string): Promise<void>
 
   const local = getLocalAssignments();
   saveLocalAssignments(local.filter(a => a.id !== assignmentId));
+}
+
+/**
+ * Save multiple scout assignments in batch (Firestore writeBatch + local cache)
+ */
+export async function saveScoutAssignmentsBatch(
+  assignments: (Omit<ScoutAssignment, 'id' | 'assigned_at'> & { id?: string; assigned_at?: number })[]
+): Promise<number> {
+  if (!assignments || assignments.length === 0) return 0;
+
+  const now = Date.now();
+  const prepared: ScoutAssignment[] = assignments.map((a, idx) => {
+    const cleanMatch = (a.match_number || 'QM').replace(/\s+/g, '');
+    const cleanTeam = String(a.team_number || '').trim();
+    const docId = a.id || `${a.event_key}_${a.user_uid}_${cleanMatch}_${cleanTeam}_${now}_${idx}`;
+    return {
+      ...a,
+      id: docId,
+      assigned_at: a.assigned_at || now
+    };
+  });
+
+  // 1. Write to Firestore in chunks of up to 400
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < prepared.length; i += CHUNK_SIZE) {
+    const chunk = prepared.slice(i, i + CHUNK_SIZE);
+    try {
+      const batch = writeBatch(db);
+      chunk.forEach((item) => {
+        const docRef = doc(db, ASSIGNMENTS_COLLECTION, item.id);
+        batch.set(docRef, item, { merge: true });
+      });
+      await batch.commit();
+    } catch (err) {
+      console.warn('Batch write failed to cloud, continuing locally:', err);
+    }
+  }
+
+  // 2. Update local storage cache
+  const local = getLocalAssignments();
+  const idSet = new Set(prepared.map(p => p.id));
+  const remaining = local.filter(l => !idSet.has(l.id));
+  saveLocalAssignments([...prepared, ...remaining]);
+
+  return prepared.length;
+}
+
+/**
+ * Delete all scout assignments for a given event from Firestore & local storage
+ */
+export async function clearAllEventAssignments(eventKey: string): Promise<number> {
+  const cleanKey = eventKey.trim();
+  let deletedCount = 0;
+
+  try {
+    const q = query(
+      collection(db, ASSIGNMENTS_COLLECTION),
+      where('event_key', '==', cleanKey)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const CHUNK_SIZE = 400;
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+        const chunk = docs.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
+      deletedCount = docs.length;
+    }
+  } catch (err) {
+    console.warn('Could not clear assignments from cloud:', err);
+  }
+
+  // Clear local storage cache for this event
+  const local = getLocalAssignments();
+  const remaining = local.filter(a => a.event_key !== cleanKey);
+  saveLocalAssignments(remaining);
+
+  return deletedCount;
 }
 
 // -------------------------------------------------------------
