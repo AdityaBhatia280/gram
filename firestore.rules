@@ -41,6 +41,12 @@ service cloud.firestore {
       allow write, delete: if true;
     }
 
+    // System Configuration 2026 (Global settings & killswitches)
+    match /system_config_2026/{docId} {
+      allow read: if true;
+      allow write, delete: if true;
+    }
+
     // Team Permissions & Roles 2026
     match /users_permissions_2026/{userId} {
       // Authenticated team members can read permissions roster

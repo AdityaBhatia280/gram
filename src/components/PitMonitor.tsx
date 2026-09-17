@@ -23,6 +23,7 @@ interface PitMonitorProps {
   onOpenEventSelector?: () => void;
   activeEventKey?: string;
   statboticsMatches?: Record<string, StatboticsMatch>;
+  statboticsDisabled?: boolean;
 }
 
 export const PitMonitor: React.FC<PitMonitorProps> = ({
@@ -31,7 +32,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   onSelectTeam,
   onOpenEventSelector,
   activeEventKey,
-  statboticsMatches
+  statboticsMatches,
+  statboticsDisabled = false
 }) => {
   const currentEventKey = activeEventKey || getActiveEventKey();
   const homeTeam = getActiveHomeTeam();
@@ -437,7 +439,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             activeHomeTeamName={homeTeamName}
             onSelectTeam={onSelectTeam}
             nowTimestamp={nowTimestamp}
-            statboticsMatches={statboticsMatches}
+            statboticsMatches={statboticsDisabled ? {} : statboticsMatches}
           />
         </div>
 

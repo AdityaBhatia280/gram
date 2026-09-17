@@ -28,6 +28,7 @@ interface StrategyDashboardProps {
   statboticsMatches?: Record<string, StatboticsMatch>;
   isStatboticsOffline?: boolean;
   isLoadingStatbotics?: boolean;
+  statboticsDisabled?: boolean;
 }
 
 type SortField = 'tba_rank' | 'tba_opr' | 'statbotics_epa' | 'avg_driver_skill' | 'avg_defense_rating' | 'movement_rate' | 'breakdowns_reported' | 'matches_scouted' | 'team_number';
@@ -42,7 +43,8 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
   activeEventKey = '2026txfar',
   matchesCount = 0,
   isStatboticsOffline = false,
-  isLoadingStatbotics = false
+  isLoadingStatbotics = false,
+  statboticsDisabled = false
 }) => {
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(1);
   const [sortField, setSortField] = useState<SortField>('tba_rank');
@@ -63,6 +65,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
   });
 
   const handleSort = (field: SortField) => {
+    if (statboticsDisabled && field === 'statbotics_epa') return;
     if (sortField === field) {
       setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
@@ -89,20 +92,22 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       list = list.filter(t => t.dominant_playstyle === playstyleFilter);
     }
 
+    const effectiveSortField = (statboticsDisabled && sortField === 'statbotics_epa') ? 'tba_opr' : sortField;
+
     list.sort((a, b) => {
       let valA: number = 0;
       let valB: number = 0;
 
-      if (sortField === 'team_number') {
+      if (effectiveSortField === 'team_number') {
         valA = parseInt(a.team_number, 10) || 0;
         valB = parseInt(b.team_number, 10) || 0;
-      } else if (sortField === 'tba_rank') {
+      } else if (effectiveSortField === 'tba_rank') {
         // Teams with no rank go to bottom
         valA = a.tba_rank && a.tba_rank > 0 ? a.tba_rank : 9999;
         valB = b.tba_rank && b.tba_rank > 0 ? b.tba_rank : 9999;
       } else {
-        valA = Number((a as any)[sortField]) || 0;
-        valB = Number((b as any)[sortField]) || 0;
+        valA = Number((a as any)[effectiveSortField]) || 0;
+        valB = Number((b as any)[effectiveSortField]) || 0;
       }
 
       if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
@@ -111,7 +116,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
     });
 
     return list;
-  }, [teamsData, searchQuery, playstyleFilter, sortField, sortOrder]);
+  }, [teamsData, searchQuery, playstyleFilter, sortField, sortOrder, statboticsDisabled]);
 
   // Leaders for KPI summary
   const leaderRank = useMemo(() => {
@@ -167,10 +172,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       'TBA Record',
       'TBA OPR',
       'TBA DPR',
-      'Statbotics Total EPA',
-      'Statbotics Auto EPA',
-      'Statbotics Teleop EPA',
-      'Statbotics Endgame EPA',
+      ...(!statboticsDisabled ? [
+        'Statbotics Total EPA',
+        'Statbotics Auto EPA',
+        'Statbotics Teleop EPA',
+        'Statbotics Endgame EPA'
+      ] : []),
       'Matches Scouted',
       'Avg Driver Skill',
       'Avg Defense Rating',
@@ -188,10 +195,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       `"${t.tba_record || ''}"`,
       t.tba_opr || '',
       t.tba_dpr || '',
-      t.statbotics_epa ?? '',
-      t.statbotics_auto_epa ?? '',
-      t.statbotics_teleop_epa ?? '',
-      t.statbotics_endgame_epa ?? '',
+      ...(!statboticsDisabled ? [
+        t.statbotics_epa ?? '',
+        t.statbotics_auto_epa ?? '',
+        t.statbotics_teleop_epa ?? '',
+        t.statbotics_endgame_epa ?? ''
+      ] : []),
       t.matches_scouted,
       t.avg_driver_skill,
       t.avg_defense_rating,
@@ -271,16 +280,20 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               </span>
             </>
           )}
-          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-          <div className="flex items-center gap-1.5 font-mono text-[11px]">
-            <span className={`w-2 h-2 rounded-full shrink-0 ${isStatboticsOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
-            <span className="text-[#68736D] dark:text-[#8B9892]">
-              Statbotics EPA:{' '}
-              <strong className={isStatboticsOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
-                {isStatboticsOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
-              </strong>
-            </span>
-          </div>
+          {!statboticsDisabled && (
+            <>
+              <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${isStatboticsOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+                <span className="text-[#68736D] dark:text-[#8B9892]">
+                  Statbotics EPA:{' '}
+                  <strong className={isStatboticsOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
+                    {isStatboticsOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
+                  </strong>
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         {onRefreshTBA && (
@@ -298,7 +311,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       </div>
 
       {/* Persistent Statbotics Offline Notification Banner */}
-      {isStatboticsOffline && (
+      {!statboticsDisabled && isStatboticsOffline && (
         <div 
           id="statbotics-offline-persistent-banner"
           className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-100 text-xs shadow-xs"
@@ -338,7 +351,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       )}
 
       {/* Clean Leader Highlights Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${statboticsDisabled ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
         {leaderRank && (
           <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
             <div>
@@ -365,7 +378,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
           </div>
         )}
 
-        {leaderEPA && (
+        {!statboticsDisabled && leaderEPA && (
           <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
             <div>
               <div className="flex items-center gap-1.5">
@@ -673,27 +686,29 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 </th>
 
                 {/* Statbotics EPA */}
-                <th 
-                  onClick={() => handleSort('statbotics_epa')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
-                >
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">STATBOTICS EPA</span>
-                    {isStatboticsOffline && (
-                      <span 
-                        className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 uppercase"
-                        title="Statbotics EPA metrics are offline. Fallback values (OPR, archive, or scouting) are displayed."
-                      >
-                        OFFLINE
-                      </span>
-                    )}
-                    {sortField === 'statbotics_epa' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <ArrowUpDown className="w-3 h-3 opacity-30" />
-                    )}
-                  </div>
-                </th>
+                {!statboticsDisabled && (
+                  <th 
+                    onClick={() => handleSort('statbotics_epa')}
+                    className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
+                  >
+                    <div className="flex items-center justify-center gap-1.5">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">STATBOTICS EPA</span>
+                      {isStatboticsOffline && (
+                        <span 
+                          className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 uppercase"
+                          title="Statbotics EPA metrics are offline. Fallback values (OPR, archive, or scouting) are displayed."
+                        >
+                          OFFLINE
+                        </span>
+                      )}
+                      {sortField === 'statbotics_epa' ? (
+                        sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <ArrowUpDown className="w-3 h-3 opacity-30" />
+                      )}
+                    </div>
+                  </th>
+                )}
 
                 {/* Driver Skill */}
                 <th 
@@ -843,40 +858,42 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                     </td>
 
                     {/* Statbotics EPA */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs">
-                      {team.statbotics_epa != null ? (
-                        <div 
-                          className="inline-flex flex-col items-center"
-                          title={
-                            team.statbotics_source === 'live' 
-                              ? 'Live Statbotics event EPA' 
-                              : team.statbotics_source === 'opr' 
-                              ? 'TBA Event OPR (Calibrated Offensive Points Added)'
-                              : team.statbotics_source === 'archive'
-                              ? 'Statbotics Historical Baseline EPA'
-                              : 'Average points from scouted matches'
-                          }
-                        >
-                          <div className="flex items-center gap-1">
-                            <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
-                              {team.statbotics_epa.toFixed(1)}
-                            </span>
-                            {team.statbotics_source && team.statbotics_source !== 'live' && (
-                              <span className="text-[9px] uppercase px-1 py-0.2 rounded font-sans font-medium text-[#68736D] dark:text-[#8B9892] bg-[#E3E4DF]/60 dark:bg-[#29312E]">
-                                {team.statbotics_source === 'opr' ? 'OPR' : team.statbotics_source === 'archive' ? 'HIST' : 'SCOUT'}
+                    {!statboticsDisabled && (
+                      <td className="py-2.5 px-3 text-center font-mono text-xs">
+                        {team.statbotics_epa != null ? (
+                          <div 
+                            className="inline-flex flex-col items-center"
+                            title={
+                              team.statbotics_source === 'live' 
+                                ? 'Live Statbotics event EPA' 
+                                : team.statbotics_source === 'opr' 
+                                ? 'TBA Event OPR (Calibrated Offensive Points Added)'
+                                : team.statbotics_source === 'archive'
+                                ? 'Statbotics Historical Baseline EPA'
+                                : 'Average points from scouted matches'
+                            }
+                          >
+                            <div className="flex items-center gap-1">
+                              <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
+                                {team.statbotics_epa.toFixed(1)}
+                              </span>
+                              {team.statbotics_source && team.statbotics_source !== 'live' && (
+                                <span className="text-[9px] uppercase px-1 py-0.2 rounded font-sans font-medium text-[#68736D] dark:text-[#8B9892] bg-[#E3E4DF]/60 dark:bg-[#29312E]">
+                                  {team.statbotics_source === 'opr' ? 'OPR' : team.statbotics_source === 'archive' ? 'HIST' : 'SCOUT'}
+                                </span>
+                              )}
+                            </div>
+                            {(team.statbotics_auto_epa != null || team.statbotics_teleop_epa != null) && (
+                              <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] mt-0.5">
+                                A:{team.statbotics_auto_epa?.toFixed(0) || 0} T:{team.statbotics_teleop_epa?.toFixed(0) || 0}
                               </span>
                             )}
                           </div>
-                          {(team.statbotics_auto_epa != null || team.statbotics_teleop_epa != null) && (
-                            <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] mt-0.5">
-                              A:{team.statbotics_auto_epa?.toFixed(0) || 0} T:{team.statbotics_teleop_epa?.toFixed(0) || 0}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-[#8B9892]">—</span>
-                      )}
-                    </td>
+                        ) : (
+                          <span className="text-[#8B9892]">—</span>
+                        )}
+                      </td>
+                    )}
 
                     {/* Driver Skill */}
                     <td className="py-2.5 px-3">

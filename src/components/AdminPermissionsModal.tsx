@@ -22,7 +22,9 @@ import {
   LayoutGrid,
   Pin,
   PinOff,
-  RotateCw
+  RotateCw,
+  Activity,
+  Power
 } from 'lucide-react';
 import { 
   AppUser, 
@@ -61,6 +63,10 @@ import {
   getEventMatches,
   activateTeamTestingMode
 } from '../lib/tbaApi';
+import {
+  isStatboticsDisabled,
+  setStatboticsDisabled
+} from '../lib/statboticsApi';
 
 interface AdminPermissionsModalProps {
   currentUser: AppUser;
@@ -69,6 +75,8 @@ interface AdminPermissionsModalProps {
   teams?: TBATeam[];
   matches?: TBAMatch[];
   onDataReset?: () => void;
+  statboticsDisabled?: boolean;
+  onToggleStatboticsDisabled?: (disabled: boolean) => void;
 }
 
 export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
@@ -77,7 +85,9 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   activeEventKey: propEventKey,
   teams = [],
   matches = [],
-  onDataReset
+  onDataReset,
+  statboticsDisabled: propStatboticsDisabled,
+  onToggleStatboticsDisabled
 }) => {
   const currentEventKey = propEventKey || getActiveEventKey();
 
@@ -107,6 +117,29 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     status: 'idle',
     message: ''
   });
+  const [statboticsOff, setStatboticsOff] = useState<boolean>(() => 
+    propStatboticsDisabled !== undefined ? propStatboticsDisabled : isStatboticsDisabled()
+  );
+  const [isUpdatingStatbotics, setIsUpdatingStatbotics] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (propStatboticsDisabled !== undefined) {
+      setStatboticsOff(propStatboticsDisabled);
+    }
+  }, [propStatboticsDisabled]);
+
+  const handleToggleStatbotics = async (newDisabled: boolean) => {
+    setIsUpdatingStatbotics(true);
+    setStatboticsOff(newDisabled);
+    try {
+      await setStatboticsDisabled(newDisabled);
+      onToggleStatboticsDisabled?.(newDisabled);
+    } catch (e) {
+      console.error('Failed to toggle statbotics disabled state:', e);
+    } finally {
+      setIsUpdatingStatbotics(false);
+    }
+  };
 
   // 3b. Pit Display 3-Squares State
   const [pitConfig, setPitConfig] = useState<PitDisplayConfig>(() => getPitDisplayConfig());
@@ -903,12 +936,74 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                 </div>
               </div>
 
+              {/* Statbotics Features Master Killswitch Card */}
+              <div 
+                id="statbotics-killswitch-card"
+                className={`p-4 rounded-xl border space-y-3 transition-colors ${
+                  statboticsOff 
+                    ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50' 
+                    : 'bg-white dark:bg-[#181D1B] border-[#E3E4DF] dark:border-[#29312E]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Activity className={`w-4 h-4 ${statboticsOff ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                    <h3 className="text-xs font-bold uppercase font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                      Statbotics Features Master Killswitch
+                    </h3>
+                  </div>
+
+                  <span className={`text-[10px] uppercase px-2 py-0.5 rounded font-mono font-bold border ${
+                    statboticsOff
+                      ? 'bg-rose-100 dark:bg-rose-900/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                      : 'bg-emerald-100 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  }`}>
+                    {statboticsOff ? 'Completely Disabled' : 'Online & Active'}
+                  </span>
+                </div>
+
+                <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+                  Disable all Statbotics metrics, EPA data columns, match win predictions, and Statbotics telemetry cards across the entire application. Use this killswitch if Statbotics is down, uncalibrated, or if your scouting team wants to operate purely on The Blue Alliance data (OPR/DPR) and local scouting observations.
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E3E4DF] dark:border-[#29312E]">
+                  <div className="text-xs">
+                    <span className="font-mono text-[11px] text-[#68736D] dark:text-[#8B9892]">
+                      Current Status: <strong className={statboticsOff ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'}>
+                        {statboticsOff ? 'Statbotics Excluded from UI' : 'Statbotics EPA & Predictions Enabled'}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="toggle-statbotics-killswitch-btn"
+                    disabled={isUpdatingStatbotics}
+                    onClick={() => handleToggleStatbotics(!statboticsOff)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-mono flex items-center gap-2 transition-all cursor-pointer ${
+                      statboticsOff
+                        ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
+                        : 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs'
+                    }`}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    <span>
+                      {isUpdatingStatbotics 
+                        ? 'Updating...' 
+                        : statboticsOff 
+                        ? 'Re-enable Statbotics Features' 
+                        : 'Disable Statbotics Features Entirely'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
               {/* Event Environment Info */}
               <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2 text-xs">
                 <span className="font-semibold text-[#1F2522] dark:text-[#E7ECE9] block uppercase font-mono">
                   Environment & Sync Details
                 </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
                   <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
                     <span className="text-[#68736D] block">Event Key</span>
                     <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{currentEventKey}</strong>
@@ -920,6 +1015,12 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                   <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
                     <span className="text-[#68736D] block">Matches Loaded</span>
                     <strong>{matches.length}</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                    <span className="text-[#68736D] block">Statbotics Status</span>
+                    <strong className={statboticsOff ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                      {statboticsOff ? 'Disabled' : 'Active'}
+                    </strong>
                   </div>
                 </div>
               </div>

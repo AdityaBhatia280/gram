@@ -1,10 +1,9 @@
 import { inflate } from 'pako';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db } from './firebase';
 import { StatboticsTeamEvent, StatboticsMatch, StatboticsEventPayload, TBAMatch, TeamAggregatedStats } from '../types';
 
 export type { StatboticsEventPayload };
-
-const STORAGE_PREFIX = 'statbotics_event_';
-const TEAMS_ARCHIVE_STORAGE_KEY = 'statbotics_teams_archive_v3';
 
 export interface StatboticsArchiveTeam {
   norm_epa: number;
@@ -12,10 +11,103 @@ export interface StatboticsArchiveTeam {
   winrate?: number;
 }
 
+const STORAGE_PREFIX = 'statbotics_event_';
+const TEAMS_ARCHIVE_STORAGE_KEY = 'statbotics_teams_archive_v3';
+export const STATBOTICS_DISABLED_KEY = 'radicubs_statbotics_disabled_v1';
+
+/**
+ * Checks if Statbotics features have been completely disabled by an admin.
+ */
+export function isStatboticsDisabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(STATBOTICS_DISABLED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sets the Statbotics disabled state both in local storage and in Firestore (syncing across devices).
+ */
+export async function setStatboticsDisabled(disabled: boolean): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    if (disabled) {
+      localStorage.setItem(STATBOTICS_DISABLED_KEY, 'true');
+    } else {
+      localStorage.removeItem(STATBOTICS_DISABLED_KEY);
+    }
+    window.dispatchEvent(new CustomEvent('statboticsDisabledChanged', { detail: { disabled } }));
+  } catch (e) {
+    console.warn('Failed to save Statbotics disabled state to localStorage:', e);
+  }
+
+  // Also sync to Firestore system_config_2026
+  try {
+    const configDocRef = doc(db, 'system_config_2026', 'features');
+    await setDoc(configDocRef, { statbotics_disabled: disabled, updatedAt: Date.now() }, { merge: true });
+  } catch (err) {
+    console.warn('Could not sync Statbotics disabled state to Firestore:', err);
+  }
+}
+
+/**
+ * Subscribes to changes to the Statbotics disabled state (local events + Firestore real-time sync).
+ */
+export function subscribeToStatboticsDisabled(callback: (disabled: boolean) => void): () => void {
+  // Emit current state immediately
+  callback(isStatboticsDisabled());
+
+  if (typeof window === 'undefined') return () => {};
+
+  const localHandler = (e: Event) => {
+    const custom = e as CustomEvent<{ disabled: boolean }>;
+    if (custom.detail && typeof custom.detail.disabled === 'boolean') {
+      callback(custom.detail.disabled);
+    } else {
+      callback(isStatboticsDisabled());
+    }
+  };
+
+  window.addEventListener('statboticsDisabledChanged', localHandler);
+
+  let unsubFirestore: (() => void) | null = null;
+  try {
+    const configDocRef = doc(db, 'system_config_2026', 'features');
+    unsubFirestore = onSnapshot(configDocRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (typeof data.statbotics_disabled === 'boolean') {
+          const remoteDisabled = data.statbotics_disabled;
+          if (remoteDisabled) {
+            localStorage.setItem(STATBOTICS_DISABLED_KEY, 'true');
+          } else {
+            localStorage.removeItem(STATBOTICS_DISABLED_KEY);
+          }
+          callback(remoteDisabled);
+        }
+      }
+    }, (err) => {
+      console.warn('Firestore system config subscription notice:', err);
+    });
+  } catch (err) {
+    console.warn('Failed to initiate Firestore system config listener:', err);
+  }
+
+  return () => {
+    window.removeEventListener('statboticsDisabledChanged', localHandler);
+    if (unsubFirestore) {
+      unsubFirestore();
+    }
+  };
+}
+
 /**
  * Reads cached Statbotics event data directly from user's localStorage.
  */
 export function getCachedStatboticsEvent(eventKey: string): StatboticsEventPayload | null {
+  if (isStatboticsDisabled()) return null;
   if (typeof window === 'undefined') return null;
   const cleanKey = (eventKey || '').trim().toLowerCase();
   if (!cleanKey) return null;
@@ -59,6 +151,9 @@ export function convertNormEpaToMatchEpa(normEpa: number): number {
  * Caches in localStorage so subsequent queries take 0ms.
  */
 export async function fetchStatboticsTeamsArchive(): Promise<Record<string, StatboticsArchiveTeam>> {
+  if (isStatboticsDisabled()) {
+    return {};
+  }
   const cached = getCachedTeamsArchive();
   if (cached && Object.keys(cached).length > 0) {
     return cached;
@@ -115,6 +210,9 @@ export async function fetchStatboticsTeamsArchive(): Promise<Record<string, Stat
 export async function fetchStatboticsEventData(
   eventKey: string
 ): Promise<StatboticsEventPayload | null> {
+  if (isStatboticsDisabled()) {
+    return null;
+  }
   const cleanKey = (eventKey || '').trim().toLowerCase();
   if (!cleanKey) return null;
 

@@ -38,6 +38,7 @@ interface NavbarProps {
   tbaError?: string | null;
   isStatboticsOffline?: boolean;
   isLoadingStatbotics?: boolean;
+  statboticsDisabled?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -58,7 +59,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   tbaTeamsCount = 0,
   tbaError = null,
   isStatboticsOffline = false,
-  isLoadingStatbotics = false
+  isLoadingStatbotics = false,
+  statboticsDisabled = false
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [impersonatedTeam, setImpersonatedTeamState] = useState<string | null>(getImpersonatedTeam());
@@ -183,34 +185,36 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Persistent Statbotics EPA Offline / Online Indicator */}
-            <div className="flex items-center gap-1 pl-1">
-              <span
-                id="navbar-epa-status-indicator"
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border transition-colors select-none ${
-                  isStatboticsOffline
-                    ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
-                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
-                }`}
-                title={
-                  isLoadingStatbotics
-                    ? 'Fetching Statbotics EPA data...'
-                    : isStatboticsOffline
-                    ? `Statbotics EPA metrics are currently offline (upstream API unavailable or event unpopulated for ${activeEventKey}). Using calibrated OPR/historical fallbacks.`
-                    : 'Statbotics live EPA data connected'
-                }
-              >
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isLoadingStatbotics
-                    ? 'bg-amber-500 animate-ping'
-                    : isStatboticsOffline
-                    ? 'bg-amber-500 animate-pulse'
-                    : 'bg-emerald-500'
-                }`} />
-                <span className="font-semibold tracking-tight">
-                  {isStatboticsOffline ? 'EPA Offline' : 'EPA Live'}
+            {!statboticsDisabled && (
+              <div className="flex items-center gap-1 pl-1">
+                <span
+                  id="navbar-epa-status-indicator"
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border transition-colors select-none ${
+                    isStatboticsOffline
+                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
+                  }`}
+                  title={
+                    isLoadingStatbotics
+                      ? 'Fetching Statbotics EPA data...'
+                      : isStatboticsOffline
+                      ? `Statbotics EPA metrics are currently offline (upstream API unavailable or event unpopulated for ${activeEventKey}). Using calibrated OPR/historical fallbacks.`
+                      : 'Statbotics live EPA data connected'
+                  }
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isLoadingStatbotics
+                      ? 'bg-amber-500 animate-ping'
+                      : isStatboticsOffline
+                      ? 'bg-amber-500 animate-pulse'
+                      : 'bg-emerald-500'
+                  }`} />
+                  <span className="font-semibold tracking-tight">
+                    {isStatboticsOffline ? 'EPA Offline' : 'EPA Live'}
+                  </span>
                 </span>
-              </span>
-            </div>
+              </div>
+            )}
           </div>
         </div>
 

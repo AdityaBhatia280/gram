@@ -50,7 +50,9 @@ import {
   fetchStatboticsTeamsArchive,
   deriveMatchPredictions,
   convertNormEpaToMatchEpa,
-  StatboticsArchiveTeam
+  StatboticsArchiveTeam,
+  isStatboticsDisabled,
+  subscribeToStatboticsDisabled
 } from './lib/statboticsApi';
 
 export default function App() {
@@ -94,17 +96,32 @@ export default function App() {
   const [isLoadingTBA, setIsLoadingTBA] = useState<boolean>(true);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [tbaError, setTbaError] = useState<string | null>(null);
-  const [statboticsData, setStatboticsData] = useState<StatboticsEventPayload | null>(() => getCachedStatboticsEvent(getActiveEventKey()));
+  const [statboticsDisabled, setStatboticsDisabledState] = useState<boolean>(() => isStatboticsDisabled());
+  const [statboticsData, setStatboticsData] = useState<StatboticsEventPayload | null>(() => isStatboticsDisabled() ? null : getCachedStatboticsEvent(getActiveEventKey()));
   const [statboticsArchiveMap, setStatboticsArchiveMap] = useState<Record<string, StatboticsArchiveTeam>>({});
   const [isLoadingStatbotics, setIsLoadingStatbotics] = useState<boolean>(false);
 
-  // Determine if Statbotics live data is unavailable or empty
+  // Subscribe to real-time Statbotics killswitch toggle
+  useEffect(() => {
+    const unsub = subscribeToStatboticsDisabled((disabled) => {
+      setStatboticsDisabledState(disabled);
+      if (disabled) {
+        setStatboticsData(null);
+        setStatboticsArchiveMap({});
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Determine if Statbotics live data is unavailable or empty (strictly false if Statbotics features are disabled)
   const isStatboticsOffline = useMemo(() => {
+    if (statboticsDisabled) return false;
     return !statboticsData || !Array.isArray(statboticsData.teamEvents) || statboticsData.teamEvents.length === 0;
-  }, [statboticsData]);
+  }, [statboticsData, statboticsDisabled]);
 
   // Pre-load Statbotics Historical Archive for resilient EPA calculation fallback
   useEffect(() => {
+    if (statboticsDisabled) return;
     fetchStatboticsTeamsArchive()
       .then(map => {
         if (map && Object.keys(map).length > 0) {
@@ -112,7 +129,7 @@ export default function App() {
         }
       })
       .catch(e => console.warn('Statbotics archive sync notice:', e));
-  }, []);
+  }, [statboticsDisabled]);
 
   // Sync active event key if changed anywhere in the window
   useEffect(() => {
@@ -285,18 +302,23 @@ export default function App() {
     setIsLoadingTBA(true);
     setIsLoadingStatbotics(true);
 
-    // Fetch Statbotics in parallel (client-side cached in localStorage)
-    fetchStatboticsEventData(key)
-      .then(sb => {
-        setStatboticsData(sb);
-      })
-      .catch(err => {
-        console.warn('Statbotics sync notice:', err);
-        setStatboticsData(null);
-      })
-      .finally(() => {
-        setIsLoadingStatbotics(false);
-      });
+    // Fetch Statbotics in parallel if not disabled (client-side cached in localStorage)
+    if (!statboticsDisabled) {
+      fetchStatboticsEventData(key)
+        .then(sb => {
+          setStatboticsData(sb);
+        })
+        .catch(err => {
+          console.warn('Statbotics sync notice:', err);
+          setStatboticsData(null);
+        })
+        .finally(() => {
+          setIsLoadingStatbotics(false);
+        });
+    } else {
+      setIsLoadingStatbotics(false);
+      setStatboticsData(null);
+    }
 
     try {
       const [teams, matches, rankings, oprs] = await Promise.all([
@@ -395,6 +417,9 @@ export default function App() {
   // Compute aggregated team stats reactively (blending Scouting, TBA OPR, and Statbotics EPA)
   const teamsAggregated = useMemo(() => {
     const base = aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
+    if (statboticsDisabled) {
+      return base;
+    }
     return base.map(t => {
       const sb = statboticsTeamMap[t.team_number];
       const archiveRecord = statboticsArchiveMap[t.team_number];
@@ -457,10 +482,11 @@ export default function App() {
         statbotics_source: source
       };
     });
-  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap, statboticsArchiveMap]);
+  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap, statboticsArchiveMap, statboticsDisabled]);
 
   // Compute Statbotics Match Map (using live predictions when available, falling back to derived predictions)
   const statboticsMatchMap = useMemo(() => {
+    if (statboticsDisabled) return {};
     const liveMap = getStatboticsMatchMap(statboticsData?.matches || []);
     const hasLivePreds = Object.values(liveMap).some(m => m.pred != null);
     if (hasLivePreds) return liveMap;
@@ -469,7 +495,7 @@ export default function App() {
       return deriveMatchPredictions(tbaMatches, teamsAggregated);
     }
     return liveMap;
-  }, [statboticsData, tbaMatches, teamsAggregated]);
+  }, [statboticsData, tbaMatches, teamsAggregated, statboticsDisabled]);
 
   // Handle quick action from dashboard to scout a specific team
   const handleScoutSpecificTeam = (teamNumber: string) => {
@@ -535,6 +561,7 @@ export default function App() {
         tbaError={tbaError}
         isStatboticsOffline={isStatboticsOffline}
         isLoadingStatbotics={isLoadingStatbotics}
+        statboticsDisabled={statboticsDisabled}
       />
 
       {/* TBA Live Empty/Warning Banner - Strict Live Mode: No Mock Data */}
@@ -594,6 +621,7 @@ export default function App() {
             matchesCount={tbaMatches.length}
             isStatboticsOffline={isStatboticsOffline}
             isLoadingStatbotics={isLoadingStatbotics}
+            statboticsDisabled={statboticsDisabled}
           />
         )}
 
@@ -617,6 +645,7 @@ export default function App() {
             onOpenEventSelector={() => setIsEventSelectorOpen(true)}
             activeEventKey={activeEventKey}
             statboticsMatches={statboticsMatchMap}
+            statboticsDisabled={statboticsDisabled}
           />
         )}
       </div>
@@ -646,6 +675,7 @@ export default function App() {
         team={selectedTeamDetail}
         onClose={() => setSelectedTeamDetail(null)}
         onScoutTeam={handleScoutSpecificTeam}
+        statboticsDisabled={statboticsDisabled}
         onAddToPicklist={() => {
           if (appUser.role === 'admin' || appUser.canViewPickList) {
             handleViewChange('picklists');
@@ -663,6 +693,10 @@ export default function App() {
           teams={tbaTeams}
           matches={tbaMatches}
           onClose={() => setIsAdminModalOpen(false)}
+          statboticsDisabled={statboticsDisabled}
+          onToggleStatboticsDisabled={(disabled) => {
+            setStatboticsDisabledState(disabled);
+          }}
           onDataReset={() => {
             setScoutingRecords([]);
             loadTBAData(activeEventKey);
