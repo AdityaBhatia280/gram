@@ -1,27 +1,73 @@
+export type MovementOption = 'no_issues' | 'minor_stutter' | 'stuttering' | 'limited_movement' | 'didnt_move';
+
+export const MOVEMENT_OPTIONS: {
+  id: MovementOption;
+  level: number; // 1 (least issues) to 5 (max severity: didn't move)
+  label: string;
+  desc: string;
+}[] = [
+  { id: 'no_issues', level: 1, label: 'No issues', desc: 'Flawless autonomous movement' },
+  { id: 'minor_stutter', level: 2, label: 'Minor stuttering', desc: 'Slight hesitation or brief wheel spin' },
+  { id: 'stuttering', level: 3, label: 'Stuttering', desc: 'Noticeable jittering, stops and starts' },
+  { id: 'limited_movement', level: 4, label: 'Limited movement', desc: 'Barely moved or stalled halfway' },
+  { id: 'didnt_move', level: 5, label: "Didn't move", desc: 'Remained completely stationary' }
+];
+
+export type RobotArchetype = 'turret' | 'big_drum' | 'small_drum' | 'single_shooter';
+
+export const ROBOT_ARCHETYPES: {
+  id: RobotArchetype;
+  label: string;
+  detail: string;
+}[] = [
+  { id: 'turret', label: 'Turret', detail: 'Rotational turret shooter' },
+  { id: 'big_drum', label: 'Big Drum', detail: '3+ ball width shooter' },
+  { id: 'small_drum', label: 'Small Drum', detail: '<3 ball width shooter' },
+  { id: 'single_shooter', label: 'Single Shooter', detail: 'Single channel shooter' }
+];
+
+export interface ScoutAssignment {
+  id: string;
+  event_key: string;
+  user_uid: string;
+  user_name: string;
+  match_number: string;
+  team_number: string;
+  alliance_color?: 'red' | 'blue';
+  alliance_station?: string;
+  assigned_by: string;
+  assigned_at: number;
+  completed?: boolean;
+}
+
 export interface MatchScoutingState {
   event_key?: string; // Current event key (e.g. '2026txfar')
   match_number: string;
   team_number: string; // Autofilled from TBA based on match_number
   
-  // Auton (Pure factual actions - no point values shown to prevent bias)
+  // Auton Movement - 5 Levels (1 = No issues, 2 = Minor stuttering, 3 = Stuttering, 4 = Limited movement, 5 = Didn't move)
   auto_moved: boolean; // Left starting line
-  movement_status?: 'yes' | 'partial' | 'no'; // 'yes' = fully moved, 'partial' = moved a little / twitch, 'no' = did not move
+  movement_status?: MovementOption | 'yes' | 'partial' | 'no';
+  movement_level?: number; // 1 to 5
   auto_climbed_lvl1: boolean; // Level 1 climb during autonomous
   auto_picked_up_fuel: boolean; // Picked up fuel during autonomous
   auto_fuel_scored: number; // Rough estimate of fuel pieces scored
   
+  // Robot Architecture & Subsystems
+  robot_archetype?: RobotArchetype;
+  bump_only?: boolean; // Bump only robot
+
   // Teleop
   teleop_climbed: boolean; // Successful climb achieved
   teleop_climb_level: number; // 0 = None, 1 = Level 1, 2 = Level 2, 3 = Level 3
   teleop_fuel_scored: number; // Rough estimate of fuel pieces scored
   
   // Subjective & Performance Ratings
-  // Reliability: 1 = Dead on field, 2 = Moving then stopped / cant shoot, 3 = Moderate issues, 4 = Minimal hesitation, 5 = Flawless no issues
   reliability: number; 
-  // Driver Skill: 1 = New drivers, 2 = Inconsistent, 3 = Like us (Radicubs), 4 = Fast/agile, 5 = World class elite
   driver_skill: number;
-  // Defense Rating: 1 = Ineffective/none, 2 = Basic pushing, 3 = Solid, 4 = Strong, 5 = Elite lockdown
+  // Defense Rating: 1-5 stars or No Defense Played toggle
   defense_rating: number; 
+  no_defense_played?: boolean; // Checkbox indicating no defense was played (does not count any stars)
 
   playstyle: 'Cycles' | 'Feeds' | 'Defense'; // Segmented Control
   ground_pickup: boolean;
@@ -40,10 +86,15 @@ export const initialMatchState: MatchScoutingState = {
   
   // Auton
   auto_moved: true,
-  movement_status: 'yes',
+  movement_status: 'no_issues',
+  movement_level: 1,
   auto_climbed_lvl1: false,
   auto_picked_up_fuel: false,
   auto_fuel_scored: 0,
+
+  // Archetype
+  robot_archetype: 'turret',
+  bump_only: false,
   
   // Teleop
   teleop_climbed: false,
@@ -54,6 +105,7 @@ export const initialMatchState: MatchScoutingState = {
   reliability: 5,
   driver_skill: 3,
   defense_rating: 1,
+  no_defense_played: false,
   playstyle: 'Cycles',
   ground_pickup: false,
   outpost_pickup: false,
@@ -77,20 +129,32 @@ export interface ScoutingRecord extends MatchScoutingState {
 export function calculateOverallRating(state: MatchScoutingState): number {
   let score = 0;
   
-  // Did they move ('yes' = 20, 'partial' = 10, 'no' = 0)
-  if (state.movement_status === 'yes' || (!state.movement_status && state.auto_moved)) {
+  // 5-Level Movement Rating (1 = No issues to 5 = Didn't move)
+  if (state.movement_status === 'no_issues' || state.movement_level === 1 || state.movement_status === 'yes') {
     score += 20;
-  } else if (state.movement_status === 'partial') {
-    score += 10;
+  } else if (state.movement_status === 'minor_stutter' || state.movement_level === 2) {
+    score += 16;
+  } else if (state.movement_status === 'stuttering' || state.movement_level === 3 || state.movement_status === 'partial') {
+    score += 11;
+  } else if (state.movement_status === 'limited_movement' || state.movement_level === 4) {
+    score += 5;
+  } else if (state.movement_status === 'didnt_move' || state.movement_level === 5 || state.movement_status === 'no') {
+    score += 0;
+  } else if (state.auto_moved) {
+    score += 20;
   }
 
   // Driver Skill (1-5 stars -> up to 35 pts)
   const driverStars = Math.min(5, Math.max(1, Number(state.driver_skill) || 3));
   score += driverStars * 7;
   
-  // Defense Rating (1-5 stars -> up to 25 pts)
-  const defenseStars = Math.min(5, Math.max(1, Number(state.defense_rating) || 1));
-  score += defenseStars * 5;
+  // Defense Rating (If no defense played was checked, do not penalize - award neutral 15 pts)
+  if (state.no_defense_played) {
+    score += 15;
+  } else {
+    const defenseStars = Math.min(5, Math.max(1, Number(state.defense_rating) || 1));
+    score += defenseStars * 5;
+  }
   
   // Robot Intact vs Partial vs Broken
   if (state.breakdown_status === 'dead' || (!state.breakdown_status && state.is_disabled)) {
@@ -254,6 +318,9 @@ export interface TeamAggregatedStats {
   movement_rate?: number;
   breakdown_rate?: number;
   breakdowns_reported?: number;
+  dominant_archetype?: RobotArchetype;
+  is_bump_only?: boolean;
+  no_defense_matches_count?: number;
 }
 
 export type UserRole = 'admin' | 'strategist' | 'pit' | 'scouter' | 'pending';

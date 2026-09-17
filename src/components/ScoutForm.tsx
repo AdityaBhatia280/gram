@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Check, 
-  X,
-  Minus,
+  X, 
   Star, 
   Send, 
   RotateCcw, 
   CheckCircle2,
   AlertTriangle,
-  Activity,
-  AlertOctagon
+  AlertOctagon,
+  Lock,
+  Crosshair,
+  Layers,
+  Box,
+  Radio,
+  ShieldAlert,
+  ArrowRight,
+  UserCheck
 } from 'lucide-react';
 import { 
   MatchScoutingState, 
@@ -17,15 +23,22 @@ import {
   TBAMatch, 
   TBATeam, 
   ScoutingRecord,
-  TeamAggregatedStats
+  TeamAggregatedStats,
+  AppUser,
+  MovementOption,
+  MOVEMENT_OPTIONS,
+  RobotArchetype,
+  ROBOT_ARCHETYPES,
+  ScoutAssignment
 } from '../types';
-import { submitScoutingData } from '../lib/scoutingStore';
+import { submitScoutingData, subscribeToAssignments } from '../lib/scoutingStore';
 import { getActiveEventKey } from '../lib/tbaApi';
 
 interface ScoutFormProps {
   matches: TBAMatch[];
   teams: TBATeam[];
   teamsData?: TeamAggregatedStats[];
+  currentUser?: AppUser;
   onOpenQR?: (record: ScoutingRecord) => void;
   onRecordSaved: (record: ScoutingRecord) => void;
   onOpenEventSelector?: () => void;
@@ -37,32 +50,81 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
   matches,
   teams,
   teamsData = [],
+  currentUser,
   onRecordSaved,
   onOpenEventSelector,
   defaultScouterName,
   activeEventKey
 }) => {
   const currentEventKey = activeEventKey || getActiveEventKey();
+
+  // Read-only Scouter Name tied to logged-in user account
+  const accountScouterName = useMemo(() => {
+    if (currentUser?.displayName && currentUser.displayName.trim()) {
+      return currentUser.displayName.trim();
+    }
+    if (currentUser?.email && currentUser.email.trim()) {
+      return currentUser.email.split('@')[0];
+    }
+    return defaultScouterName || 'Radicubs Scouter';
+  }, [currentUser, defaultScouterName]);
+
   const [formState, setFormState] = useState<MatchScoutingState>({ 
     ...initialMatchState,
     event_key: currentEventKey,
     auto_moved: true,
-    movement_status: 'yes',
+    movement_status: 'no_issues',
+    movement_level: 1,
+    robot_archetype: 'turret',
+    bump_only: false,
     is_disabled: false,
     breakdown_status: 'none',
     driver_skill: 3,
     defense_rating: 1,
+    no_defense_played: false,
     comments: ''
   });
-  const [scouterName, setScouterName] = useState(defaultScouterName || 'Radicubs Scouter');
+
+  const [assignments, setAssignments] = useState<ScoutAssignment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; record: ScoutingRecord } | null>(null);
 
+  // Subscribe to real-time team assignments for this event
   useEffect(() => {
-    if (defaultScouterName) {
-      setScouterName(defaultScouterName);
+    const unsub = subscribeToAssignments(currentEventKey, (list) => {
+      setAssignments(list);
+    });
+    return () => unsub();
+  }, [currentEventKey]);
+
+  // Active assignment assigned to this logged-in scouter
+  const myActiveAssignment = useMemo(() => {
+    if (!currentUser?.uid) return null;
+    return assignments.find(a => a.user_uid === currentUser.uid && !a.completed) || null;
+  }, [assignments, currentUser?.uid]);
+
+  // Automatic match and team number logic
+  useEffect(() => {
+    // 1. If assigned by admin, prioritize assignment
+    if (myActiveAssignment) {
+      setFormState(prev => ({
+        ...prev,
+        match_number: prev.match_number || myActiveAssignment.match_number,
+        team_number: prev.team_number || myActiveAssignment.team_number
+      }));
+      return;
     }
-  }, [defaultScouterName]);
+
+    // 2. If no assignment and match number is empty, auto-pick first scheduled qualification match
+    if (!formState.match_number && matches.length > 0) {
+      const qual = [...matches]
+        .filter(m => m.comp_level === 'qm')
+        .sort((a, b) => a.match_number - b.match_number);
+      if (qual.length > 0) {
+        setFormState(prev => ({ ...prev, match_number: `Q${qual[0].match_number}` }));
+      }
+    }
+  }, [myActiveAssignment, matches, formState.match_number]);
 
   useEffect(() => {
     setFormState(prev => ({ ...prev, event_key: currentEventKey }));
@@ -107,11 +169,22 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     return { red, blue };
   }, [formState.match_number, matchMap]);
 
-  const handleMovementChange = (status: 'yes' | 'partial' | 'no') => {
+  // If match is selected but team is empty, auto-pick first available team from alliance
+  useEffect(() => {
+    if (matchAlliances && !formState.team_number) {
+      const firstTeam = matchAlliances.red[0] || matchAlliances.blue[0];
+      if (firstTeam) {
+        setFormState(prev => ({ ...prev, team_number: firstTeam }));
+      }
+    }
+  }, [matchAlliances, formState.team_number]);
+
+  const handleMovementChange = (option: MovementOption, level: number) => {
     setFormState(prev => ({
       ...prev,
-      movement_status: status,
-      auto_moved: status !== 'no'
+      movement_status: option,
+      movement_level: level,
+      auto_moved: option !== 'didnt_move'
     }));
   };
 
@@ -129,7 +202,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formState.team_number.trim() || !formState.match_number.trim()) {
-      alert('Please fill in both Match Number and Team Number before submitting.');
+      alert('Please select or enter both Match Number and Team Number before submitting.');
       return;
     }
 
@@ -137,17 +210,17 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     try {
       const submissionData: MatchScoutingState = {
         ...formState,
-        scouter_name: scouterName.trim() || 'Radicubs Scouter'
+        scouter_name: accountScouterName
       };
 
       const result = await submitScoutingData(
         submissionData, 
-        scouterName.trim() || 'Radicubs Scouter'
+        accountScouterName
       );
       onRecordSaved(result.record);
 
       setFeedback({
-        text: `Match ${formState.match_number} for Team ${formState.team_number} recorded successfully!`,
+        text: `Match ${formState.match_number} for Team #${formState.team_number} recorded successfully!`,
         record: result.record
       });
     } catch (err: any) {
@@ -169,11 +242,15 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
       match_number: nextMatch,
       team_number: '',
       auto_moved: true,
-      movement_status: 'yes',
+      movement_status: 'no_issues',
+      movement_level: 1,
+      robot_archetype: 'turret',
+      bump_only: false,
       is_disabled: false,
       breakdown_status: 'none',
       driver_skill: 3,
       defense_rating: 1,
+      no_defense_played: false,
       comments: ''
     });
   };
@@ -194,17 +271,16 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     4: 'Strong defense — Effective disruption and blocking',
     3: 'Positional — Stood ground and slowed opponent paths',
     2: 'Light pushing — Easily bypassed by good drivers',
-    1: 'No defense / Ineffective'
+    1: 'Light / Ineffective defense'
   };
 
-  const currentMovement = formState.movement_status || (formState.auto_moved ? 'yes' : 'no');
   const currentBreakdown = formState.breakdown_status || (formState.is_disabled ? 'dead' : 'none');
 
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       
-      {/* Top Banner: Event & Scouter Name */}
-      <div className="p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3">
+      {/* Top Banner: Event & Scouter Name (Read-Only Account Name) */}
+      <div className="p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] flex items-center justify-center font-mono font-bold text-xs">
             7503
@@ -226,18 +302,46 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <label className="text-xs text-[#68736D] dark:text-[#8B9892] font-medium hidden sm:inline">Scouter:</label>
-          <input
-            id="scouter-name-input"
-            type="text"
-            value={scouterName}
-            onChange={(e) => setScouterName(e.target.value)}
-            placeholder="Scouter Name"
-            className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:border-[#174A3A] focus:outline-none w-36"
-          />
+        {/* Read-Only Account Name */}
+        <div className="flex items-center gap-2">
+          <div 
+            id="scouter-account-display"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs"
+            title="Scouter identity is permanently locked to your authenticated account"
+          >
+            <Lock className="w-3.5 h-3.5 text-[#68736D] dark:text-[#8B9892]" />
+            <span className="font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+              {accountScouterName}
+            </span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono">
+              Account
+            </span>
+          </div>
         </div>
       </div>
+
+      {/* Admin Assigned Task Notification Banner */}
+      {myActiveAssignment && (
+        <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 flex items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-200">
+          <div className="flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+            <span>
+              <strong>Assigned by Admin:</strong> Match <span className="font-mono font-bold">{myActiveAssignment.match_number}</span> • Team <span className="font-mono font-bold">#{myActiveAssignment.team_number}</span> {myActiveAssignment.alliance_station ? `(${myActiveAssignment.alliance_station})` : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFormState(prev => ({
+              ...prev,
+              match_number: myActiveAssignment.match_number,
+              team_number: myActiveAssignment.team_number
+            }))}
+            className="px-2 py-1 rounded bg-sky-600 text-white font-medium hover:bg-sky-700 transition-colors cursor-pointer shrink-0"
+          >
+            Apply
+          </button>
+        </div>
+      )}
 
       {/* Submission Feedback Alert */}
       {feedback && (
@@ -249,7 +353,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                 {feedback.text}
               </span>
               <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9]">
-                Saved directly to team scouting database.
+                Live cloud sync complete. Picklists and strategy models updated.
               </span>
             </div>
           </div>
@@ -264,8 +368,8 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
         </div>
       )}
 
-      {/* 1. WHAT TEAM IT IS */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+      {/* 1. TEAM & MATCH (AUTOMATIC & QUICK ALLIANCE SELECTION) */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3 shadow-xs">
         <div className="flex items-center justify-between border-b border-[#E3E4DF] dark:border-[#29312E] pb-2">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
             1. Team & Match
@@ -276,7 +380,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             </span>
           ) : (
             <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-              {teams.length > 0 ? `${teams.length} teams at ${currentEventKey.toUpperCase()}` : 'Loading teams...'}
+              {teams.length > 0 ? `${teams.length} teams registered` : 'Loading schedule...'}
             </span>
           )}
         </div>
@@ -294,9 +398,9 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                 const matchVal = e.target.value;
                 setFormState(prev => ({ ...prev, match_number: matchVal }));
               }}
-              className="w-full py-2 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer"
+              className="w-full py-2 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer font-mono"
             >
-              <option value="">-- Choose from {matches.length} Scheduled Matches --</option>
+              <option value="">-- Choose Match ({matches.length} Scheduled) --</option>
               {[...matches]
                 .filter(m => m.comp_level === 'qm')
                 .sort((a, b) => a.match_number - b.match_number)
@@ -305,7 +409,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                   const blueStr = m.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ');
                   return (
                     <option key={m.key} value={`Q${m.match_number}`}>
-                      Qualification {m.match_number} (Red: {redStr} vs Blue: {blueStr})
+                      Q{m.match_number} (Red: {redStr} vs Blue: {blueStr})
                     </option>
                   );
                 })}
@@ -340,93 +444,22 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           </div>
         </div>
 
-        {/* Quick Team Picker from Competition Roster */}
-        {teams.length > 0 && (
-          <div className="space-y-1">
-            <label className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-              Select from event roster:
-            </label>
-            <select
-              id="event-teams-dropdown"
-              value={formState.team_number}
-              onChange={(e) => setFormState(prev => ({ ...prev, team_number: e.target.value }))}
-              className="w-full py-2 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer"
-            >
-              <option value="">-- Choose team registered at {currentEventKey.toUpperCase()} ({teams.length} teams) --</option>
-              {[...teams]
-                .sort((a, b) => a.team_number - b.team_number)
-                .map(t => (
-                  <option key={t.team_number} value={String(t.team_number)}>
-                    #{t.team_number} — {t.nickname || t.name} {t.city ? `(${t.city}, ${t.state_prov})` : ''}
-                  </option>
-                ))}
-            </select>
-          </div>
-        )}
-
-        {/* Selected Team Verified Badge & Live TBA Telemetry Snapshot */}
-        {selectedTeamStats && (
-          <div className="p-3 rounded-lg bg-[#E7F0EA]/70 dark:bg-[#1A2E26]/60 border border-[#174A3A]/20 dark:border-[#A8C7B8]/20 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded bg-[#174A3A] text-white font-mono text-[10px] font-bold">
-                  TBA TELEMETRY
-                </span>
-                <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
-                  #{selectedTeamStats.team_number} — {selectedTeamStats.team_name}
-                </span>
-              </div>
-              <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
-                {selectedTeamStats.tba_rank ? `Rank #${selectedTeamStats.tba_rank}` : 'Unranked'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2 pt-1 border-t border-[#174A3A]/10 dark:border-[#A8C7B8]/10 text-center">
-              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
-                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">TBA Record</span>
-                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
-                  {selectedTeamStats.tba_record || '0-0-0'}
-                </strong>
-              </div>
-              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
-                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">OPR</span>
-                <strong className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
-                  {selectedTeamStats.tba_opr ? selectedTeamStats.tba_opr.toFixed(1) : '—'}
-                </strong>
-              </div>
-              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
-                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">Matches Scouted</span>
-                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
-                  {selectedTeamStats.matches_scouted}
-                </strong>
-              </div>
-              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
-                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">Driver Rating</span>
-                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
-                  {selectedTeamStats.avg_driver_skill > 0 ? `${selectedTeamStats.avg_driver_skill.toFixed(1)}★` : '—'}
-                </strong>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Match Alliances Quick-Tap (Red vs Blue) */}
+        {/* 6-Robot One-Tap Alliance Selector */}
         {matchAlliances && (
           <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] space-y-2">
             <span className="text-[11px] font-semibold text-[#68736D] dark:text-[#8B9892] uppercase font-mono">
-              Teams on field in Match {formState.match_number}:
+              Quick One-Tap Selection (Match {formState.match_number}):
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {/* Red Alliance */}
-              <div className="p-2 rounded-lg bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-1.5">
+              <div className="p-2 rounded-lg bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-1.5">
                 <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase font-mono">
                   Red Alliance
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {matchAlliances.red.map(tNum => {
+                  {matchAlliances.red.map((tNum, idx) => {
                     const isSelected = formState.team_number === tNum;
                     const nick = teamLookup.get(tNum)?.nickname || '';
-                    const stats = teamStatsLookup.get(tNum);
                     return (
                       <button
                         key={tNum}
@@ -434,15 +467,13 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                         onClick={() => setFormState(prev => ({ ...prev, team_number: tNum }))}
                         className={`p-1.5 rounded text-center border transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-rose-600 text-white border-rose-700 font-bold shadow-sm'
+                            ? 'bg-rose-600 text-white border-rose-700 font-bold shadow-xs'
                             : 'bg-white dark:bg-[#181D1B] text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-950/40'
                         }`}
                       >
+                        <div className="text-[9px] text-rose-400 dark:text-rose-400/80 font-mono">R{idx + 1}</div>
                         <div className="font-mono text-xs font-semibold">#{tNum}</div>
-                        {nick && <div className="text-[9px] truncate">{nick}</div>}
-                        {stats?.tba_opr ? (
-                          <div className="text-[8px] font-mono opacity-80">{stats.tba_opr.toFixed(0)} OPR</div>
-                        ) : null}
+                        {nick && <div className="text-[9px] truncate opacity-90">{nick}</div>}
                       </button>
                     );
                   })}
@@ -450,15 +481,14 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
               </div>
 
               {/* Blue Alliance */}
-              <div className="p-2 rounded-lg bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/40 space-y-1.5">
+              <div className="p-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/40 space-y-1.5">
                 <span className="text-[10px] font-bold text-sky-700 dark:text-sky-400 uppercase font-mono">
                   Blue Alliance
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {matchAlliances.blue.map(tNum => {
+                  {matchAlliances.blue.map((tNum, idx) => {
                     const isSelected = formState.team_number === tNum;
                     const nick = teamLookup.get(tNum)?.nickname || '';
-                    const stats = teamStatsLookup.get(tNum);
                     return (
                       <button
                         key={tNum}
@@ -466,15 +496,13 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                         onClick={() => setFormState(prev => ({ ...prev, team_number: tNum }))}
                         className={`p-1.5 rounded text-center border transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-sky-600 text-white border-sky-700 font-bold shadow-sm'
+                            ? 'bg-sky-600 text-white border-sky-700 font-bold shadow-xs'
                             : 'bg-white dark:bg-[#181D1B] text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-950/40'
                         }`}
                       >
+                        <div className="text-[9px] text-sky-400 dark:text-sky-400/80 font-mono">B{idx + 1}</div>
                         <div className="font-mono text-xs font-semibold">#{tNum}</div>
-                        {nick && <div className="text-[9px] truncate">{nick}</div>}
-                        {stats?.tba_opr ? (
-                          <div className="text-[8px] font-mono opacity-80">{stats.tba_opr.toFixed(0)} OPR</div>
-                        ) : null}
+                        {nick && <div className="text-[9px] truncate opacity-90">{nick}</div>}
                       </button>
                     );
                   })}
@@ -483,91 +511,156 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             </div>
           </div>
         )}
+
+        {/* Selected Team Verified Badge & Live TBA Snapshot */}
+        {selectedTeamStats && (
+          <div className="p-2.5 rounded-lg bg-[#E7F0EA]/70 dark:bg-[#1A2E26]/60 border border-[#174A3A]/20 dark:border-[#A8C7B8]/20 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                #{selectedTeamStats.team_number} — {selectedTeamStats.team_name}
+              </span>
+              <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                {selectedTeamStats.tba_rank ? `Rank #${selectedTeamStats.tba_rank}` : 'Unranked'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-[#68736D] dark:text-[#8B9892] font-mono">
+              <span>Record: <strong>{selectedTeamStats.tba_record || '0-0-0'}</strong></span>
+              <span>OPR: <strong>{selectedTeamStats.tba_opr ? selectedTeamStats.tba_opr.toFixed(1) : '—'}</strong></span>
+              <span>Scouted: <strong>{selectedTeamStats.matches_scouted}</strong></span>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* 2. DID THEY MOVE? (YES / PARTIAL / NO) */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5">
+      {/* 2. ROBOT ARCHETYPE & SUBSYSTEMS */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-            2. Did They Move?
+            2. Robot Archetype
           </h3>
-          <span className="text-[11px] text-[#68736D]">Autonomous movement</span>
+          <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">Shooter & intake architecture</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {/* YES */}
-          <button
-            type="button"
-            id="did-move-yes-btn"
-            onClick={() => handleMovementChange('yes')}
-            className={`p-2.5 rounded-lg border flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer ${
-              currentMovement === 'yes'
-                ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
-                : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522]'
-            }`}
-          >
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-              currentMovement === 'yes' ? 'border-[#174A3A] bg-[#174A3A] text-white' : 'border-[#A0ABA5]'
-            }`}>
-              {currentMovement === 'yes' ? <Check className="w-3 h-3" /> : null}
-            </div>
-            <span className="text-xs font-semibold">Yes</span>
-            <span className="text-[10px] leading-tight text-[#68736D] dark:text-[#8B9892]">
-              Left line / Full auto
-            </span>
-          </button>
+        {/* 4 Archetype Choices */}
+        <div className="grid grid-cols-2 gap-2">
+          {ROBOT_ARCHETYPES.map((arch) => {
+            const isSelected = formState.robot_archetype === arch.id;
+            return (
+              <button
+                key={arch.id}
+                type="button"
+                id={`archetype-btn-${arch.id}`}
+                onClick={() => setFormState(prev => ({ ...prev, robot_archetype: arch.id }))}
+                className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] dark:border-[#A8C7B8] text-[#174A3A] dark:text-[#A8C7B8]'
+                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">{arch.label}</span>
+                  <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                    isSelected ? 'border-[#174A3A] bg-[#174A3A] text-white' : 'border-[#A0ABA5]'
+                  }`}>
+                    {isSelected && <Check className="w-2.5 h-2.5" />}
+                  </div>
+                </div>
+                <p className="text-[10px] mt-1 text-[#68736D] dark:text-[#8B9892] leading-tight">
+                  {arch.detail}
+                </p>
+              </button>
+            );
+          })}
+        </div>
 
-          {/* PARTIAL / SOMEWHERE IN THE MIDDLE */}
-          <button
-            type="button"
-            id="did-move-partial-btn"
-            onClick={() => handleMovementChange('partial')}
-            className={`p-2.5 rounded-lg border flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer ${
-              currentMovement === 'partial'
-                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-900 dark:text-amber-200'
-                : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522]'
-            }`}
+        {/* Bump-Only Robot Checkbox */}
+        <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E]">
+          <label 
+            id="bump-only-toggle"
+            className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] cursor-pointer select-none hover:border-[#174A3A] transition-colors"
           >
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-              currentMovement === 'partial' ? 'border-amber-600 bg-amber-600 text-white' : 'border-[#A0ABA5]'
-            }`}>
-              {currentMovement === 'partial' ? <Activity className="w-3 h-3" /> : null}
+            <input
+              type="checkbox"
+              id="bump-only-checkbox"
+              checked={Boolean(formState.bump_only)}
+              onChange={(e) => setFormState(prev => ({ ...prev, bump_only: e.target.checked }))}
+              className="mt-0.5 w-4 h-4 rounded text-[#174A3A] focus:ring-[#174A3A] accent-[#174A3A] cursor-pointer"
+            />
+            <div>
+              <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9] block">
+                Bump Only Robot
+              </span>
+              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] leading-tight block">
+                Robot is configured specifically for bump crossing / low-profile intake.
+              </span>
             </div>
-            <span className="text-xs font-semibold">A Little</span>
-            <span className="text-[10px] leading-tight text-[#68736D] dark:text-[#8B9892]">
-              Twitched / Stalled
-            </span>
-          </button>
-
-          {/* NO */}
-          <button
-            type="button"
-            id="did-move-no-btn"
-            onClick={() => handleMovementChange('no')}
-            className={`p-2.5 rounded-lg border flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-pointer ${
-              currentMovement === 'no'
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-800 dark:text-rose-200'
-                : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522]'
-            }`}
-          >
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-              currentMovement === 'no' ? 'border-rose-600 bg-rose-600 text-white' : 'border-[#A0ABA5]'
-            }`}>
-              {currentMovement === 'no' ? <X className="w-3 h-3" /> : null}
-            </div>
-            <span className="text-xs font-semibold">No</span>
-            <span className="text-[10px] leading-tight text-[#68736D] dark:text-[#8B9892]">
-              Did not move
-            </span>
-          </button>
+          </label>
         </div>
       </section>
 
-      {/* 3. DID THE ROBOT BREAK? (NO / PARTIAL / YES) */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5">
+      {/* 3. DID THEY MOVE? (5 OPTIONS: NO ISSUES TO DIDN'T MOVE) */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-            3. Did the Robot Break?
+            3. Did They Move? (Autonomous)
+          </h3>
+          <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">5-Level Movement Scale</span>
+        </div>
+
+        <div className="space-y-1.5">
+          {MOVEMENT_OPTIONS.map((opt) => {
+            const isSelected = formState.movement_status === opt.id || formState.movement_level === opt.level;
+            
+            // Color accents by severity
+            const getColors = () => {
+              if (!isSelected) {
+                return 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522]';
+              }
+              if (opt.level === 1) return 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]';
+              if (opt.level === 2) return 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-900 dark:text-emerald-200';
+              if (opt.level === 3) return 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-900 dark:text-amber-200';
+              if (opt.level === 4) return 'bg-orange-50 dark:bg-orange-950/40 border-orange-500 text-orange-900 dark:text-orange-200';
+              return 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-900 dark:text-rose-200';
+            };
+
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                id={`movement-opt-${opt.id}`}
+                onClick={() => handleMovementChange(opt.id, opt.level)}
+                className={`w-full p-2.5 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${getColors()}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full flex items-center justify-center font-mono text-[11px] font-bold border shrink-0">
+                    {opt.level}
+                  </span>
+                  <div>
+                    <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9] block">
+                      {opt.label}
+                    </span>
+                    <span className="text-[10px] text-[#68736D] dark:text-[#8B9892]">
+                      {opt.desc}
+                    </span>
+                  </div>
+                </div>
+
+                <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                  isSelected ? 'border-current bg-current text-white dark:text-black' : 'border-[#A0ABA5]'
+                }`}>
+                  {isSelected && <Check className="w-2.5 h-2.5" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. DID THE ROBOT BREAK? */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5 shadow-xs">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+            4. Did the Robot Break?
           </h3>
           <span className="text-[11px] text-[#68736D]">Mechanical / electrical status</span>
         </div>
@@ -595,7 +688,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             </span>
           </button>
 
-          {/* PARTIAL / SOMEWHERE IN THE MIDDLE */}
+          {/* PARTIALLY */}
           <button
             type="button"
             id="did-break-partial-btn"
@@ -613,11 +706,11 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             </div>
             <span className="text-xs font-semibold">Partially</span>
             <span className="text-[10px] leading-tight text-[#68736D] dark:text-[#8B9892]">
-              Impaired / Subsystem down
+              Subsystem broken
             </span>
           </button>
 
-          {/* YES - BROKE DOWN / DEAD */}
+          {/* YES - DEAD */}
           <button
             type="button"
             id="did-break-yes-btn"
@@ -635,17 +728,17 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             </div>
             <span className="text-xs font-semibold">Yes</span>
             <span className="text-[10px] leading-tight text-[#68736D] dark:text-[#8B9892]">
-              Dead / Stopped
+              Dead on field
             </span>
           </button>
         </div>
       </section>
 
-      {/* 4. DRIVER RATING (1-5 STARS) */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+      {/* 5. DRIVER RATING (1-5 STARS) */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-            4. Driver Rating
+            5. Driver Rating
           </h3>
           <span className="font-mono text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
             {formState.driver_skill} / 5 Stars
@@ -677,47 +770,82 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
         </div>
       </section>
 
-      {/* 5. DEFENSE RATING (1-5 STARS) */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+      {/* 6. DEFENSE RATING (CHECKBOX: NO DEFENSE PLAYED) */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-            5. Defense Rating
+            6. Defense Rating
           </h3>
           <span className="font-mono text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
-            {formState.defense_rating} / 5 Stars
+            {formState.no_defense_played ? 'Excluded' : `${formState.defense_rating} / 5 Stars`}
           </span>
         </div>
 
-        <p className="text-[11px] text-[#68736D] dark:text-[#8B9892] min-h-[16px]">
-          {defenseDescriptions[formState.defense_rating]}
-        </p>
+        {/* "No defense was played" Checkbox Option */}
+        <label 
+          id="no-defense-played-toggle"
+          className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] cursor-pointer select-none hover:border-[#174A3A] transition-colors"
+        >
+          <input
+            type="checkbox"
+            id="no-defense-played-checkbox"
+            checked={Boolean(formState.no_defense_played)}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setFormState(prev => ({
+                ...prev,
+                no_defense_played: checked,
+                defense_rating: checked ? 0 : (prev.defense_rating > 0 ? prev.defense_rating : 1)
+              }));
+            }}
+            className="w-4 h-4 rounded text-[#174A3A] focus:ring-[#174A3A] accent-[#174A3A] cursor-pointer"
+          />
+          <div>
+            <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9] block">
+              No defense was played
+            </span>
+            <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">
+              Team solely played offense or cycles — does not count stars towards defense averages.
+            </span>
+          </div>
+        </label>
 
-        <div className="flex items-center justify-between pt-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              id={`defense-rating-star-${star}`}
-              onClick={() => setFormState(prev => ({ ...prev, defense_rating: star }))}
-              className="p-2 rounded-lg hover:bg-[#EBEAE5] dark:hover:bg-[#222825] transition-colors cursor-pointer"
-            >
-              <Star
-                className={`w-7 h-7 transition-colors ${
-                  star <= formState.defense_rating
-                    ? 'text-amber-500 fill-amber-500'
-                    : 'text-[#D6D7D1] dark:text-[#333D39]'
-                }`}
-              />
-            </button>
-          ))}
+        {/* 1-5 Star Defense Buttons (Disabled if No Defense Played) */}
+        <div className={`space-y-2 transition-opacity ${formState.no_defense_played ? 'opacity-35 pointer-events-none' : 'opacity-100'}`}>
+          <p className="text-[11px] text-[#68736D] dark:text-[#8B9892] min-h-[16px]">
+            {formState.no_defense_played 
+              ? 'Defense rating disabled because no defense was played.' 
+              : defenseDescriptions[formState.defense_rating || 1]}
+          </p>
+
+          <div className="flex items-center justify-between pt-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                id={`defense-rating-star-${star}`}
+                disabled={formState.no_defense_played}
+                onClick={() => setFormState(prev => ({ ...prev, defense_rating: star }))}
+                className="p-2 rounded-lg hover:bg-[#EBEAE5] dark:hover:bg-[#222825] transition-colors cursor-pointer"
+              >
+                <Star
+                  className={`w-7 h-7 transition-colors ${
+                    !formState.no_defense_played && star <= (formState.defense_rating || 0)
+                      ? 'text-amber-500 fill-amber-500'
+                      : 'text-[#D6D7D1] dark:text-[#333D39]'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 6. NOTES */}
-      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+      {/* 7. NOTES */}
+      <section className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
-            6. Notes & Observations
+            7. Notes & Observations
           </h3>
           <span className="text-[11px] text-[#68736D]">Optional insights</span>
         </div>
@@ -727,12 +855,12 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           rows={3}
           value={formState.comments}
           onChange={(e) => setFormState(prev => ({ ...prev, comments: e.target.value }))}
-          placeholder="e.g. Smooth swerve drive, pinned opponent near feeder, intake jammed midway..."
+          placeholder="e.g. Quick swerve cycles, good intake from outpost, pinned opponent feeder..."
           className="w-full p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:border-[#174A3A] focus:outline-none placeholder:text-[#68736D] resize-none"
         />
       </section>
 
-      {/* SUBMIT BAR (NO SCORE SHOWN) */}
+      {/* SUBMIT BAR */}
       <section className="sticky bottom-3 z-30 p-3.5 rounded-xl bg-white/95 dark:bg-[#181D1B]/95 border border-[#E3E4DF] dark:border-[#29312E] backdrop-blur-md shadow-lg space-y-2.5">
         <div className="flex items-center justify-between text-xs text-[#68736D] dark:text-[#8B9892]">
           <div>
@@ -753,11 +881,15 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
               ...initialMatchState,
               event_key: currentEventKey,
               auto_moved: true,
-              movement_status: 'yes',
+              movement_status: 'no_issues',
+              movement_level: 1,
+              robot_archetype: 'turret',
+              bump_only: false,
               is_disabled: false,
               breakdown_status: 'none',
               driver_skill: 3,
               defense_rating: 1,
+              no_defense_played: false,
               comments: ''
             })}
             className="py-2.5 px-3 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] text-xs font-medium hover:bg-[#F2F1EC] dark:hover:bg-[#222825] transition-colors cursor-pointer"
@@ -770,7 +902,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
             id="submit-scout-form-btn"
             disabled={isSubmitting}
             onClick={handleSubmit}
-            className="flex-1 h-10 flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] hover:bg-[#133E31] disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer"
+            className="flex-1 h-10 flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] hover:bg-[#133E31] disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer shadow-xs"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{isSubmitting ? 'Recording Match...' : 'Submit Match to Cloud'}</span>

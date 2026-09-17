@@ -4,24 +4,26 @@ import {
   BarChart2, 
   ClipboardList, 
   RefreshCw, 
-  QrCode, 
   Sun, 
   Moon,
   LogOut,
   Users,
   Trophy,
   Calendar,
-  ChevronDown
+  ChevronDown,
+  FlaskConical,
+  X
 } from 'lucide-react';
 import { getActiveEventKey } from '../lib/tbaApi';
 import { AppUser, ROLE_PERMISSIONS } from '../types';
+import { getImpersonatedTeam, setImpersonatedTeam } from '../lib/scoutingStore';
 
 interface NavbarProps {
   currentView: 'scout' | 'dashboard' | 'pit' | 'picklists';
   onViewChange: (view: 'scout' | 'dashboard' | 'pit' | 'picklists') => void;
   isDark: boolean;
   onToggleTheme: () => void;
-  onOpenScanner: () => void;
+  onOpenScanner?: () => void;
   recordCount: number;
   user: AppUser;
   onSignOut: () => void;
@@ -41,7 +43,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onViewChange,
   isDark,
   onToggleTheme,
-  onOpenScanner,
   recordCount,
   user,
   onSignOut,
@@ -56,6 +57,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   tbaError = null
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [impersonatedTeam, setImpersonatedTeamState] = useState<string | null>(getImpersonatedTeam());
+
+  useEffect(() => {
+    const handleImpChange = () => {
+      setImpersonatedTeamState(getImpersonatedTeam());
+    };
+    window.addEventListener('teamImpersonationChanged', handleImpChange);
+    return () => window.removeEventListener('teamImpersonationChanged', handleImpChange);
+  }, []);
 
   const roleConfig = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.scouter;
   const [activeEventKey, setActiveEventKey] = useState<string>(activeEventKeyProp || getActiveEventKey());
@@ -269,16 +279,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="hidden lg:inline">{isOnline ? 'Synced' : 'Offline'}</span>
           </div>
 
-          {/* QR Import */}
-          {(roleConfig.canAccessScout || roleConfig.canAccessStrategy) && (
-            <button
-              id="qr-scanner-trigger-btn"
-              onClick={onOpenScanner}
-              title="Import Match QR Code"
-              className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] transition-colors"
+          {/* Testing Mode Impersonation Pill */}
+          {impersonatedTeam && (
+            <div 
+              id="testing-mode-active-pill"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs font-mono font-semibold animate-pulse"
+              title={`Testing Mode active: Impersonating Team #${impersonatedTeam}`}
             >
-              <QrCode className="w-4 h-4" />
-            </button>
+              <FlaskConical className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>TEST: #{impersonatedTeam}</span>
+              <button
+                type="button"
+                onClick={() => setImpersonatedTeam(null)}
+                className="ml-1 p-0.5 rounded hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+                title="Exit Testing Mode"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           )}
 
           {/* Theme Toggle */}

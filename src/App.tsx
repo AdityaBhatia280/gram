@@ -14,7 +14,6 @@ import { PitMonitor } from './components/PitMonitor';
 import { AlliancePickLists } from './components/AlliancePickLists';
 import { EventSelectorModal } from './components/EventSelectorModal';
 import { QRCodeModal } from './components/QRCodeModal';
-import { QRScannerModal } from './components/QRScannerModal';
 import { TeamDetailModal } from './components/TeamDetailModal';
 import { LoginPage } from './components/LoginPage';
 import { PendingApprovalView } from './components/PendingApprovalView';
@@ -98,7 +97,6 @@ export default function App() {
 
   // Modals
   const [activeQRRecord, setActiveQRRecord] = useState<ScoutingRecord | null>(null);
-  const [isQRScannerOpen, setIsQRScannerOpen] = useState<boolean>(false);
   const [selectedTeamDetail, setSelectedTeamDetail] = useState<TeamAggregatedStats | null>(null);
 
   // Listen to Firebase Auth state
@@ -391,7 +389,6 @@ export default function App() {
         onViewChange={handleViewChange}
         isDark={isDark}
         onToggleTheme={toggleTheme}
-        onOpenScanner={() => setIsQRScannerOpen(true)}
         recordCount={scoutingRecords.length}
         user={appUser}
         onSignOut={handleSignOut}
@@ -441,6 +438,7 @@ export default function App() {
             matches={tbaMatches}
             teams={tbaTeams}
             teamsData={teamsAggregated}
+            currentUser={appUser}
             defaultScouterName={appUser.displayName}
             onOpenQR={(record) => setActiveQRRecord(record)}
             onRecordSaved={(record) => {
@@ -506,15 +504,6 @@ export default function App() {
         record={activeQRRecord}
       />
 
-      {/* Pit Lead QR Scanner / Import Modal */}
-      <QRScannerModal
-        isOpen={isQRScannerOpen}
-        onClose={() => setIsQRScannerOpen(false)}
-        onImportSuccess={(newRecord) => {
-          setScoutingRecords(prev => [newRecord, ...prev.filter(r => r.id !== newRecord.id)]);
-        }}
-      />
-
       {/* Team Deep Dive Detail Modal */}
       <TeamDetailModal
         team={selectedTeamDetail}
@@ -533,7 +522,14 @@ export default function App() {
       {isAdminModalOpen && appUser.role === 'admin' && (
         <AdminPermissionsModal
           currentUser={appUser}
+          activeEventKey={activeEventKey}
+          teams={tbaTeams}
+          matches={tbaMatches}
           onClose={() => setIsAdminModalOpen(false)}
+          onDataReset={() => {
+            setScoutingRecords([]);
+            loadTBAData(activeEventKey);
+          }}
         />
       )}
 

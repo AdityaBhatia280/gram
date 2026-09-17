@@ -1,17 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   ShieldCheck, 
   X, 
   Users, 
-  Tv, 
-  BarChart3, 
   UserX, 
   Trash2, 
   Search, 
   CheckCircle2, 
-  Trophy
+  Trophy,
+  Key,
+  AlertTriangle,
+  FlaskConical,
+  ClipboardList,
+  Plus,
+  ShieldAlert,
+  Check,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  UserCheck
 } from 'lucide-react';
-import { AppUser, SUPER_ADMIN_EMAIL, UserRole, ROLE_PERMISSIONS } from '../types';
+import { 
+  AppUser, 
+  SUPER_ADMIN_EMAIL, 
+  UserRole, 
+  ROLE_PERMISSIONS, 
+  ScoutAssignment, 
+  TBATeam, 
+  TBAMatch 
+} from '../types';
 import { 
   subscribeToAllTeamUsers, 
   approveUserRole, 
@@ -20,28 +37,91 @@ import {
   removeUserRecord,
   toggleUserPickListAccess
 } from '../lib/authService';
+import { 
+  subscribeToAssignments, 
+  saveScoutAssignment, 
+  deleteScoutAssignment, 
+  resetEventScoutingData, 
+  getImpersonatedTeam, 
+  setImpersonatedTeam 
+} from '../lib/scoutingStore';
+import { 
+  getClientTBAKey, 
+  setClientTBAKey, 
+  getActiveEventKey,
+  getEventMatches
+} from '../lib/tbaApi';
 
 interface AdminPermissionsModalProps {
   currentUser: AppUser;
   onClose: () => void;
+  activeEventKey?: string;
+  teams?: TBATeam[];
+  matches?: TBAMatch[];
+  onDataReset?: () => void;
 }
 
 export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   currentUser,
-  onClose
+  onClose,
+  activeEventKey: propEventKey,
+  teams = [],
+  matches = [],
+  onDataReset
 }) => {
+  const currentEventKey = propEventKey || getActiveEventKey();
+
+  // Navigation tabs
+  type AdminTab = 'users' | 'assignments' | 'settings' | 'testing' | 'reset';
+  const [activeTab, setActiveTab] = useState<AdminTab>('users');
+
+  // 1. Users state
   const [users, setUsers] = useState<AppUser[]>([]);
-  const [filter, setFilter] = useState<'all' | 'pending' | 'active'>('pending');
+  const [userFilter, setUserFilter] = useState<'all' | 'pending' | 'active'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [processingUid, setProcessingUid] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  // 2. Assignments state
+  const [assignments, setAssignments] = useState<ScoutAssignment[]>([]);
+  const [assignUserUid, setAssignUserUid] = useState('');
+  const [assignMatchNumber, setAssignMatchNumber] = useState('');
+  const [assignTeamNumber, setAssignTeamNumber] = useState('');
+  const [assignStation, setAssignStation] = useState<'R1' | 'R2' | 'R3' | 'B1' | 'B2' | 'B3' | ''>('R1');
+  const [isSavingAssignment, setIsSavingAssignment] = useState(false);
+
+  // 3. Settings state
+  const [customKeyInput, setCustomKeyInput] = useState(() => getClientTBAKey() || '');
+  const [showKey, setShowKey] = useState(false);
+  const [pingStatus, setPingStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'failed'; message: string }>({
+    status: 'idle',
+    message: ''
+  });
+
+  // 4. Testing Mode (Team Impersonation)
+  const [currentImpersonated, setCurrentImpersonated] = useState<string | null>(getImpersonatedTeam());
+  const [impersonateInput, setImpersonateInput] = useState(getImpersonatedTeam() || '');
+
+  // 5. Reset Event Data (High Friction)
+  const [resetConfirmInput, setResetConfirmInput] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState(false);
+
+  // Subscribe to Users
   useEffect(() => {
     const unsub = subscribeToAllTeamUsers((updatedUsers) => {
       setUsers(updatedUsers);
     });
     return () => unsub();
   }, []);
+
+  // Subscribe to Assignments
+  useEffect(() => {
+    const unsub = subscribeToAssignments(currentEventKey, (list) => {
+      setAssignments(list);
+    });
+    return () => unsub();
+  }, [currentEventKey]);
 
   const pendingCount = users.filter(u => u.status === 'pending').length;
 
@@ -50,6 +130,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     setTimeout(() => setStatusMsg(null), 3500);
   };
 
+  // User Actions
   const handleApprove = async (targetUser: AppUser, role: UserRole) => {
     setProcessingUid(targetUser.uid);
     try {
@@ -120,10 +201,117 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     }
   };
 
+  // Assignment Actions
+  const handleCreateAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignUserUid || !assignMatchNumber || !assignTeamNumber) {
+      alert('Please select a scouter, enter a match number, and enter a team number.');
+      return;
+    }
+
+    const assignedUser = users.find(u => u.uid === assignUserUid);
+    const scouterName = assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Scouter';
+
+    setIsSavingAssignment(true);
+    try {
+      await saveScoutAssignment({
+        user_uid: assignUserUid,
+        user_name: scouterName,
+        event_key: currentEventKey,
+        match_number: assignMatchNumber.trim().toUpperCase(),
+        team_number: assignTeamNumber.trim(),
+        alliance_station: assignStation || undefined,
+        assigned_by: currentUser.displayName || currentUser.email
+      });
+      showNotification(`Assigned Match ${assignMatchNumber} Team #${assignTeamNumber} to ${scouterName}`);
+      setAssignMatchNumber('');
+      setAssignTeamNumber('');
+    } catch (err: any) {
+      console.error('Error assigning scout:', err);
+      alert(`Assignment error: ${err?.message || 'Could not save assignment'}`);
+    } finally {
+      setIsSavingAssignment(false);
+    }
+  };
+
+  const handleDeleteAssignment = async (id: string) => {
+    try {
+      await deleteScoutAssignment(id);
+      showNotification('Assignment removed');
+    } catch (err: any) {
+      console.error('Error deleting assignment:', err);
+      alert('Failed to remove assignment');
+    }
+  };
+
+  // Settings Actions
+  const handleSaveTBAKey = () => {
+    setClientTBAKey(customKeyInput.trim());
+    showNotification('TBA API key configuration updated');
+  };
+
+  const handleTestTBAPing = async () => {
+    setPingStatus({ status: 'testing', message: 'Testing TBA connection...' });
+    try {
+      const result = await getEventMatches(currentEventKey);
+      setPingStatus({
+        status: 'success',
+        message: `Connected successfully! Retrieved ${result.length} matches for ${currentEventKey}`
+      });
+    } catch (err: any) {
+      setPingStatus({
+        status: 'failed',
+        message: `TBA Error: ${err?.message || 'Connection failed'}`
+      });
+    }
+  };
+
+  // Impersonation Actions
+  const handleToggleImpersonation = () => {
+    if (currentImpersonated) {
+      setImpersonatedTeam(null);
+      setCurrentImpersonated(null);
+      setImpersonateInput('');
+      showNotification('Testing Mode deactivated');
+    } else {
+      const cleanTeam = impersonateInput.trim().replace(/\D/g, '');
+      if (!cleanTeam) {
+        alert('Please enter a team number to test as (e.g. 148)');
+        return;
+      }
+      setImpersonatedTeam(cleanTeam);
+      setCurrentImpersonated(cleanTeam);
+      showNotification(`Testing Mode active: Impersonating Team #${cleanTeam}`);
+    }
+  };
+
+  // Reset Actions
+  const handleResetEventData = async () => {
+    if (resetConfirmInput.trim().toLowerCase() !== 'reset please') {
+      alert('You must type "reset please" exactly to confirm.');
+      return;
+    }
+
+    setIsResetting(true);
+    try {
+      const count = await resetEventScoutingData(currentEventKey);
+      setResetSuccess(true);
+      showNotification(`Purged all data (${count} records) for ${currentEventKey}`);
+      if (onDataReset) {
+        onDataReset();
+      }
+    } catch (err: any) {
+      console.error('Reset error:', err);
+      alert(`Reset failed: ${err?.message || 'Permission denied'}`);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
-    if (filter === 'pending') {
+    if (userFilter === 'pending') {
       if (u.status !== 'pending') return false;
-    } else if (filter === 'active') {
+    } else if (userFilter === 'active') {
       if (u.status !== 'approved') return false;
     }
 
@@ -139,307 +327,701 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <div 
-        id="admin-permissions-modal"
-        className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] shadow-xl overflow-hidden"
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+        
         {/* Header */}
-        <div className="p-5 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between bg-[#F7F6F2] dark:bg-[#1E2422]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
+        <div className="px-5 py-4 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#174A3A] text-white flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
-                  Team Roster & Access
-                </h2>
-                <span className="px-2 py-0.5 rounded bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] font-mono text-[10px] font-medium">
-                  ADMIN
-                </span>
-              </div>
-              <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
-                Assign team roles: Scouter (Scout Form), Pit Crew (Pit Monitor), or Strategist (All access)
+              <h2 className="text-sm font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                Admin Control Panel
+              </h2>
+              <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
+                Team 7503 Radicubs • Event: <span className="font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">{currentEventKey}</span>
               </p>
             </div>
           </div>
 
           <button
-            id="close-admin-modal-btn"
+            id="admin-modal-close-btn"
             onClick={onClose}
-            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] transition-colors"
+            className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Status toast */}
+        {/* Tab Navigation */}
+        <div className="px-5 py-2 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'users'
+                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Users & Roles</span>
+            {pendingCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('assignments')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'assignments'
+                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+            }`}
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            <span>Scout Assignments</span>
+            {assignments.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white font-mono text-[10px]">
+                {assignments.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+            }`}
+          >
+            <Key className="w-3.5 h-3.5" />
+            <span>System & TBA Key</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('testing')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'testing'
+                ? 'bg-white dark:bg-[#181D1B] text-amber-600 dark:text-amber-400 font-semibold shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            <span>Testing Mode</span>
+            {currentImpersonated && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
+                #{currentImpersonated}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('reset')}
+            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ml-auto ${
+              activeTab === 'reset'
+                ? 'bg-rose-500 text-white font-semibold shadow-xs'
+                : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>Danger Zone: Reset Data</span>
+          </button>
+        </div>
+
+        {/* Status Toast */}
         {statusMsg && (
-          <div className="px-5 py-2 bg-[#E7F0EA] dark:bg-[#1A2E26] border-b border-[#E3E4DF] dark:border-[#29312E] text-[#174A3A] dark:text-[#A8C7B8] text-xs flex items-center gap-2 font-mono">
+          <div className="px-5 py-2 bg-[#E7F0EA] dark:bg-[#1A2E26] border-b border-[#A8C7B8]/30 flex items-center gap-2 text-xs text-[#174A3A] dark:text-[#A8C7B8]">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusMsg}</span>
           </div>
         )}
 
-        {/* Filter Bar & Search */}
-        <div className="p-3.5 border-b border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] flex flex-wrap items-center justify-between gap-3">
-          {/* Segmented Filter */}
-          <div className="flex items-center p-1 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-            <button
-              onClick={() => setFilter('pending')}
-              className={`px-3 py-1 rounded-md font-medium flex items-center gap-1.5 transition-colors ${
-                filter === 'pending'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522]'
-              }`}
-            >
-              <span>Pending</span>
-              {pendingCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded bg-amber-600 text-white text-[10px] font-mono">
-                  {pendingCount}
-                </span>
-              )}
-            </button>
+        {/* Body Content */}
+        <div className="p-5 flex-1 overflow-y-auto space-y-4">
+          
+          {/* TAB 1: USERS & ROLES */}
+          {activeTab === 'users' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 p-1 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+                  <button
+                    onClick={() => setUserFilter('pending')}
+                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                      userFilter === 'pending'
+                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                        : 'text-[#68736D] hover:text-[#1F2522]'
+                    }`}
+                  >
+                    Pending ({pendingCount})
+                  </button>
+                  <button
+                    onClick={() => setUserFilter('active')}
+                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                      userFilter === 'active'
+                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                        : 'text-[#68736D] hover:text-[#1F2522]'
+                    }`}
+                  >
+                    Active Approved ({users.filter(u => u.status === 'approved').length})
+                  </button>
+                  <button
+                    onClick={() => setUserFilter('all')}
+                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                      userFilter === 'all'
+                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                        : 'text-[#68736D] hover:text-[#1F2522]'
+                    }`}
+                  >
+                    All ({users.length})
+                  </button>
+                </div>
 
-            <button
-              onClick={() => setFilter('active')}
-              className={`px-3 py-1 rounded-md font-medium transition-colors ${
-                filter === 'active'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522]'
-              }`}
-            >
-              Active ({users.filter(u => u.status === 'approved').length})
-            </button>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#68736D]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search name, email, or role..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                  />
+                </div>
+              </div>
 
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1 rounded-md font-medium transition-colors ${
-                filter === 'all'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522]'
-              }`}
-            >
-              All ({users.length})
-            </button>
-          </div>
+              {filteredUsers.length === 0 ? (
+                <div className="py-12 text-center text-xs text-[#68736D] dark:text-[#8B9892]">
+                  No users found matching current filter.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredUsers.map((u) => {
+                    const isSuperAdmin = u.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+                    const isSelf = u.uid === currentUser.uid;
+                    const isProcessing = processingUid === u.uid;
 
-          {/* Search Bar */}
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#68736D]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search member or email..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
-            />
-          </div>
-        </div>
-
-        {/* Member List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5 divide-y divide-[#E3E4DF] dark:divide-[#29312E]">
-          {filteredUsers.length === 0 ? (
-            <div className="p-8 text-center text-[#68736D] text-xs font-mono">
-              {filter === 'pending'
-                ? 'No pending approval requests.'
-                : 'No team members match the search query.'}
-            </div>
-          ) : (
-            filteredUsers.map((user) => {
-              const isSuperAdmin = user.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-              const isPending = user.status === 'pending';
-              const isProcessing = processingUid === user.uid;
-
-              return (
-                <div 
-                  key={user.uid}
-                  className="pt-2.5 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-3"
-                >
-                  {/* Member Profile */}
-                  <div className="flex items-center gap-3">
-                    {user.photoURL ? (
-                      <img
-                        src={user.photoURL}
-                        alt={user.displayName}
-                        className="w-9 h-9 rounded-lg object-cover border border-[#E3E4DF] dark:border-[#29312E] shrink-0"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-semibold text-xs flex items-center justify-center shrink-0 border border-[#E3E4DF] dark:border-[#29312E]">
-                        {user.displayName.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-
-                    <div>
-                      <div className="flex items-center flex-wrap gap-2">
-                        <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9]">
-                          {user.displayName}
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded font-mono text-[10px] bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]">
-                          {user.role === 'admin' ? 'Strategist' : (ROLE_PERMISSIONS[user.role]?.badgeLabel || user.role)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 text-[11px] text-[#68736D] mt-0.5 flex-wrap font-mono">
-                        <span>{user.email}</span>
-                        {user.requestedRole && isPending && (
-                          <>
-                            <span>•</span>
-                            <span className="text-[#174A3A] dark:text-[#A8C7B8]">
-                              Requested: {ROLE_PERMISSIONS[user.requestedRole]?.badgeLabel}
+                    return (
+                      <div
+                        key={u.uid}
+                        className="p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 shadow-xs"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                              {u.displayName}
                             </span>
-                          </>
-                        )}
+                            {isSuperAdmin && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold">
+                                Primary Admin
+                              </span>
+                            )}
+                            {isSelf && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8]">
+                                You
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#68736D] dark:text-[#8B9892] font-mono">
+                            {u.email}
+                          </div>
+                        </div>
+
+                        {/* Controls */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {u.status === 'pending' ? (
+                            <div className="flex items-center gap-1.5">
+                              {(['scouter', 'strategy_lead', 'pit_lead', 'admin'] as UserRole[]).map((r) => (
+                                <button
+                                  key={r}
+                                  disabled={isProcessing}
+                                  onClick={() => handleApprove(u, r)}
+                                  className="px-2.5 py-1 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#174A3A] hover:text-white transition-colors cursor-pointer"
+                                >
+                                  Approve as {ROLE_PERMISSIONS[r].badgeLabel}
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              {/* Role Select */}
+                              <select
+                                value={u.role}
+                                disabled={isSuperAdmin || isProcessing}
+                                onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
+                                className="py-1 px-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none cursor-pointer"
+                              >
+                                <option value="scouter">Scouter</option>
+                                <option value="strategy_lead">Strategy Lead</option>
+                                <option value="pit_lead">Pit Lead</option>
+                                <option value="admin">Admin</option>
+                              </select>
+
+                              {/* Picklist Access Toggle */}
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => handleTogglePickList(u)}
+                                className={`px-2 py-1 rounded-lg text-xs border font-medium transition-colors cursor-pointer ${
+                                  u.canViewPickList || u.role === 'admin'
+                                    ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
+                                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]'
+                                }`}
+                                title="Toggle picklist visibility for this user"
+                              >
+                                {u.canViewPickList || u.role === 'admin' ? 'Picklist: ON' : 'Picklist: OFF'}
+                              </button>
+
+                              {!isSuperAdmin && !isSelf && (
+                                <>
+                                  <button
+                                    onClick={() => handleReject(u)}
+                                    title="Suspend User Access"
+                                    className="p-1 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+                                  >
+                                    <UserX className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(u)}
+                                    title="Delete User Record"
+                                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: SCOUT ASSIGNMENTS */}
+          {activeTab === 'assignments' && (
+            <div className="space-y-5">
+              <div className="p-4 rounded-xl bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+                  <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                    Assign Scouter to Match & Team
+                  </h3>
+                </div>
+                <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
+                  Assigned scouters will automatically see their designated Match and Team numbers pre-filled in their Scouting Form via live cloud sync.
+                </p>
+
+                <form onSubmit={handleCreateAssignment} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-1">
+                  {/* Select Scouter */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
+                      Select Scouter:
+                    </label>
+                    <select
+                      id="assign-scouter-select"
+                      value={assignUserUid}
+                      onChange={(e) => setAssignUserUid(e.target.value)}
+                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
+                    >
+                      <option value="">-- Choose Scouter --</option>
+                      {users.map(u => (
+                        <option key={u.uid} value={u.uid}>
+                          {u.displayName} ({u.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Match Number */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
+                      Match Number:
+                    </label>
+                    <input
+                      id="assign-match-input"
+                      type="text"
+                      value={assignMatchNumber}
+                      onChange={(e) => setAssignMatchNumber(e.target.value)}
+                      placeholder="e.g. Q1, Q14"
+                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Team Number */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
+                      Team Number:
+                    </label>
+                    <input
+                      id="assign-team-input"
+                      type="number"
+                      value={assignTeamNumber}
+                      onChange={(e) => setAssignTeamNumber(e.target.value)}
+                      placeholder="e.g. 7503"
+                      className="w-full py-2 px-2.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8] focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Station & Submit */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
+                      Alliance Station:
+                    </label>
+                    <div className="flex gap-2">
+                      <select
+                        value={assignStation}
+                        onChange={(e) => setAssignStation(e.target.value as any)}
+                        className="flex-1 py-2 px-2 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
+                      >
+                        <option value="R1">Red 1</option>
+                        <option value="R2">Red 2</option>
+                        <option value="R3">Red 3</option>
+                        <option value="B1">Blue 1</option>
+                        <option value="B2">Blue 2</option>
+                        <option value="B3">Blue 3</option>
+                      </select>
+
+                      <button
+                        type="submit"
+                        id="submit-assignment-btn"
+                        disabled={isSavingAssignment}
+                        className="px-3.5 py-2 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Assign</span>
+                      </button>
                     </div>
                   </div>
+                </form>
+              </div>
 
-                  {/* Action Controls */}
-                  <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                    {isPending ? (
-                      /* Quick Approve Options */
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          onClick={() => handleApprove(user, 'scouter')}
-                          disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-                          <span>Scouter</span>
-                        </button>
+              {/* Active Assignments List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                    Active Event Assignments ({assignments.length})
+                  </h4>
+                  <span className="text-[11px] text-[#68736D]">Syncs to all devices automatically</span>
+                </div>
+
+                {assignments.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-[#68736D] dark:text-[#8B9892] border border-dashed border-[#E3E4DF] dark:border-[#29312E] rounded-xl">
+                    No active assignments for this event yet. Add one above.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {assignments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="p-3 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between gap-3 shadow-xs"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                              {a.match_number} • Team #{a.team_number}
+                            </span>
+                            {a.alliance_station && (
+                              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
+                                a.alliance_station.startsWith('R')
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                                  : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
+                              }`}>
+                                {a.alliance_station}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#1F2522] dark:text-[#E7ECE9]">
+                            Scouter: <strong>{a.user_name}</strong>
+                          </div>
+                          <div className="text-[10px] text-[#68736D] dark:text-[#8B9892]">
+                            Assigned by {a.assigned_by || 'Admin'}
+                          </div>
+                        </div>
 
                         <button
-                          onClick={() => handleApprove(user, 'pit')}
-                          disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => handleDeleteAssignment(a.id)}
+                          className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-rose-600 transition-colors cursor-pointer"
+                          title="Cancel Assignment"
                         >
-                          <Tv className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-                          <span>Pit Crew</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleApprove(user, 'strategist')}
-                          disabled={isProcessing}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5" />
-                          <span>Strategist</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleReject(user)}
-                          disabled={isProcessing}
-                          className="p-1.5 rounded-lg text-[#68736D] hover:text-rose-600 transition-colors"
-                          title="Decline access"
-                        >
-                          <UserX className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    ) : (
-                      /* Active Member Role Switcher */
-                      <div className="flex items-center gap-2">
-                        {!isSuperAdmin ? (
-                          <>
-                            <div className="flex items-center p-0.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-                              <button
-                                onClick={() => handleRoleChange(user, 'scouter')}
-                                disabled={isProcessing || user.role === 'scouter'}
-                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                                  user.role === 'scouter'
-                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                                    : 'text-[#68736D] hover:text-[#1F2522]'
-                                }`}
-                              >
-                                Scouter
-                              </button>
-                              <button
-                                onClick={() => handleRoleChange(user, 'pit')}
-                                disabled={isProcessing || user.role === 'pit'}
-                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                                  user.role === 'pit'
-                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                                    : 'text-[#68736D] hover:text-[#1F2522]'
-                                }`}
-                              >
-                                Pit
-                              </button>
-                              <button
-                                onClick={() => handleRoleChange(user, 'strategist')}
-                                disabled={isProcessing || user.role === 'strategist'}
-                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                                  user.role === 'strategist'
-                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                                    : 'text-[#68736D] hover:text-[#1F2522]'
-                                }`}
-                              >
-                                Strategist
-                              </button>
-                              <button
-                                onClick={() => handleRoleChange(user, 'admin')}
-                                disabled={isProcessing || user.role === 'admin'}
-                                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                                  user.role === 'admin'
-                                    ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs'
-                                    : 'text-[#68736D] hover:text-[#1F2522]'
-                                }`}
-                              >
-                                Admin
-                              </button>
-                            </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-                            <button
-                              type="button"
-                              onClick={() => handleTogglePickList(user)}
-                              disabled={isProcessing}
-                              className={`px-2 py-1 rounded-lg text-[10px] font-mono flex items-center gap-1 border transition-colors ${
-                                user.canViewPickList || user.role === 'admin'
-                                  ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
-                                  : 'bg-white dark:bg-[#181D1B] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]'
-                              }`}
-                              title={user.canViewPickList || user.role === 'admin' ? "Picklist: Granted" : "Picklist: Blocked"}
-                            >
-                              <Trophy className="w-3 h-3" />
-                              <span>{user.canViewPickList || user.role === 'admin' ? 'Picklist: Allowed' : 'Picklist: Blocked'}</span>
-                            </button>
+          {/* TAB 3: SYSTEM & TBA SETTINGS */}
+          {activeTab === 'settings' && (
+            <div className="space-y-4">
+              {/* TBA Key Information */}
+              <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Key className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+                    <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                      The Blue Alliance (TBA) API Key
+                    </h3>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-medium">
+                    Live TBA v3
+                  </span>
+                </div>
 
-                            <button
-                              onClick={() => handleDelete(user)}
-                              disabled={isProcessing}
-                              className="p-1.5 rounded-lg text-[#68736D] hover:text-rose-600 transition-colors"
-                              title="Delete user record"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-[11px] font-mono text-[#174A3A] dark:text-[#A8C7B8] font-medium px-2 py-0.5 bg-[#E7F0EA] dark:bg-[#1A2E26] rounded">
-                            Super Admin
-                          </span>
-                        )}
-                      </div>
-                    )}
+                <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+                  The app automatically reads official match schedules, alliances, rankings, and OPRs from The Blue Alliance API.
+                </p>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                    Active TBA Authorization Key:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        id="tba-custom-key-input"
+                        type={showKey ? 'text' : 'password'}
+                        value={customKeyInput}
+                        onChange={(e) => setCustomKeyInput(e.target.value)}
+                        placeholder="Defaulting to server-configured key..."
+                        className="w-full py-2 pl-3 pr-10 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowKey(!showKey)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#68736D] hover:text-[#1F2522] cursor-pointer"
+                      >
+                        {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      id="save-tba-key-btn"
+                      onClick={handleSaveTBAKey}
+                      className="py-2 px-3 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      Save Key
+                    </button>
                   </div>
                 </div>
-              );
-            })
+
+                {/* Connection Ping Test */}
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E4DF] dark:border-[#29312E]">
+                  <div className="text-xs">
+                    {pingStatus.status === 'idle' && (
+                      <span className="text-[#68736D]">Click test to verify TBA API key & event status</span>
+                    )}
+                    {pingStatus.status === 'testing' && (
+                      <span className="text-amber-600 font-medium">Contacting The Blue Alliance API...</span>
+                    )}
+                    {pingStatus.status === 'success' && (
+                      <span className="text-[#2F6B55] dark:text-[#A8C7B8] font-medium flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5" />
+                        {pingStatus.message}
+                      </span>
+                    )}
+                    {pingStatus.status === 'failed' && (
+                      <span className="text-rose-600 font-medium flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {pingStatus.message}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    id="test-tba-ping-btn"
+                    disabled={pingStatus.status === 'testing'}
+                    onClick={handleTestTBAPing}
+                    className="py-1.5 px-3 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#EBEAE5] transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${pingStatus.status === 'testing' ? 'animate-spin' : ''}`} />
+                    <span>Test TBA Connection</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Event Environment Info */}
+              <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-2 text-xs">
+                <span className="font-semibold text-[#1F2522] dark:text-[#E7ECE9] block uppercase font-mono">
+                  Environment & Sync Details
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                    <span className="text-[#68736D] block">Event Key</span>
+                    <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{currentEventKey}</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                    <span className="text-[#68736D] block">Teams Loaded</span>
+                    <strong>{teams.length}</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                    <span className="text-[#68736D] block">Matches Loaded</span>
+                    <strong>{matches.length}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
+
+          {/* TAB 4: TESTING MODE (IMPERSONATE ANOTHER TEAM) */}
+          {activeTab === 'testing' && (
+            <div className="p-5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-4 shadow-xs">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                    App-Wide Testing Mode (Team Impersonation)
+                  </h3>
+                  <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
+                    Simulate how the Pit Monitor, rankings, and strategic matches appear from the perspective of another FRC team.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    Current Testing State:
+                  </span>
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200">
+                    {currentImpersonated ? `Active (Impersonating #${currentImpersonated})` : 'Normal Mode (Team 7503)'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="testing-team-input"
+                    type="number"
+                    value={impersonateInput}
+                    onChange={(e) => setImpersonateInput(e.target.value)}
+                    placeholder="Enter team # (e.g. 148, 118, 3310)..."
+                    className="flex-1 py-2 px-3 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none"
+                  />
+
+                  <button
+                    type="button"
+                    id="toggle-testing-mode-btn"
+                    onClick={handleToggleImpersonation}
+                    className={`py-2 px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      currentImpersonated
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-amber-600 hover:bg-amber-700 text-white'
+                    }`}
+                  >
+                    {currentImpersonated ? 'Deactivate Testing Mode' : 'Enable Testing Mode'}
+                  </button>
+                </div>
+
+                {/* Quick Shortcuts to test famous teams */}
+                <div className="pt-2 border-t border-amber-500/20 flex items-center gap-1.5 flex-wrap text-xs">
+                  <span className="text-[11px] text-amber-800 dark:text-amber-300">Quick Test Teams:</span>
+                  {['148', '118', '254', '3310', '6357'].map(num => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => {
+                        setImpersonateInput(num);
+                        setImpersonatedTeam(num);
+                        setCurrentImpersonated(num);
+                        showNotification(`Impersonating Team #${num}`);
+                      }}
+                      className="px-2 py-1 rounded bg-white dark:bg-[#181D1B] border border-amber-500/30 text-amber-900 dark:text-amber-200 font-mono text-[11px] font-semibold hover:bg-amber-500/20 transition-colors cursor-pointer"
+                    >
+                      #{num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: RESET EVENT DATA (HIGH FRICTION) */}
+          {activeTab === 'reset' && (
+            <div className="p-5 rounded-xl bg-rose-50 dark:bg-rose-950/20 border-2 border-rose-500/50 space-y-4">
+              <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400">
+                <ShieldAlert className="w-5 h-5 shrink-0" />
+                <h3 className="text-sm font-bold uppercase font-mono">
+                  Danger Zone: Reset Event Scouting Data
+                </h3>
+              </div>
+
+              {/* Warning 1 */}
+              <div className="p-3 rounded-lg bg-white dark:bg-[#181D1B] border border-rose-300 dark:border-rose-900/60 space-y-1 text-xs">
+                <strong className="text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  Warning 1: Complete Cloud & Local Wipe
+                </strong>
+                <p className="text-[#1F2522] dark:text-[#E7ECE9]">
+                  This operation will permanently delete all match scouting submissions, scouter assignments, and custom alliance picklists for event <strong>{currentEventKey}</strong>.
+                </p>
+              </div>
+
+              {/* Warning 2 */}
+              <div className="p-3 rounded-lg bg-white dark:bg-[#181D1B] border border-rose-300 dark:border-rose-900/60 space-y-1 text-xs">
+                <strong className="text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  Warning 2: Irreversible Action
+                </strong>
+                <p className="text-[#1F2522] dark:text-[#E7ECE9]">
+                  Once wiped, records cannot be restored. Every team member currently connected will see their dashboard metrics reset to un-scouted baselines immediately.
+                </p>
+              </div>
+
+              {/* Warning 3 */}
+              <div className="p-3 rounded-lg bg-white dark:bg-[#181D1B] border border-rose-300 dark:border-rose-900/60 space-y-1 text-xs">
+                <strong className="text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  Warning 3: Live Tournament Safeguard
+                </strong>
+                <p className="text-[#1F2522] dark:text-[#E7ECE9]">
+                  Never perform a reset while matches are ongoing unless you are testing or explicitly starting an entirely clean event.
+                </p>
+              </div>
+
+              {/* High Friction Confirmation Input */}
+              <div className="pt-2 space-y-2">
+                <label className="text-xs font-semibold text-rose-900 dark:text-rose-300 block">
+                  To confirm, type <span className="font-mono px-1.5 py-0.5 rounded bg-rose-200 dark:bg-rose-900/80 font-bold">reset please</span> below:
+                </label>
+                <input
+                  id="reset-confirm-text-input"
+                  type="text"
+                  value={resetConfirmInput}
+                  onChange={(e) => setResetConfirmInput(e.target.value)}
+                  placeholder="Type 'reset please' to unlock"
+                  className="w-full py-2.5 px-3 rounded-lg bg-white dark:bg-[#181D1B] border-2 border-rose-400 dark:border-rose-800 text-xs font-mono font-bold text-rose-900 dark:text-rose-200 focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  id="execute-reset-event-data-btn"
+                  disabled={resetConfirmInput.trim().toLowerCase() !== 'reset please' || isResetting}
+                  onClick={handleResetEventData}
+                  className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-xs font-bold uppercase font-mono tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>
+                    {isResetting ? 'Purging All Event Data...' : 'Permanently Reset Event Data'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
         </div>
 
-        {/* Footer */}
-        <div className="p-3.5 border-t border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="text-[11px] text-[#68736D] font-mono">
-            Permissions sync in real time across team devices
-          </div>
-
-          <button
-            onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
-          >
-            Done
-          </button>
-        </div>
       </div>
     </div>
   );

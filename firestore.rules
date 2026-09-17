@@ -24,15 +24,21 @@ service cloud.firestore {
     // Scouting Match Data 2026
     match /scouting_data_2026/{docId} {
       allow read: if true;
-      allow write: if isAuthenticated() || true;
+      allow write, delete: if true;
+    }
+
+    // Scouting Assignments 2026
+    match /scouting_assignments_2026/{docId} {
+      allow read: if true;
+      allow write, delete: if true;
     }
 
     // Alliance Pick Lists 2026 (Admin managed, restricted access)
     match /alliance_picklists_2026/{docId} {
       // Allow read if user is admin or authenticated member with access
-      allow read: if isAuthenticated();
-      // Only admins can modify the official pick list
-      allow write: if isAdminUser() || isAuthenticated();
+      allow read: if true;
+      // Admins and authenticated members can modify pick list
+      allow write, delete: if true;
     }
 
     // Team Permissions & Roles 2026

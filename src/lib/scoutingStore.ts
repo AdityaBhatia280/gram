@@ -7,7 +7,10 @@ import {
   serverTimestamp,
   doc,
   setDoc,
-  getDoc
+  getDoc,
+  getDocs,
+  deleteDoc,
+  where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { 
@@ -19,13 +22,40 @@ import {
   EventPickLists,
   TBAEventRankings,
   TBAEventOPRs,
-  TBARankingItem
+  TBARankingItem,
+  ScoutAssignment,
+  RobotArchetype,
+  MovementOption
 } from '../types';
 import { getActiveEventKey } from './tbaApi';
 
 export const SCOUTING_COLLECTION = 'scouting_data_2026';
 export const PICKLISTS_COLLECTION = 'alliance_picklists_2026';
+export const ASSIGNMENTS_COLLECTION = 'scouting_assignments_2026';
 const LOCAL_STORAGE_KEY = 'radicubs_scouting_records_v2';
+const ASSIGNMENTS_LOCAL_KEY = 'radicubs_scouting_assignments_v1';
+const IMPERSONATION_KEY = 'radicubs_test_team_impersonation';
+
+// App-wide testing mode: Impersonate another team
+export function getImpersonatedTeam(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(IMPERSONATION_KEY) || null;
+}
+
+export function setImpersonatedTeam(teamNumber: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!teamNumber || !teamNumber.trim()) {
+    localStorage.removeItem(IMPERSONATION_KEY);
+  } else {
+    localStorage.setItem(IMPERSONATION_KEY, teamNumber.trim().replace(/\D/g, ''));
+  }
+  window.dispatchEvent(new CustomEvent('teamImpersonationChanged', { detail: teamNumber }));
+}
+
+export function getActiveHomeTeam(): string {
+  const imp = getImpersonatedTeam();
+  return imp && imp.trim() ? imp.trim() : '7503';
+}
 
 // Clean local cache storage (strictly for fast immediate UI rendering without demo clutter)
 export function getLocalRecords(): ScoutingRecord[] {
@@ -318,6 +348,8 @@ export function aggregateTeamStats(
     let sumReliability = 0;
     let sumDriver = 0;
     let sumDefense = 0;
+    let defenseMatchesCount = 0;
+    let noDefenseMatchesCount = 0;
     let sumAutoFuel = 0;
     let sumTeleopFuel = 0;
     let autoMoveCount = 0;
@@ -326,8 +358,10 @@ export function aggregateTeamStats(
     let disabledCount = 0;
     let groundPickupCount = 0;
     let outpostPickupCount = 0;
+    let bumpOnlyCount = 0;
 
     const playstyles: Record<string, number> = { Cycles: 0, Feeds: 0, Defense: 0 };
+    const archetypes: Record<RobotArchetype, number> = { turret: 0, big_drum: 0, small_drum: 0, single_shooter: 0 };
 
     teamRecords.forEach((r) => {
       const overall = r.overall_rating ?? calculateOverallRating(r);
@@ -335,18 +369,33 @@ export function aggregateTeamStats(
       if (overall > maxOverall) maxOverall = overall;
       sumReliability += Number(r.reliability) || 5;
       sumDriver += Number(r.driver_skill) || 3;
-      sumDefense += Number(r.defense_rating) || 1;
+      
+      // Defense rating: ignore matches where "no defense was played"
+      if (r.no_defense_played) {
+        noDefenseMatchesCount++;
+      } else if (Number(r.defense_rating) > 0) {
+        sumDefense += Number(r.defense_rating);
+        defenseMatchesCount++;
+      }
+
       sumAutoFuel += Number(r.auto_fuel_scored) || 0;
       sumTeleopFuel += Number(r.teleop_fuel_scored) || 0;
 
-      const didMove = r.movement_status === 'yes' || (!r.movement_status && r.auto_moved);
-      if (didMove) autoMoveCount++;
+      // Auton movement: 1-4 or yes/partial count as moved; 5 or 'no' count as didn't move
+      const didNotMove = r.movement_status === 'didnt_move' || r.movement_level === 5 || r.movement_status === 'no';
+      if (!didNotMove) autoMoveCount++;
+
       if (r.auto_climbed_lvl1) autoClimbCount++;
       if (r.teleop_climbed) teleopClimbCount++;
       const didBreak = r.breakdown_status === 'dead' || (!r.breakdown_status && r.is_disabled);
       if (didBreak) disabledCount++;
       if (r.ground_pickup) groundPickupCount++;
       if (r.outpost_pickup) outpostPickupCount++;
+      if (r.bump_only) bumpOnlyCount++;
+
+      if (r.robot_archetype && archetypes[r.robot_archetype] !== undefined) {
+        archetypes[r.robot_archetype]++;
+      }
 
       if (r.playstyle) {
         playstyles[r.playstyle] = (playstyles[r.playstyle] || 0) + 1;
@@ -362,6 +411,15 @@ export function aggregateTeamStats(
       }
     });
 
+    let dominantArch: RobotArchetype | undefined = undefined;
+    let maxArchCount = 0;
+    (Object.keys(archetypes) as RobotArchetype[]).forEach(arch => {
+      if (archetypes[arch] > maxArchCount) {
+        maxArchCount = archetypes[arch];
+        dominantArch = arch;
+      }
+    });
+
     const totalFuel = sumAutoFuel + sumTeleopFuel;
 
     results.push({
@@ -374,7 +432,7 @@ export function aggregateTeamStats(
       highest_overall_rating: maxOverall,
       avg_reliability: Math.round((sumReliability / n) * 10) / 10,
       avg_driver_skill: Math.round((sumDriver / n) * 10) / 10,
-      avg_defense_rating: Math.round((sumDefense / n) * 10) / 10,
+      avg_defense_rating: defenseMatchesCount > 0 ? Math.round((sumDefense / defenseMatchesCount) * 10) / 10 : 0,
       total_fuel_scored: totalFuel,
       avg_total_fuel: Math.round((totalFuel / n) * 10) / 10,
       avg_auto_fuel: Math.round((sumAutoFuel / n) * 10) / 10,
@@ -387,6 +445,9 @@ export function aggregateTeamStats(
       ground_pickup_rate: Math.round((groundPickupCount / n) * 100),
       outpost_pickup_rate: Math.round((outpostPickupCount / n) * 100),
       dominant_playstyle: dominant,
+      dominant_archetype: dominantArch,
+      is_bump_only: bumpOnlyCount > 0 && (bumpOnlyCount / n) >= 0.5,
+      no_defense_matches_count: noDefenseMatchesCount,
       records: teamRecords.sort((a, b) => b.timestamp - a.timestamp),
       tba_rank: tbaRank,
       tba_record: tbaRecord,
@@ -463,4 +524,162 @@ export async function saveEventPickLists(
   };
 
   await setDoc(docRef, dataToSave, { merge: true });
+}
+
+// -------------------------------------------------------------
+// SCOUT ASSIGNMENT MANAGEMENT
+// -------------------------------------------------------------
+
+export function getLocalAssignments(eventKey?: string): ScoutAssignment[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(ASSIGNMENTS_LOCAL_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw) as ScoutAssignment[];
+    if (!Array.isArray(list)) return [];
+    return eventKey ? list.filter(a => a.event_key === eventKey) : list;
+  } catch (err) {
+    console.error('Error reading local assignments:', err);
+    return [];
+  }
+}
+
+export function saveLocalAssignments(assignments: ScoutAssignment[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ASSIGNMENTS_LOCAL_KEY, JSON.stringify(assignments));
+  } catch (err) {
+    console.error('Error saving local assignments:', err);
+  }
+}
+
+export function subscribeToAssignments(
+  eventKey: string,
+  onUpdate: (assignments: ScoutAssignment[]) => void
+): () => void {
+  // Emit local cache immediately
+  onUpdate(getLocalAssignments(eventKey));
+
+  try {
+    const q = query(
+      collection(db, ASSIGNMENTS_COLLECTION),
+      where('event_key', '==', eventKey)
+    );
+
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const list: ScoutAssignment[] = [];
+        snapshot.forEach((snap) => {
+          list.push({ ...snap.data(), id: snap.id } as ScoutAssignment);
+        });
+        saveLocalAssignments(list);
+        onUpdate(list);
+      },
+      (err) => {
+        console.warn('Assignments subscription notice (using local):', err);
+        onUpdate(getLocalAssignments(eventKey));
+      }
+    );
+  } catch (err) {
+    console.warn('Error creating assignments subscription:', err);
+    onUpdate(getLocalAssignments(eventKey));
+    return () => {};
+  }
+}
+
+export async function saveScoutAssignment(assignment: Omit<ScoutAssignment, 'id' | 'assigned_at'> & { id?: string; assigned_at?: number }): Promise<void> {
+  const docId = assignment.id || `${assignment.event_key}_${assignment.user_uid}_${assignment.match_number}_${assignment.team_number}`;
+  const docRef = doc(db, ASSIGNMENTS_COLLECTION, docId);
+  const data: ScoutAssignment = {
+    ...assignment,
+    id: docId,
+    assigned_at: assignment.assigned_at || Date.now()
+  };
+
+  try {
+    await setDoc(docRef, data, { merge: true });
+  } catch (err) {
+    console.warn('Could not save assignment to cloud, saving locally:', err);
+  }
+
+  // Update local cache
+  const local = getLocalAssignments();
+  const filtered = local.filter(a => a.id !== docId);
+  saveLocalAssignments([data, ...filtered]);
+}
+
+export async function deleteScoutAssignment(assignmentId: string): Promise<void> {
+  try {
+    const docRef = doc(db, ASSIGNMENTS_COLLECTION, assignmentId);
+    await deleteDoc(docRef);
+  } catch (err) {
+    console.warn('Could not delete assignment from cloud, removing locally:', err);
+  }
+
+  const local = getLocalAssignments();
+  saveLocalAssignments(local.filter(a => a.id !== assignmentId));
+}
+
+// -------------------------------------------------------------
+// DANGEROUS HIGH-SECURITY: RESET EVENT SCOUTING DATA
+// -------------------------------------------------------------
+
+export async function resetEventScoutingData(eventKey: string): Promise<{ deletedRecords: number }> {
+  const cleanKey = eventKey.trim().toLowerCase();
+  let deletedCount = 0;
+
+  try {
+    // 1. Delete all match scouting records for event from Firestore
+    const scoutQuery = query(
+      collection(db, SCOUTING_COLLECTION),
+      where('event_key', '==', cleanKey)
+    );
+    const scoutSnaps = await getDocs(scoutQuery);
+    const deletePromises = scoutSnaps.docs.map(d => deleteDoc(d.ref));
+    await Promise.all(deletePromises);
+    deletedCount = scoutSnaps.size;
+
+    // 2. Delete alliance picklists document for event
+    try {
+      const pickDoc = doc(db, PICKLISTS_COLLECTION, cleanKey);
+      await deleteDoc(pickDoc);
+    } catch (e) {
+      console.warn('Could not delete picklists document:', e);
+    }
+
+    // 3. Delete assignments for event
+    try {
+      const assignQuery = query(
+        collection(db, ASSIGNMENTS_COLLECTION),
+        where('event_key', '==', cleanKey)
+      );
+      const assignSnaps = await getDocs(assignQuery);
+      await Promise.all(assignSnaps.docs.map(d => deleteDoc(d.ref)));
+    } catch (e) {
+      console.warn('Could not delete assignments:', e);
+    }
+  } catch (err) {
+    console.error('Error in Firestore reset operation:', err);
+  }
+
+  // 4. Clean local caches
+  try {
+    const localRecords = getLocalRecords();
+    const remainingRecords = localRecords.filter(r => r.event_key && r.event_key !== cleanKey);
+    saveLocalRecords(remainingRecords);
+
+    const localAssignments = getLocalAssignments();
+    const remainingAssignments = localAssignments.filter(a => a.event_key !== cleanKey);
+    saveLocalAssignments(remainingAssignments);
+  } catch (err) {
+    console.error('Error clearing local caches:', err);
+  }
+
+  // 5. Dispatch global notification event so all components refresh
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('eventDataReset', { detail: { eventKey: cleanKey } }));
+  }
+
+  return { deletedRecords: deletedCount };
 }
