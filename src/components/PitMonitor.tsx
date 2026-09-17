@@ -8,7 +8,7 @@ import {
   Settings, 
   Timer
 } from 'lucide-react';
-import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch } from '../types';
+import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch, StatboticsMatch } from '../types';
 import { getTeamEventStatus, getActiveEventKey } from '../lib/tbaApi';
 import { getActiveHomeTeam, getActiveHomeTeamName, isImpersonating } from '../lib/scoutingStore';
 import { PitInfoSquares } from './PitInfoSquares';
@@ -20,6 +20,7 @@ interface PitMonitorProps {
   onSelectTeam: (team: TeamAggregatedStats) => void;
   onOpenEventSelector?: () => void;
   activeEventKey?: string;
+  statboticsMatches?: Record<string, StatboticsMatch>;
 }
 
 export const PitMonitor: React.FC<PitMonitorProps> = ({
@@ -27,7 +28,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   matches,
   onSelectTeam,
   onOpenEventSelector,
-  activeEventKey
+  activeEventKey,
+  statboticsMatches
 }) => {
   const currentEventKey = activeEventKey || getActiveEventKey();
   const homeTeam = getActiveHomeTeam();
@@ -323,8 +325,21 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                   </div>
                 </div>
 
-                <div className="text-[11px] font-mono text-[#68736D]">
-                  Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
+                <div className="flex items-center gap-2">
+                  {(() => {
+                    const sb = statboticsMatches?.[activeUpcomingMatch.key];
+                    if (!sb?.pred) return null;
+                    const isRed = sb.pred.winner === 'red';
+                    const prob = Math.round(((isRed ? sb.pred.red_win_prob : sb.pred.blue_win_prob) || 0.5) * 100);
+                    return (
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold border border-emerald-500/20">
+                        Pred: {isRed ? 'RED' : 'BLUE'} {prob}% ({sb.pred.red_score?.toFixed(0)}-{sb.pred.blue_score?.toFixed(0)})
+                      </span>
+                    );
+                  })()}
+                  <div className="text-[11px] font-mono text-[#68736D]">
+                    Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -351,6 +366,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             activeHomeTeamName={homeTeamName}
             onSelectTeam={onSelectTeam}
             nowTimestamp={nowTimestamp}
+            statboticsMatches={statboticsMatches}
           />
         </div>
 

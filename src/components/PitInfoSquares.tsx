@@ -20,7 +20,8 @@ import {
   TeamAggregatedStats, 
   TBATeamStatus, 
   PitWidgetType, 
-  PitDisplayConfig 
+  PitDisplayConfig,
+  StatboticsMatch
 } from '../types';
 import { getPitDisplayConfig, savePitDisplayConfig } from '../lib/scoutingStore';
 
@@ -33,6 +34,7 @@ interface PitInfoSquaresProps {
   activeHomeTeamName: string;
   onSelectTeam?: (team: TeamAggregatedStats) => void;
   nowTimestamp: number;
+  statboticsMatches?: Record<string, StatboticsMatch>;
 }
 
 const ALL_WIDGET_TYPES: { type: PitWidgetType; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -53,7 +55,8 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
   activeHomeTeam,
   activeHomeTeamName,
   onSelectTeam,
-  nowTimestamp
+  nowTimestamp,
+  statboticsMatches
 }) => {
   const [displayConfig, setDisplayConfig] = useState<PitDisplayConfig>(getPitDisplayConfig());
 
@@ -325,9 +328,24 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
               </div>
             </div>
 
-            <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono text-center">
-              Next on field queue
-            </div>
+            {(() => {
+              const sbMatch = statboticsMatches?.[m.key];
+              if (!sbMatch?.pred) {
+                return (
+                  <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono text-center">
+                    Next on field queue
+                  </div>
+                );
+              }
+              const isRedWin = sbMatch.pred.winner === 'red';
+              const winProb = Math.round(((isRedWin ? sbMatch.pred.red_win_prob : sbMatch.pred.blue_win_prob) || 0.5) * 100);
+              return (
+                <div className="flex items-center justify-between text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
+                  <span className="font-semibold">Statbotics: {isRedWin ? 'RED' : 'BLUE'} {winProb}%</span>
+                  <span>{sbMatch.pred.red_score?.toFixed(0)} - {sbMatch.pred.blue_score?.toFixed(0)}</span>
+                </div>
+              );
+            })()}
           </div>
         );
       }
@@ -350,6 +368,9 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
           .map(k => k.replace('frc', ''));
         const opponents = (isRed ? m.alliances.blue.team_keys : m.alliances.red.team_keys)
           .map(k => k.replace('frc', ''));
+
+        const sbMatch = statboticsMatches?.[m.key];
+        const myProb = sbMatch?.pred ? Math.round((isRed ? (sbMatch.pred.red_win_prob || 0.5) : (sbMatch.pred.blue_win_prob || 0.5)) * 100) : null;
 
         return (
           <div className="flex flex-col justify-between flex-1 gap-2 pt-1">
@@ -379,6 +400,13 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
                 <span>{opponents.join(', ')}</span>
               </div>
             </div>
+
+            {sbMatch?.pred && myProb != null && (
+              <div className="flex items-center justify-between text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
+                <span>Statbotics Win Prob: <strong>{myProb}%</strong></span>
+                <span>Proj: {sbMatch.pred.red_score?.toFixed(0)} - {sbMatch.pred.blue_score?.toFixed(0)}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between text-[11px] font-mono px-1">
               <span className="text-[#68736D]">Countdown:</span>
@@ -429,7 +457,11 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
 
             <div className="flex items-center justify-between text-[10px] text-[#68736D] border-t border-[#E3E4DF] dark:border-[#29312E] pt-1">
               <span>DPR: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{dpr}</strong></span>
-              <span>RPs: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamStatus?.qual?.ranking?.extra_stats?.[0] ?? '—'}</strong></span>
+              {ourStats?.statbotics_epa != null ? (
+                <span>EPA: <strong className="text-emerald-700 dark:text-emerald-400">{ourStats.statbotics_epa.toFixed(1)}</strong></span>
+              ) : (
+                <span>RPs: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamStatus?.qual?.ranking?.extra_stats?.[0] ?? '—'}</strong></span>
+              )}
             </div>
           </div>
         );

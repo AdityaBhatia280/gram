@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { X, ExternalLink, Activity } from 'lucide-react';
 import { TeamAggregatedStats } from '../types';
 
 interface TeamDetailModalProps {
@@ -100,6 +100,61 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">
                   RP: {team.tba_ranking_points ?? '—'}
                 </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Statbotics Expected Points Added (EPA) */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Statbotics EPA Model</span>
+              </h4>
+              <a
+                href={`https://statbotics.io/team/${team.team_number}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1"
+              >
+                <span>statbotics.io/#{team.team_number}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
+                <span className="text-emerald-800 dark:text-emerald-400 block text-[10px] font-mono uppercase font-semibold">Total EPA</span>
+                <span className="text-lg font-bold font-mono text-emerald-900 dark:text-emerald-200">
+                  {team.statbotics_epa != null ? team.statbotics_epa.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block mt-0.5 font-mono">
+                  {team.statbotics_winrate != null ? `${Math.round(team.statbotics_winrate * 100)}% winrate` : 'pts contribution'}
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Auto EPA</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.statbotics_auto_epa != null ? team.statbotics_auto_epa.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">autonomous pts</span>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Teleop EPA</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.statbotics_teleop_epa != null ? team.statbotics_teleop_epa.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">driver-controlled pts</span>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Endgame EPA</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.statbotics_endgame_epa != null ? team.statbotics_endgame_epa.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">climb / park pts</span>
               </div>
             </div>
           </div>

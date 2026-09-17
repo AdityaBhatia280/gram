@@ -338,6 +338,12 @@ export interface TeamAggregatedStats {
   tba_dpr?: number;
   tba_matches_played?: number;
   tba_ranking_points?: number;
+  statbotics_epa?: number;
+  statbotics_auto_epa?: number;
+  statbotics_teleop_epa?: number;
+  statbotics_endgame_epa?: number;
+  statbotics_rank?: number;
+  statbotics_winrate?: number;
   movement_rate?: number;
   breakdown_rate?: number;
   breakdowns_reported?: number;
@@ -424,3 +430,78 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
     missionDescription: 'Awaiting role authorization from team leadership.'
   }
 };
+
+// --- STATBOTICS EXPECTED POINTS ADDED (EPA) TYPES ---
+export interface StatboticsEPABreakdown {
+  total_points: number;
+  auto_points: number;
+  teleop_points: number;
+  endgame_points: number;
+  tiebreaker_points?: number;
+  rp_1?: number;
+  rp_2?: number;
+  rp_3?: number;
+}
+
+export interface StatboticsTeamEvent {
+  team: number;
+  year: number;
+  event: string;
+  team_name?: string;
+  event_name?: string;
+  epa?: {
+    total_points?: { mean: number; sd: number };
+    unitless?: number;
+    norm?: number;
+    breakdown?: StatboticsEPABreakdown;
+    stats?: {
+      start: number;
+      pre_elim: number;
+      mean: number;
+      max: number;
+    };
+  };
+  record?: {
+    qual?: {
+      wins: number;
+      losses: number;
+      ties: number;
+      count: number;
+      winrate: number;
+      rps: number;
+      rps_per_match: number;
+      rank: number;
+      num_teams: number;
+    };
+  };
+  district_points?: number;
+}
+
+export interface StatboticsMatch {
+  key: string;
+  match_number: number;
+  comp_level: string;
+  pred?: {
+    winner: 'red' | 'blue';
+    red_win_prob: number;
+    red_score: number;
+    blue_score: number;
+    red_rp_1?: number;
+    blue_rp_1?: number;
+    red_rp_2?: number;
+    blue_rp_2?: number;
+  };
+  result?: {
+    winner: string;
+    red_score: number;
+    blue_score: number;
+  };
+}
+
+export interface StatboticsEventPayload {
+  teamEvents: StatboticsTeamEvent[];
+  matches: StatboticsMatch[];
+  eventKey: string;
+  fetchedAt: number;
+}
+

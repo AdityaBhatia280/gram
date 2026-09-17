@@ -26,7 +26,8 @@ import {
   AppUser,
   ROLE_PERMISSIONS,
   TBAEventRankings,
-  TBAEventOPRs
+  TBAEventOPRs,
+  StatboticsEventPayload
 } from './types';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { 
@@ -41,6 +42,12 @@ import {
   getEventOPRs, 
   getActiveEventKey 
 } from './lib/tbaApi';
+import {
+  fetchStatboticsEventData,
+  getCachedStatboticsEvent,
+  getStatboticsTeamMap,
+  getStatboticsMatchMap
+} from './lib/statboticsApi';
 
 export default function App() {
   // Authentication State
@@ -83,6 +90,8 @@ export default function App() {
   const [isLoadingTBA, setIsLoadingTBA] = useState<boolean>(true);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [tbaError, setTbaError] = useState<string | null>(null);
+  const [statboticsData, setStatboticsData] = useState<StatboticsEventPayload | null>(() => getCachedStatboticsEvent(getActiveEventKey()));
+  const [isLoadingStatbotics, setIsLoadingStatbotics] = useState<boolean>(false);
 
   // Sync active event key if changed anywhere in the window
   useEffect(() => {
@@ -249,10 +258,24 @@ export default function App() {
     };
   }, [activeEventKey]);
 
-  // Fetch TBA event teams and match schedule dynamically for active event (live directly from TBA)
+  // Fetch TBA event teams and match schedule dynamically for active event (live directly from TBA and Statbotics)
   const loadTBAData = useCallback(async (eventKeyToLoad?: string) => {
     const key = (eventKeyToLoad || activeEventKey).toLowerCase().trim();
     setIsLoadingTBA(true);
+    setIsLoadingStatbotics(true);
+
+    // Fetch Statbotics in parallel (client-side cached in localStorage)
+    fetchStatboticsEventData(key)
+      .then(sb => {
+        if (sb) setStatboticsData(sb);
+      })
+      .catch(err => {
+        console.warn('Statbotics sync notice:', err);
+      })
+      .finally(() => {
+        setIsLoadingStatbotics(false);
+      });
+
     try {
       const [teams, matches, rankings, oprs] = await Promise.all([
         getEventTeams(key),
@@ -342,10 +365,34 @@ export default function App() {
     });
   };
 
-  // Compute aggregated team stats reactively
+  // Compute Statbotics Lookups
+  const statboticsTeamMap = useMemo(() => {
+    return getStatboticsTeamMap(statboticsData?.teamEvents || []);
+  }, [statboticsData]);
+
+  const statboticsMatchMap = useMemo(() => {
+    return getStatboticsMatchMap(statboticsData?.matches || []);
+  }, [statboticsData]);
+
+  // Compute aggregated team stats reactively (blending Scouting, TBA, and Statbotics EPA)
   const teamsAggregated = useMemo(() => {
-    return aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
-  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs]);
+    const base = aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
+    return base.map(t => {
+      const sb = statboticsTeamMap[t.team_number];
+      if (sb && sb.epa) {
+        return {
+          ...t,
+          statbotics_epa: sb.epa.breakdown?.total_points ?? sb.epa.total_points?.mean,
+          statbotics_auto_epa: sb.epa.breakdown?.auto_points,
+          statbotics_teleop_epa: sb.epa.breakdown?.teleop_points,
+          statbotics_endgame_epa: sb.epa.breakdown?.endgame_points,
+          statbotics_rank: sb.record?.qual?.rank,
+          statbotics_winrate: sb.record?.qual?.winrate
+        };
+      }
+      return t;
+    });
+  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap]);
 
   // Handle quick action from dashboard to scout a specific team
   const handleScoutSpecificTeam = (teamNumber: string) => {
@@ -488,6 +535,7 @@ export default function App() {
             onSelectTeam={(team) => setSelectedTeamDetail(team)}
             onOpenEventSelector={() => setIsEventSelectorOpen(true)}
             activeEventKey={activeEventKey}
+            statboticsMatches={statboticsMatchMap}
           />
         )}
       </div>
