@@ -10,7 +10,9 @@ import {
   Star,
   Shield,
   RefreshCw,
-  CheckCircle2
+  CheckCircle2,
+  AlertTriangle,
+  Activity
 } from 'lucide-react';
 import { TeamAggregatedStats, StatboticsMatch } from '../types';
 import { getActiveHomeTeam } from '../lib/scoutingStore';
@@ -24,6 +26,8 @@ interface StrategyDashboardProps {
   activeEventKey?: string;
   matchesCount?: number;
   statboticsMatches?: Record<string, StatboticsMatch>;
+  isStatboticsOffline?: boolean;
+  isLoadingStatbotics?: boolean;
 }
 
 type SortField = 'tba_rank' | 'tba_opr' | 'statbotics_epa' | 'avg_driver_skill' | 'avg_defense_rating' | 'movement_rate' | 'breakdowns_reported' | 'matches_scouted' | 'team_number';
@@ -36,7 +40,9 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
   onRefreshTBA,
   isLoadingTBA = false,
   activeEventKey = '2026txfar',
-  matchesCount = 0
+  matchesCount = 0,
+  isStatboticsOffline = false,
+  isLoadingStatbotics = false
 }) => {
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(1);
   const [sortField, setSortField] = useState<SortField>('tba_rank');
@@ -244,7 +250,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
 
       {/* TBA Telemetry & Event Synchronization Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-1.5 text-[#174A3A] dark:text-[#A8C7B8] font-medium">
             <CheckCircle2 className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
             <span>The Blue Alliance Telemetry Live</span>
@@ -265,6 +271,16 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               </span>
             </>
           )}
+          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+          <div className="flex items-center gap-1.5 font-mono text-[11px]">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${isStatboticsOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+            <span className="text-[#68736D] dark:text-[#8B9892]">
+              Statbotics EPA:{' '}
+              <strong className={isStatboticsOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
+                {isStatboticsOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
+              </strong>
+            </span>
+          </div>
         </div>
 
         {onRefreshTBA && (
@@ -272,14 +288,54 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             id="refresh-tba-btn"
             type="button"
             onClick={onRefreshTBA}
-            disabled={isLoadingTBA}
+            disabled={isLoadingTBA || isLoadingStatbotics}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] font-medium text-xs text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#EBEAE5] transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] ${isLoadingTBA ? 'animate-spin' : ''}`} />
-            <span>{isLoadingTBA ? 'Syncing...' : 'Sync TBA Telemetry'}</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] ${isLoadingTBA || isLoadingStatbotics ? 'animate-spin' : ''}`} />
+            <span>{isLoadingTBA || isLoadingStatbotics ? 'Syncing...' : 'Sync Data Sources'}</span>
           </button>
         )}
       </div>
+
+      {/* Persistent Statbotics Offline Notification Banner */}
+      {isStatboticsOffline && (
+        <div 
+          id="statbotics-offline-persistent-banner"
+          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-100 text-xs shadow-xs"
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-300 shrink-0 mt-0.5 sm:mt-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <strong className="font-semibold text-amber-950 dark:text-amber-100 text-sm">
+                  EPA Metrics Currently Offline
+                </strong>
+                <span className="px-1.5 py-0.2 rounded font-mono text-[10px] font-bold uppercase bg-amber-200/90 dark:bg-amber-900 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                  Statbotics Unavailable
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90 mt-0.5 leading-relaxed">
+                Live Statbotics event data is currently unreachable or unpopulated for event <code className="font-mono font-bold uppercase bg-amber-200/60 dark:bg-amber-900/60 px-1 py-0.2 rounded">{activeEventKey}</code>. 
+                The system is actively utilizing calibrated fallback models (The Blue Alliance OPR, historical archive baselines, and local scouted points).
+              </p>
+            </div>
+          </div>
+          {onRefreshTBA && (
+            <button
+              type="button"
+              onClick={onRefreshTBA}
+              disabled={isLoadingTBA || isLoadingStatbotics}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-amber-300 dark:border-amber-700 hover:bg-amber-100/60 dark:hover:bg-amber-900/50 text-amber-950 dark:text-amber-100 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+              title="Attempt to reconnect and fetch live Statbotics data"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTBA || isLoadingStatbotics ? 'animate-spin' : ''}`} />
+              <span>{isLoadingTBA || isLoadingStatbotics ? 'Re-checking...' : 'Retry Statbotics'}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Clean Leader Highlights Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -312,9 +368,16 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
         {leaderEPA && (
           <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
             <div>
-              <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
-                Top Statbotics EPA
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
+                  Top Statbotics EPA
+                </span>
+                {isStatboticsOffline && (
+                  <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                    Offline
+                  </span>
+                )}
+              </div>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-lg font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                   #{leaderEPA.team_number}
@@ -328,7 +391,11 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               <span className="text-xl font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                 {leaderEPA.statbotics_epa?.toFixed(1)}
               </span>
-              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">EPA points added</span>
+              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">
+                {isStatboticsOffline
+                  ? (leaderEPA.statbotics_source === 'opr' ? 'OPR calibrated' : 'archive baseline')
+                  : 'live event EPA'}
+              </span>
             </div>
           </div>
         )}
@@ -612,6 +679,14 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span className="text-emerald-700 dark:text-emerald-400 font-semibold">STATBOTICS EPA</span>
+                    {isStatboticsOffline && (
+                      <span 
+                        className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 uppercase"
+                        title="Statbotics EPA metrics are offline. Fallback values (OPR, archive, or scouting) are displayed."
+                      >
+                        OFFLINE
+                      </span>
+                    )}
                     {sortField === 'statbotics_epa' ? (
                       sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                     ) : (
@@ -750,7 +825,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                         </div>
                         {team.team_number === getActiveHomeTeam() && (
                           <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
-                            US
+                            RADICUBS!
                           </span>
                         )}
                       </div>
@@ -770,10 +845,28 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                     {/* Statbotics EPA */}
                     <td className="py-2.5 px-3 text-center font-mono text-xs">
                       {team.statbotics_epa != null ? (
-                        <div className="inline-flex flex-col items-center">
-                          <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
-                            {team.statbotics_epa.toFixed(1)}
-                          </span>
+                        <div 
+                          className="inline-flex flex-col items-center"
+                          title={
+                            team.statbotics_source === 'live' 
+                              ? 'Live Statbotics event EPA' 
+                              : team.statbotics_source === 'opr' 
+                              ? 'TBA Event OPR (Calibrated Offensive Points Added)'
+                              : team.statbotics_source === 'archive'
+                              ? 'Statbotics Historical Baseline EPA'
+                              : 'Average points from scouted matches'
+                          }
+                        >
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
+                              {team.statbotics_epa.toFixed(1)}
+                            </span>
+                            {team.statbotics_source && team.statbotics_source !== 'live' && (
+                              <span className="text-[9px] uppercase px-1 py-0.2 rounded font-sans font-medium text-[#68736D] dark:text-[#8B9892] bg-[#E3E4DF]/60 dark:bg-[#29312E]">
+                                {team.statbotics_source === 'opr' ? 'OPR' : team.statbotics_source === 'archive' ? 'HIST' : 'SCOUT'}
+                              </span>
+                            )}
+                          </div>
                           {(team.statbotics_auto_epa != null || team.statbotics_teleop_epa != null) && (
                             <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] mt-0.5">
                               A:{team.statbotics_auto_epa?.toFixed(0) || 0} T:{team.statbotics_teleop_epa?.toFixed(0) || 0}

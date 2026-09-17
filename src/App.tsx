@@ -46,7 +46,11 @@ import {
   fetchStatboticsEventData,
   getCachedStatboticsEvent,
   getStatboticsTeamMap,
-  getStatboticsMatchMap
+  getStatboticsMatchMap,
+  fetchStatboticsTeamsArchive,
+  deriveMatchPredictions,
+  convertNormEpaToMatchEpa,
+  StatboticsArchiveTeam
 } from './lib/statboticsApi';
 
 export default function App() {
@@ -91,7 +95,24 @@ export default function App() {
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [tbaError, setTbaError] = useState<string | null>(null);
   const [statboticsData, setStatboticsData] = useState<StatboticsEventPayload | null>(() => getCachedStatboticsEvent(getActiveEventKey()));
+  const [statboticsArchiveMap, setStatboticsArchiveMap] = useState<Record<string, StatboticsArchiveTeam>>({});
   const [isLoadingStatbotics, setIsLoadingStatbotics] = useState<boolean>(false);
+
+  // Determine if Statbotics live data is unavailable or empty
+  const isStatboticsOffline = useMemo(() => {
+    return !statboticsData || !Array.isArray(statboticsData.teamEvents) || statboticsData.teamEvents.length === 0;
+  }, [statboticsData]);
+
+  // Pre-load Statbotics Historical Archive for resilient EPA calculation fallback
+  useEffect(() => {
+    fetchStatboticsTeamsArchive()
+      .then(map => {
+        if (map && Object.keys(map).length > 0) {
+          setStatboticsArchiveMap(map);
+        }
+      })
+      .catch(e => console.warn('Statbotics archive sync notice:', e));
+  }, []);
 
   // Sync active event key if changed anywhere in the window
   useEffect(() => {
@@ -267,10 +288,11 @@ export default function App() {
     // Fetch Statbotics in parallel (client-side cached in localStorage)
     fetchStatboticsEventData(key)
       .then(sb => {
-        if (sb) setStatboticsData(sb);
+        setStatboticsData(sb);
       })
       .catch(err => {
         console.warn('Statbotics sync notice:', err);
+        setStatboticsData(null);
       })
       .finally(() => {
         setIsLoadingStatbotics(false);
@@ -365,34 +387,89 @@ export default function App() {
     });
   };
 
-  // Compute Statbotics Lookups
+  // Compute Statbotics Team Map from live event payload
   const statboticsTeamMap = useMemo(() => {
     return getStatboticsTeamMap(statboticsData?.teamEvents || []);
   }, [statboticsData]);
 
-  const statboticsMatchMap = useMemo(() => {
-    return getStatboticsMatchMap(statboticsData?.matches || []);
-  }, [statboticsData]);
-
-  // Compute aggregated team stats reactively (blending Scouting, TBA, and Statbotics EPA)
+  // Compute aggregated team stats reactively (blending Scouting, TBA OPR, and Statbotics EPA)
   const teamsAggregated = useMemo(() => {
     const base = aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
     return base.map(t => {
       const sb = statboticsTeamMap[t.team_number];
-      if (sb && sb.epa) {
-        return {
-          ...t,
-          statbotics_epa: sb.epa.breakdown?.total_points ?? sb.epa.total_points?.mean,
-          statbotics_auto_epa: sb.epa.breakdown?.auto_points,
-          statbotics_teleop_epa: sb.epa.breakdown?.teleop_points,
-          statbotics_endgame_epa: sb.epa.breakdown?.endgame_points,
-          statbotics_rank: sb.record?.qual?.rank,
-          statbotics_winrate: sb.record?.qual?.winrate
-        };
+      const archiveRecord = statboticsArchiveMap[t.team_number];
+
+      // Tier 1: Live Statbotics API EPA
+      let epa = sb?.epa?.breakdown?.total_points ?? sb?.epa?.total_points?.mean;
+      let autoEpa = sb?.epa?.breakdown?.auto_points;
+      let teleopEpa = sb?.epa?.breakdown?.teleop_points;
+      let endgameEpa = sb?.epa?.breakdown?.endgame_points;
+      let rank = sb?.record?.qual?.rank;
+      let winrate = sb?.record?.qual?.winrate;
+      let source: 'live' | 'opr' | 'archive' | 'scouted' | undefined = undefined;
+
+      if (epa != null) {
+        source = 'live';
+      } else if (t.tba_opr != null && t.tba_opr > 0) {
+        // Tier 2: TBA OPR (Empirical Expected Points Added per match at this event)
+        epa = Math.round(t.tba_opr * 10) / 10;
+        source = 'opr';
+      } else if (archiveRecord) {
+        // Tier 3: Statbotics Historical Archive EPA
+        const bestNorm = archiveRecord.norm_epa_recent || archiveRecord.norm_epa;
+        if (bestNorm) {
+          epa = convertNormEpaToMatchEpa(bestNorm);
+          source = 'archive';
+        }
+        if (winrate == null && archiveRecord.winrate != null) {
+          winrate = archiveRecord.winrate;
+        }
+      } else if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+        // Tier 4: Scouted matches avg
+        epa = Math.round(t.avg_total_fuel * 10) / 10;
+        autoEpa = Math.round(t.avg_auto_fuel * 10) / 10;
+        teleopEpa = Math.round(t.avg_teleop_fuel * 10) / 10;
+        endgameEpa = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
+        source = 'scouted';
       }
-      return t;
+
+      // If overall EPA exists but breakdown was missing (e.g. from OPR or archive), extrapolate typical ratios
+      if (epa != null && autoEpa == null && teleopEpa == null) {
+        if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+          autoEpa = Math.round(t.avg_auto_fuel * 10) / 10;
+          teleopEpa = Math.round(t.avg_teleop_fuel * 10) / 10;
+          endgameEpa = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
+        } else {
+          autoEpa = Math.round(epa * 0.22 * 10) / 10;
+          teleopEpa = Math.round(epa * 0.63 * 10) / 10;
+          endgameEpa = Math.round(epa * 0.15 * 10) / 10;
+        }
+      }
+
+      return {
+        ...t,
+        statbotics_epa: epa,
+        statbotics_auto_epa: autoEpa,
+        statbotics_teleop_epa: teleopEpa,
+        statbotics_endgame_epa: endgameEpa,
+        statbotics_rank: rank,
+        statbotics_winrate: winrate,
+        statbotics_source: source
+      };
     });
-  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap]);
+  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap, statboticsArchiveMap]);
+
+  // Compute Statbotics Match Map (using live predictions when available, falling back to derived predictions)
+  const statboticsMatchMap = useMemo(() => {
+    const liveMap = getStatboticsMatchMap(statboticsData?.matches || []);
+    const hasLivePreds = Object.values(liveMap).some(m => m.pred != null);
+    if (hasLivePreds) return liveMap;
+
+    if (tbaMatches.length > 0 && teamsAggregated.length > 0) {
+      return deriveMatchPredictions(tbaMatches, teamsAggregated);
+    }
+    return liveMap;
+  }, [statboticsData, tbaMatches, teamsAggregated]);
 
   // Handle quick action from dashboard to scout a specific team
   const handleScoutSpecificTeam = (teamNumber: string) => {
@@ -456,6 +533,8 @@ export default function App() {
         lastSyncTime={lastSyncTime}
         tbaTeamsCount={tbaTeams.length}
         tbaError={tbaError}
+        isStatboticsOffline={isStatboticsOffline}
+        isLoadingStatbotics={isLoadingStatbotics}
       />
 
       {/* TBA Live Empty/Warning Banner - Strict Live Mode: No Mock Data */}
@@ -513,6 +592,8 @@ export default function App() {
             isLoadingTBA={isLoadingTBA}
             activeEventKey={activeEventKey}
             matchesCount={tbaMatches.length}
+            isStatboticsOffline={isStatboticsOffline}
+            isLoadingStatbotics={isLoadingStatbotics}
           />
         )}
 

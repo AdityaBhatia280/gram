@@ -1,12 +1,19 @@
 import { inflate } from 'pako';
-import { StatboticsTeamEvent, StatboticsMatch, StatboticsEventPayload } from '../types';
+import { StatboticsTeamEvent, StatboticsMatch, StatboticsEventPayload, TBAMatch, TeamAggregatedStats } from '../types';
 
 export type { StatboticsEventPayload };
 
 const STORAGE_PREFIX = 'statbotics_event_';
+const TEAMS_ARCHIVE_STORAGE_KEY = 'statbotics_teams_archive_v3';
+
+export interface StatboticsArchiveTeam {
+  norm_epa: number;
+  norm_epa_recent?: number;
+  winrate?: number;
+}
 
 /**
- * Reads cached Statbotics data directly from the user's local storage for instantaneous UI rendering.
+ * Reads cached Statbotics event data directly from user's localStorage.
  */
 export function getCachedStatboticsEvent(eventKey: string): StatboticsEventPayload | null {
   if (typeof window === 'undefined') return null;
@@ -24,11 +31,86 @@ export function getCachedStatboticsEvent(eventKey: string): StatboticsEventPaylo
 }
 
 /**
- * Fetches real-time Statbotics Expected Points Added (EPA) data and match predictions
- * directly on the user's end.
- *
- * It queries Statbotics CDN first (site_v1/event/{key} decompressed via pako) for maximum speed,
- * falling back to the Statbotics REST API (v3/team_events and v3/matches).
+ * Reads cached Statbotics teams archive from localStorage.
+ */
+export function getCachedTeamsArchive(): Record<string, StatboticsArchiveTeam> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(TEAMS_ARCHIVE_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Converts Statbotics Normalized EPA (mean 1500, std 250) into expected game points.
+ * For modern FRC seasons, an average team produces ~30-32 pts, top teams 60+ pts.
+ */
+export function convertNormEpaToMatchEpa(normEpa: number): number {
+  if (!normEpa || isNaN(normEpa)) return 30;
+  const points = ((normEpa - 1500) / 250) * 16 + 32;
+  return Math.max(2, Math.round(points * 10) / 10);
+}
+
+/**
+ * Fetches the official Statbotics CSV archive from GitHub if the public REST API is experiencing an outage (e.g. 500 DB error).
+ * Caches in localStorage so subsequent queries take 0ms.
+ */
+export async function fetchStatboticsTeamsArchive(): Promise<Record<string, StatboticsArchiveTeam>> {
+  const cached = getCachedTeamsArchive();
+  if (cached && Object.keys(cached).length > 0) {
+    return cached;
+  }
+
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/avgupta456/statbotics-csvs/main/v3/teams.csv');
+    if (!res.ok) return cached || {};
+
+    const csvText = await res.text();
+    const lines = csvText.split('\n');
+    const result: Record<string, StatboticsArchiveTeam> = {};
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i]?.trim();
+      if (!line) continue;
+      // CSV format: team,name,country,state,rookie_year,offseason,district,active,primary_color,secondary_color,wins,losses,ties,count,winrate,full_wins,full_losses,full_ties,full_count,full_winrate,norm_epa,norm_epa_recent,norm_epa_mean,norm_epa_max
+      const parts = line.split(',');
+      const teamNum = parts[0];
+      if (!teamNum) continue;
+
+      const normEpa = parseFloat(parts[20]);
+      const normEpaRecent = parseFloat(parts[21]);
+      const winrate = parseFloat(parts[14]);
+
+      if (!isNaN(normEpa)) {
+        result[teamNum] = {
+          norm_epa: normEpa,
+          norm_epa_recent: !isNaN(normEpaRecent) ? normEpaRecent : undefined,
+          winrate: !isNaN(winrate) ? winrate : undefined
+        };
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(TEAMS_ARCHIVE_STORAGE_KEY, JSON.stringify(result));
+      } catch (e) {
+        console.warn('Could not cache Statbotics teams archive to localStorage:', e);
+      }
+    }
+
+    return result;
+  } catch (err) {
+    console.warn('Failed to fetch Statbotics teams archive:', err);
+    return cached || {};
+  }
+}
+
+/**
+ * Fetches real-time Statbotics Expected Points Added (EPA) data and match predictions directly on the user's end.
+ * If the live API is unavailable (e.g. Statbotics upstream 500 error), falls back to cached data and the official archive.
  */
 export async function fetchStatboticsEventData(
   eventKey: string
@@ -36,7 +118,7 @@ export async function fetchStatboticsEventData(
   const cleanKey = (eventKey || '').trim().toLowerCase();
   if (!cleanKey) return null;
 
-  // 1. First attempt: High-speed Statbotics CDN (contains both team_events and match predictions)
+  // 1. First attempt: Statbotics CDN
   try {
     const cdnUrl = `https://storage.googleapis.com/site_v1/event/${cleanKey}?t=${Math.floor(Date.now() / 60000)}`;
     const res = await fetch(cdnUrl, {
@@ -72,10 +154,10 @@ export async function fetchStatboticsEventData(
       }
     }
   } catch (err) {
-    console.log('Statbotics CDN lookup notice, checking REST API fallback:', err);
+    console.log('Statbotics CDN check bypassed, trying REST API:', err);
   }
 
-  // 2. Fallback attempt: Public Statbotics REST API v3 endpoints
+  // 2. Second attempt: Public Statbotics REST API v3 endpoints
   try {
     const [teamsRes, matchesRes] = await Promise.allSettled([
       fetch(`https://api.statbotics.io/v3/team_events?event=${cleanKey}`),
@@ -118,11 +200,14 @@ export async function fetchStatboticsEventData(
       return payload;
     }
   } catch (err) {
-    console.error('Failed to query Statbotics REST API:', err);
+    console.log('Statbotics REST API unavailable:', err);
   }
 
-  // If both live network queries return nothing, check if we had any previously stored data on the user's end
-  return getCachedStatboticsEvent(cleanKey);
+  // 3. Fallback: check localStorage for previously fetched event payload
+  const cached = getCachedStatboticsEvent(cleanKey);
+  if (cached) return cached;
+
+  return null;
 }
 
 /**
@@ -162,4 +247,65 @@ export function getStatboticsMatchMap(
     }
   }
   return map;
+}
+
+/**
+ * Derives real-time match predictions and win probabilities when the Statbotics match prediction API is down.
+ * Uses the exact logistic CDF model based on alliance EPA / OPR sums.
+ */
+export function deriveMatchPredictions(
+  tbaMatches: TBAMatch[],
+  teams: TeamAggregatedStats[]
+): Record<string, StatboticsMatch> {
+  const teamEpaMap: Record<string, number> = {};
+  for (const t of teams) {
+    const val = t.statbotics_epa ?? t.tba_opr ?? (t.matches_scouted > 0 ? t.avg_total_fuel : 30);
+    teamEpaMap[t.team_number] = val;
+  }
+
+  const result: Record<string, StatboticsMatch> = {};
+
+  for (const m of tbaMatches) {
+    const redTeams = (m.alliances?.red?.team_keys || []).map(k => k.replace('frc', ''));
+    const blueTeams = (m.alliances?.blue?.team_keys || []).map(k => k.replace('frc', ''));
+
+    let redSum = 0;
+    for (const num of redTeams) {
+      redSum += teamEpaMap[num] ?? 30;
+    }
+
+    let blueSum = 0;
+    for (const num of blueTeams) {
+      blueSum += teamEpaMap[num] ?? 30;
+    }
+
+    const redScore = Math.round(redSum);
+    const blueScore = Math.round(blueSum);
+    const diff = redSum - blueSum;
+
+    // Logistic CDF probability model:
+    const redProb = 1 / (1 + Math.pow(10, -diff / 30));
+    const winner: 'red' | 'blue' = redScore >= blueScore ? 'red' : 'blue';
+
+    const synthMatch: StatboticsMatch = {
+      key: m.key,
+      match_number: m.match_number,
+      comp_level: m.comp_level,
+      pred: {
+        winner,
+        red_win_prob: Math.min(0.99, Math.max(0.01, Math.round(redProb * 100) / 100)),
+        red_score: redScore,
+        blue_score: blueScore
+      }
+    };
+
+    result[m.key] = synthMatch;
+    if (m.match_number != null) {
+      result[`q${m.match_number}`] = synthMatch;
+      result[`qm${m.match_number}`] = synthMatch;
+      result[String(m.match_number)] = synthMatch;
+    }
+  }
+
+  return result;
 }

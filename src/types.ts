@@ -344,6 +344,7 @@ export interface TeamAggregatedStats {
   statbotics_endgame_epa?: number;
   statbotics_rank?: number;
   statbotics_winrate?: number;
+  statbotics_source?: 'live' | 'opr' | 'archive' | 'scouted';
   movement_rate?: number;
   breakdown_rate?: number;
   breakdowns_reported?: number;

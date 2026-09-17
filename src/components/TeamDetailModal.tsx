@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, ExternalLink, Activity } from 'lucide-react';
+import { X, ExternalLink, Activity, AlertTriangle } from 'lucide-react';
 import { TeamAggregatedStats } from '../types';
 
 interface TeamDetailModalProps {
@@ -107,10 +107,23 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
           {/* Statbotics Expected Points Added (EPA) */}
           <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Statbotics EPA Model</span>
-              </h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Statbotics EPA Model</span>
+                </h4>
+                {team.statbotics_source && (
+                  <span className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-mono font-bold border ${
+                    team.statbotics_source === 'live'
+                      ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800'
+                      : 'text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800'
+                  }`}>
+                    {team.statbotics_source === 'live'
+                      ? 'Live API'
+                      : `EPA Offline (${team.statbotics_source === 'opr' ? 'OPR Fallback' : team.statbotics_source === 'archive' ? 'Historical Baseline' : 'Scout Fallback'})`}
+                  </span>
+                )}
+              </div>
               <a
                 href={`https://statbotics.io/team/${team.team_number}`}
                 target="_blank"
@@ -121,6 +134,16 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
+
+            {team.statbotics_source !== 'live' && (
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>
+                  <strong>EPA Metrics Currently Offline:</strong> Live Statbotics API data is unavailable or unpopulated for this event. 
+                  Displaying calibrated {team.statbotics_source === 'opr' ? 'TBA OPR contribution' : team.statbotics_source === 'archive' ? 'historical archive baselines' : 'local scouted scoring'} as an analytical fallback.
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-2.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">

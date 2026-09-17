@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'motion/react';
 import { 
   Radio, 
   Trophy, 
   Maximize2, 
+  Minimize2,
+  Tv,
   Clock, 
   Settings, 
   Timer
@@ -40,6 +42,22 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   const [streamUrl, setStreamUrl] = useState<string>('https://www.youtube.com/embed/live_stream?channel=FITRobotics');
   const [customStreamInput, setCustomStreamInput] = useState<string>('');
   const [showStreamSettings, setShowStreamSettings] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isMonitorDisplayMode, setIsMonitorDisplayMode] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Sync fullscreen state with document fullscreen changes
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const activeFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(activeFs);
+      if (!activeFs) {
+        setIsMonitorDisplayMode(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   // Fetch Team status dynamically for active event and active home team
   useEffect(() => {
@@ -149,8 +167,28 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     }
   };
 
+  const toggleMonitorDisplayMode = () => {
+    const target = containerRef.current || document.documentElement;
+    if (!document.fullscreenElement) {
+      setIsMonitorDisplayMode(true);
+      target.requestFullscreen().catch(() => {
+        setIsMonitorDisplayMode(false);
+      });
+    } else {
+      document.exitFullscreen().catch(() => {});
+      setIsMonitorDisplayMode(false);
+    }
+  };
+
   return (
-    <div className="w-full min-h-[calc(100vh-4rem)] p-4 sm:p-6 flex flex-col gap-5 max-w-[1920px] mx-auto">
+    <div 
+      ref={containerRef}
+      className={`w-full flex flex-col gap-4 max-w-[1920px] mx-auto transition-all ${
+        isFullscreen || isMonitorDisplayMode
+          ? 'fixed inset-0 z-50 p-4 sm:p-5 bg-[#F7F6F2] dark:bg-[#121715] overflow-y-auto h-screen'
+          : 'min-h-[calc(100vh-4rem)] p-4 sm:p-6'
+      }`}
+    >
       
       {/* 1. TOP STATUS BAR */}
       <header 
@@ -168,7 +206,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <h1 className="text-base sm:text-lg font-semibold tracking-tight text-[#1F2522] dark:text-[#E7ECE9] flex items-center gap-2">
                 <span>{homeTeamName} #{homeTeam}</span>
                 <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
-                  US
+                  RADICUBS!
                 </span>
                 <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
                 <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
@@ -206,7 +244,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <Timer className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
               <div>
                 <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">
-                  {nextMatchForUs ? `Next Match for US (#${homeTeam})` : 'Upcoming Match'}
+                  {nextMatchForUs ? `Next Match for RADICUBS! (#${homeTeam})` : 'Upcoming Match'}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
@@ -225,13 +263,31 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             <span>{currentTime || 'LIVE'}</span>
           </div>
 
+          {/* Dedicated Fullscreen / Pit Display Mode Button */}
           <button
+            id="pit-monitor-display-mode-btn"
             type="button"
-            onClick={toggleFullscreen}
-            className="p-2 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-[#68736D] transition-colors"
-            title="Toggle Fullscreen Pit View"
+            onClick={toggleMonitorDisplayMode}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-2 transition-all shadow-xs ${
+              isFullscreen || isMonitorDisplayMode
+                ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] border-[#174A3A] dark:border-[#A8C7B8]'
+                : 'bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825]'
+            }`}
+            title="Toggle Monitor Display Mode (Full Screen kiosk for Pit TVs & Monitors)"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            {isFullscreen || isMonitorDisplayMode ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Exit Display Mode</span>
+                <span className="sm:hidden">Exit</span>
+              </>
+            ) : (
+              <>
+                <Tv className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] shrink-0" />
+                <span className="hidden sm:inline">Display Mode (Full Screen)</span>
+                <span className="sm:hidden">Display Mode</span>
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -257,14 +313,29 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                 </span>
               </div>
 
-              <button
-                id="toggle-stream-settings-btn"
-                onClick={() => setShowStreamSettings(prev => !prev)}
-                className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
-              >
-                <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
-                <span>Change Stream</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  id="toggle-stream-settings-btn"
+                  onClick={() => setShowStreamSettings(prev => !prev)}
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                  <span>Change Stream</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="p-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] transition-colors"
+                  title="Fullscreen Window Mode"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Stream Settings */}

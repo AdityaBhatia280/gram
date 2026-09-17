@@ -377,7 +377,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white text-[10px] font-mono font-bold tracking-wider">
-                  US
+                  RADICUBS!
                 </span>
                 <span className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
                   MATCH Q{m.match_number}
@@ -431,7 +431,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white text-[10px] font-bold">
-                  US
+                  RADICUBS!
                 </span>
                 <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[110px]">
                   #{activeHomeTeam} {activeHomeTeamName}
