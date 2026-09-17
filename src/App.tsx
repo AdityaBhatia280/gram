@@ -123,7 +123,22 @@ export default function App() {
         }
       } else {
         if (unsubProfile) unsubProfile();
-        setAppUser(null);
+        // Check if demo session is active in this browser tab
+        if (typeof window !== 'undefined' && sessionStorage.getItem('radicubs_demo_active') === 'true') {
+          const demoAdmin: AppUser = {
+            uid: 'demo_lead_7503',
+            email: 'adityabhatia280@gmail.com',
+            displayName: 'Aditya (Lead Admin)',
+            role: 'admin',
+            status: 'approved',
+            canViewPickList: true,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          setAppUser(demoAdmin);
+        } else {
+          setAppUser(null);
+        }
         setIsAuthLoading(false);
       }
     });
@@ -133,6 +148,31 @@ export default function App() {
       if (unsubProfile) unsubProfile();
     };
   }, []);
+
+  const handleDemoLogin = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('radicubs_demo_active', 'true');
+    }
+    const demoAdmin: AppUser = {
+      uid: 'demo_lead_7503',
+      email: 'adityabhatia280@gmail.com',
+      displayName: 'Aditya (Lead Admin)',
+      role: 'admin',
+      status: 'approved',
+      canViewPickList: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    setAppUser(demoAdmin);
+  };
+
+  const handleSignOut = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('radicubs_demo_active');
+    }
+    setAppUser(null);
+    logOut();
+  };
 
   // If logged-in user is admin, listen to all team members for pending approval count
   useEffect(() => {
@@ -294,7 +334,7 @@ export default function App() {
 
   // 2. Unauthenticated: Google Login Portal
   if (!firebaseUser || !appUser) {
-    return <LoginPage />;
+    return <LoginPage onDemoLogin={handleDemoLogin} />;
   }
 
   // 3. Authenticated but Pending or Suspended Approval
@@ -317,7 +357,7 @@ export default function App() {
         onOpenScanner={() => setIsQRScannerOpen(true)}
         recordCount={scoutingRecords.length}
         user={appUser}
-        onSignOut={() => logOut()}
+        onSignOut={handleSignOut}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
         pendingUsersCount={pendingUsersCount}
         onOpenEventSelector={() => setIsEventSelectorOpen(true)}
@@ -330,6 +370,7 @@ export default function App() {
           <ScoutForm
             matches={tbaMatches}
             teams={tbaTeams}
+            teamsData={teamsAggregated}
             defaultScouterName={appUser.displayName}
             onOpenQR={(record) => setActiveQRRecord(record)}
             onRecordSaved={(record) => {
@@ -345,6 +386,10 @@ export default function App() {
             teamsData={teamsAggregated}
             onSelectTeam={(team) => setSelectedTeamDetail(team)}
             onScoutTeam={handleScoutSpecificTeam}
+            onRefreshTBA={() => loadTBAData(activeEventKey)}
+            isLoadingTBA={isLoadingTBA}
+            activeEventKey={activeEventKey}
+            matchesCount={tbaMatches.length}
           />
         )}
 

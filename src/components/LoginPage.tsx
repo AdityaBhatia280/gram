@@ -4,15 +4,17 @@ import {
   BarChart3, 
   Tv, 
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 import { signInWithGoogle } from '../lib/authService';
 
 interface LoginPageProps {
   onLoginSuccess?: () => void;
+  onDemoLogin?: () => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = () => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onDemoLogin }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,6 +136,18 @@ export const LoginPage: React.FC<LoginPageProps> = () => {
               </>
             )}
           </button>
+
+          {onDemoLogin && (
+            <button
+              id="instant-demo-access-btn"
+              type="button"
+              onClick={onDemoLogin}
+              className="w-full h-10 px-3.5 rounded-lg border border-[#174A3A]/30 dark:border-[#A8C7B8]/30 bg-[#E7F0EA]/60 hover:bg-[#E7F0EA] dark:bg-[#1A2E26]/50 dark:hover:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-medium text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+              <span>Enter Scouting Station (Instant Access / Preview)</span>
+            </button>
+          )}
 
           {/* Station Missions */}
           <div className="pt-3 border-t border-[#E3E4DF] dark:border-[#29312E] space-y-2">

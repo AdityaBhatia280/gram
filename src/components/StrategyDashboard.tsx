@@ -8,7 +8,9 @@ import {
   Trash2, 
   Users,
   Star,
-  Shield
+  Shield,
+  RefreshCw,
+  CheckCircle2
 } from 'lucide-react';
 import { TeamAggregatedStats } from '../types';
 
@@ -16,6 +18,10 @@ interface StrategyDashboardProps {
   teamsData: TeamAggregatedStats[];
   onSelectTeam: (team: TeamAggregatedStats) => void;
   onScoutTeam: (teamNumber: string) => void;
+  onRefreshTBA?: () => void;
+  isLoadingTBA?: boolean;
+  activeEventKey?: string;
+  matchesCount?: number;
 }
 
 type SortField = 'tba_rank' | 'tba_opr' | 'avg_driver_skill' | 'avg_defense_rating' | 'movement_rate' | 'breakdowns_reported' | 'matches_scouted' | 'team_number';
@@ -24,7 +30,11 @@ type SortOrder = 'asc' | 'desc';
 export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
   teamsData,
   onSelectTeam,
-  onScoutTeam
+  onScoutTeam,
+  onRefreshTBA,
+  isLoadingTBA = false,
+  activeEventKey = '2026txfar',
+  matchesCount = 0
 }) => {
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(1);
   const [sortField, setSortField] = useState<SortField>('tba_rank');
@@ -214,6 +224,45 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             <span>Export CSV</span>
           </button>
         </div>
+      </div>
+
+      {/* TBA Telemetry & Event Synchronization Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-[#174A3A] dark:text-[#A8C7B8] font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+            <span>The Blue Alliance Telemetry Live</span>
+          </div>
+          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+          <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
+            Event: <strong className="text-[#1F2522] dark:text-[#E7ECE9] uppercase">{activeEventKey}</strong>
+          </span>
+          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+          <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
+            <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamsData.length}</strong> Registered Teams
+          </span>
+          {matchesCount > 0 && (
+            <>
+              <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+              <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
+                <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{matchesCount}</strong> Scheduled Matches
+              </span>
+            </>
+          )}
+        </div>
+
+        {onRefreshTBA && (
+          <button
+            id="refresh-tba-btn"
+            type="button"
+            onClick={onRefreshTBA}
+            disabled={isLoadingTBA}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] font-medium text-xs text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#EBEAE5] transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] ${isLoadingTBA ? 'animate-spin' : ''}`} />
+            <span>{isLoadingTBA ? 'Syncing...' : 'Sync TBA Telemetry'}</span>
+          </button>
+        )}
       </div>
 
       {/* Clean Leader Highlights Banner */}

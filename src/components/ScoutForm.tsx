@@ -16,7 +16,8 @@ import {
   initialMatchState, 
   TBAMatch, 
   TBATeam, 
-  ScoutingRecord 
+  ScoutingRecord,
+  TeamAggregatedStats
 } from '../types';
 import { submitScoutingData } from '../lib/scoutingStore';
 import { getActiveEventKey } from '../lib/tbaApi';
@@ -24,6 +25,7 @@ import { getActiveEventKey } from '../lib/tbaApi';
 interface ScoutFormProps {
   matches: TBAMatch[];
   teams: TBATeam[];
+  teamsData?: TeamAggregatedStats[];
   onOpenQR?: (record: ScoutingRecord) => void;
   onRecordSaved: (record: ScoutingRecord) => void;
   onOpenEventSelector?: () => void;
@@ -34,6 +36,7 @@ interface ScoutFormProps {
 export const ScoutForm: React.FC<ScoutFormProps> = ({
   matches,
   teams,
+  teamsData = [],
   onRecordSaved,
   onOpenEventSelector,
   defaultScouterName,
@@ -81,6 +84,18 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     teams.forEach(t => map.set(String(t.team_number), t));
     return map;
   }, [teams]);
+
+  const teamStatsLookup = useMemo(() => {
+    const map = new Map<string, TeamAggregatedStats>();
+    teamsData.forEach(t => map.set(t.team_number, t));
+    return map;
+  }, [teamsData]);
+
+  const selectedTeamStats = useMemo(() => {
+    const num = formState.team_number.trim();
+    if (!num) return null;
+    return teamStatsLookup.get(num) || null;
+  }, [formState.team_number, teamStatsLookup]);
 
   // Teams playing in the currently entered match
   const matchAlliances = useMemo(() => {
@@ -266,6 +281,38 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           )}
         </div>
 
+        {/* Quick Match Picker from TBA Schedule */}
+        {matches.length > 0 && (
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]">
+              Select Scheduled Match:
+            </label>
+            <select
+              id="scheduled-matches-dropdown"
+              value={formState.match_number}
+              onChange={(e) => {
+                const matchVal = e.target.value;
+                setFormState(prev => ({ ...prev, match_number: matchVal }));
+              }}
+              className="w-full py-2 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer"
+            >
+              <option value="">-- Choose from {matches.length} Scheduled Matches --</option>
+              {[...matches]
+                .filter(m => m.comp_level === 'qm')
+                .sort((a, b) => a.match_number - b.match_number)
+                .map(m => {
+                  const redStr = m.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ');
+                  const blueStr = m.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ');
+                  return (
+                    <option key={m.key} value={`Q${m.match_number}`}>
+                      Qualification {m.match_number} (Red: {redStr} vs Blue: {blueStr})
+                    </option>
+                  );
+                })}
+            </select>
+          </div>
+        )}
+
         {/* Match # and Team # Inputs */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
@@ -317,20 +364,49 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           </div>
         )}
 
-        {/* Selected Team Verified Badge */}
-        {selectedTeamObj && (
-          <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
-                #{selectedTeamObj.team_number}
-              </span>
-              <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
-                {selectedTeamObj.nickname || selectedTeamObj.name}
+        {/* Selected Team Verified Badge & Live TBA Telemetry Snapshot */}
+        {selectedTeamStats && (
+          <div className="p-3 rounded-lg bg-[#E7F0EA]/70 dark:bg-[#1A2E26]/60 border border-[#174A3A]/20 dark:border-[#A8C7B8]/20 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-1.5 py-0.5 rounded bg-[#174A3A] text-white font-mono text-[10px] font-bold">
+                  TBA TELEMETRY
+                </span>
+                <span className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                  #{selectedTeamStats.team_number} — {selectedTeamStats.team_name}
+                </span>
+              </div>
+              <span className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                {selectedTeamStats.tba_rank ? `Rank #${selectedTeamStats.tba_rank}` : 'Unranked'}
               </span>
             </div>
-            <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-              {selectedTeamObj.city && `${selectedTeamObj.city}, ${selectedTeamObj.state_prov}`}
-            </span>
+
+            <div className="grid grid-cols-4 gap-2 pt-1 border-t border-[#174A3A]/10 dark:border-[#A8C7B8]/10 text-center">
+              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">TBA Record</span>
+                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                  {selectedTeamStats.tba_record || '0-0-0'}
+                </strong>
+              </div>
+              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">OPR</span>
+                <strong className="text-xs font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                  {selectedTeamStats.tba_opr ? selectedTeamStats.tba_opr.toFixed(1) : '—'}
+                </strong>
+              </div>
+              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">Matches Scouted</span>
+                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                  {selectedTeamStats.matches_scouted}
+                </strong>
+              </div>
+              <div className="p-1.5 rounded bg-white/80 dark:bg-[#181D1B]/80">
+                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">Driver Rating</span>
+                <strong className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                  {selectedTeamStats.avg_driver_skill > 0 ? `${selectedTeamStats.avg_driver_skill.toFixed(1)}★` : '—'}
+                </strong>
+              </div>
+            </div>
           </div>
         )}
 
@@ -350,6 +426,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                   {matchAlliances.red.map(tNum => {
                     const isSelected = formState.team_number === tNum;
                     const nick = teamLookup.get(tNum)?.nickname || '';
+                    const stats = teamStatsLookup.get(tNum);
                     return (
                       <button
                         key={tNum}
@@ -363,6 +440,9 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                       >
                         <div className="font-mono text-xs font-semibold">#{tNum}</div>
                         {nick && <div className="text-[9px] truncate">{nick}</div>}
+                        {stats?.tba_opr ? (
+                          <div className="text-[8px] font-mono opacity-80">{stats.tba_opr.toFixed(0)} OPR</div>
+                        ) : null}
                       </button>
                     );
                   })}
@@ -378,6 +458,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                   {matchAlliances.blue.map(tNum => {
                     const isSelected = formState.team_number === tNum;
                     const nick = teamLookup.get(tNum)?.nickname || '';
+                    const stats = teamStatsLookup.get(tNum);
                     return (
                       <button
                         key={tNum}
@@ -391,6 +472,9 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                       >
                         <div className="font-mono text-xs font-semibold">#{tNum}</div>
                         {nick && <div className="text-[9px] truncate">{nick}</div>}
+                        {stats?.tba_opr ? (
+                          <div className="text-[8px] font-mono opacity-80">{stats.tba_opr.toFixed(0)} OPR</div>
+                        ) : null}
                       </button>
                     );
                   })}

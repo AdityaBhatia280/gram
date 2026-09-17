@@ -288,8 +288,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             </div>
           </div>
 
-          {/* Next Match strip */}
-          {activeUpcomingMatch && (
+          {/* Next Match strip or Event Completion Summary */}
+          {activeUpcomingMatch ? (
             <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-3">
                 <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
@@ -313,6 +313,28 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <div className="text-[11px] font-mono text-[#68736D]">
                 Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
               </div>
+            </div>
+          ) : (
+            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono text-[10px] font-bold uppercase">
+                  Event Status
+                </span>
+                <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                  {matches.length > 0 ? `All ${matches.length} Scheduled Qualification Matches Finished` : 'Standings Synced'}
+                </span>
+                {teamStatus?.alliance?.name && (
+                  <span className="text-xs text-[#174A3A] dark:text-[#A8C7B8] font-medium font-mono">
+                    • {teamStatus.alliance.name} (Pick {teamStatus.alliance.pick})
+                  </span>
+                )}
+              </div>
+
+              {teamStatus?.playoff?.status && (
+                <div className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">
+                  Playoff: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamStatus.playoff.status}</strong> (Record: {teamStatus.playoff.record ? `${teamStatus.playoff.record.wins}-${teamStatus.playoff.record.losses}-${teamStatus.playoff.record.ties}` : '—'})
+                </div>
+              )}
             </div>
           )}
         </main>

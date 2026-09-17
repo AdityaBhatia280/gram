@@ -201,10 +201,30 @@ export function aggregateTeamStats(
   // Also include teams from teamsList that haven't been scouted yet
   teamsList.forEach((t) => {
     const tNum = String(t.team_number).trim();
-    if (!teamRecordsMap.has(tNum)) {
+    if (tNum && !teamRecordsMap.has(tNum)) {
       teamRecordsMap.set(tNum, []);
     }
   });
+
+  // Also ensure any team present in TBA rankings is included
+  if (tbaRankings?.rankings) {
+    tbaRankings.rankings.forEach(r => {
+      const cleanNum = r.team_key.replace(/^frc/, '').trim();
+      if (cleanNum && !teamRecordsMap.has(cleanNum)) {
+        teamRecordsMap.set(cleanNum, []);
+      }
+    });
+  }
+
+  // Also ensure any team present in TBA OPRs is included
+  if (tbaOPRs?.oprs) {
+    Object.keys(tbaOPRs.oprs).forEach(k => {
+      const cleanNum = k.replace(/^frc/, '').trim();
+      if (cleanNum && !teamRecordsMap.has(cleanNum)) {
+        teamRecordsMap.set(cleanNum, []);
+      }
+    });
+  }
 
   const teamNameLookup = new Map<string, { nickname: string; city: string; state: string }>();
   teamsList.forEach((t) => {
@@ -275,6 +295,7 @@ export function aggregateTeamStats(
         auto_climb_rate: 0,
         teleop_climb_rate: 0,
         disabled_count: 0,
+        breakdowns_reported: 0,
         ground_pickup_rate: 0,
         outpost_pickup_rate: 0,
         dominant_playstyle: 'Cycles',
@@ -362,6 +383,7 @@ export function aggregateTeamStats(
       auto_climb_rate: Math.round((autoClimbCount / n) * 100),
       teleop_climb_rate: Math.round((teleopClimbCount / n) * 100),
       disabled_count: disabledCount,
+      breakdowns_reported: disabledCount,
       ground_pickup_rate: Math.round((groundPickupCount / n) * 100),
       outpost_pickup_rate: Math.round((outpostPickupCount / n) * 100),
       dominant_playstyle: dominant,

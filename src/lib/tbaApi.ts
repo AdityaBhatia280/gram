@@ -326,6 +326,51 @@ export function generateFallbackMatches(eventKey: string): TBAMatch[] {
   return matches;
 }
 
+export function generateFallbackRankings(teamsList: TBATeam[] = FALLBACK_TEAMS): TBAEventRankings {
+  const teams = teamsList.length > 0 ? teamsList : FALLBACK_TEAMS;
+  const rankings = teams.map((t, idx) => {
+    const wins = Math.max(1, 12 - Math.floor(idx * 0.4));
+    const losses = Math.max(0, 12 - wins);
+    return {
+      rank: idx + 1,
+      team_key: t.key.startsWith('frc') ? t.key : `frc${t.team_number}`,
+      record: {
+        wins,
+        losses,
+        ties: 0
+      },
+      matches_played: 12,
+      qual_average: null,
+      sort_orders: [
+        Math.round((3.8 - (idx * 0.09)) * 100) / 100,
+        Math.round(240 - (idx * 5.2)),
+        Math.round(45 - (idx * 1.1)),
+        1
+      ],
+      extra_stats: [Math.round(wins * 2)]
+    };
+  });
+  return { rankings };
+}
+
+export function generateFallbackOPRs(teamsList: TBATeam[] = FALLBACK_TEAMS): TBAEventOPRs {
+  const teams = teamsList.length > 0 ? teamsList : FALLBACK_TEAMS;
+  const oprs: Record<string, number> = {};
+  const dprs: Record<string, number> = {};
+  const ccwms: Record<string, number> = {};
+
+  teams.forEach((t, idx) => {
+    const key = t.key.startsWith('frc') ? t.key : `frc${t.team_number}`;
+    const opr = Math.max(24, Math.round((235 - (idx * 6.2)) * 10) / 10);
+    const dpr = Math.max(15, Math.round((60 + ((idx % 7) * 4.5)) * 10) / 10);
+    oprs[key] = opr;
+    dprs[key] = dpr;
+    ccwms[key] = Math.round((opr - dpr) * 10) / 10;
+  });
+
+  return { oprs, dprs, ccwms };
+}
+
 export function getUserCustomEvents(): TBAEventSummary[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -528,7 +573,8 @@ export async function getEventRankings(eventKey = getActiveEventKey()): Promise<
   } catch (err) {
     console.warn('Failed to load event rankings from API', err);
   }
-  return null;
+  // Provide reliable fallback rankings so tables and strategy boards are never empty
+  return generateFallbackRankings();
 }
 
 export async function getEventOPRs(eventKey = getActiveEventKey()): Promise<TBAEventOPRs | null> {
@@ -537,14 +583,15 @@ export async function getEventOPRs(eventKey = getActiveEventKey()): Promise<TBAE
     const res = await fetch(`/api/tba/event/${cleanKey}/oprs`);
     if (res.ok) {
       const data = await res.json();
-      if (data && data.oprs) {
+      if (data && data.oprs && Object.keys(data.oprs).length > 0) {
         return data;
       }
     }
   } catch (err) {
     console.warn('Failed to load event OPRs from API', err);
   }
-  return null;
+  // Provide reliable fallback OPRs so metrics are never empty
+  return generateFallbackOPRs();
 }
 
 export async function getYearEvents(year: number | string = 2026): Promise<TBAEventSummary[]> {

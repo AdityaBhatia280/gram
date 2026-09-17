@@ -253,6 +253,7 @@ export interface TeamAggregatedStats {
   tba_ranking_points?: number;
   movement_rate?: number;
   breakdown_rate?: number;
+  breakdowns_reported?: number;
 }
 
 export type UserRole = 'admin' | 'strategist' | 'pit' | 'scouter' | 'pending';
@@ -270,6 +271,7 @@ export interface AppUser {
   requestedRole?: UserRole;
   canViewPickList?: boolean; // Admin can toggle access for specific scouts/strategists
   createdAt: number;
+  updatedAt?: number;
   lastLoginAt?: number;
   approvedAt?: number;
   approvedBy?: string;
