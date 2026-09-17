@@ -93,16 +93,28 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
   const sortedLeaderboard = useMemo(() => {
     return [...teamsData].sort((a, b) => {
-      if (b.avg_overall_rating !== a.avg_overall_rating) {
-        return b.avg_overall_rating - a.avg_overall_rating;
+      // Prioritize TBA Rank (1 is top)
+      const rankA = a.tba_rank && a.tba_rank > 0 ? a.tba_rank : 9999;
+      const rankB = b.tba_rank && b.tba_rank > 0 ? b.tba_rank : 9999;
+      if (rankA !== rankB) {
+        return rankA - rankB;
       }
-      return b.total_fuel_scored - a.total_fuel_scored;
+      // If ranks tied or not present, sort by TBA OPR descending
+      const oprA = a.tba_opr || 0;
+      const oprB = b.tba_opr || 0;
+      if (oprB !== oprA) {
+        return oprB - oprA;
+      }
+      // Then by driver skill descending
+      return (b.avg_driver_skill || 0) - (a.avg_driver_skill || 0);
     });
   }, [teamsData]);
 
-  const rank = teamStatus?.qual?.ranking?.rank ?? 4;
-  const record = teamStatus?.qual?.ranking?.record ?? { wins: 7, losses: 1, ties: 0 };
-  const recordStr = `${record.wins}-${record.losses}-${record.ties}`;
+  const hostTeam = useMemo(() => teamsData.find(t => t.team_number === '7503'), [teamsData]);
+  const rank = teamStatus?.qual?.ranking?.rank ?? (hostTeam?.tba_rank && hostTeam.tba_rank > 0 ? hostTeam.tba_rank : '—');
+  const recordStr = teamStatus?.qual?.ranking?.record 
+    ? `${teamStatus.qual.ranking.record.wins}-${teamStatus.qual.ranking.record.losses}-${teamStatus.qual.ranking.record.ties}`
+    : (hostTeam?.tba_record || '—');
 
   const scrollingItems = useMemo(() => {
     if (sortedLeaderboard.length === 0) return [];
@@ -358,6 +370,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                   const rankPos = (index % sortedLeaderboard.length) + 1;
                   const isRadicubs = team.team_number === '7503';
 
+                  const displayRank = team.tba_rank && team.tba_rank > 0 ? team.tba_rank : rankPos;
+
                   return (
                     <div
                       key={`${team.team_number}-${index}`}
@@ -370,33 +384,43 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-5 font-mono text-xs text-[#68736D] text-center">
-                            #{rankPos}
+                          <span className="w-6 font-mono text-xs font-semibold text-[#174A3A] dark:text-[#A8C7B8] text-center">
+                            #{displayRank}
                           </span>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-xs text-[#174A3A] dark:text-[#A8C7B8] font-mono">
-                                #{team.team_number}
+                              <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9] font-mono">
+                                {team.team_number}
                               </span>
                               <span className="text-[#1F2522] dark:text-[#E7ECE9] text-xs font-medium truncate max-w-[120px]">
                                 {team.team_name}
                               </span>
                             </div>
-                            <div className="text-[10px] text-[#68736D] mt-0.5 font-mono">
-                              <span>Reliability: {team.avg_reliability}/5</span>
-                              <span className="mx-1">•</span>
+                            <div className="text-[10px] text-[#68736D] mt-0.5 font-mono flex items-center gap-1">
+                              {team.tba_record && <span>{team.tba_record}</span>}
+                              {team.tba_record && <span>•</span>}
                               <span>{team.matches_scouted} scouted</span>
+                              {(team.breakdowns_reported || 0) > 0 && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-rose-600 font-semibold">{team.breakdowns_reported} broke</span>
+                                </>
+                              )}
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right font-mono">
                           <div className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
-                            {team.avg_overall_rating} <span className="text-[10px] font-normal text-[#68736D]">pts</span>
+                            {team.tba_opr && team.tba_opr > 0 ? (
+                              <span>{team.tba_opr.toFixed(1)} <span className="text-[10px] font-normal text-[#68736D]">OPR</span></span>
+                            ) : (
+                              <span>{team.matches_scouted > 0 ? `${team.avg_driver_skill}★` : '—'}</span>
+                            )}
                           </div>
                           <span className="text-[10px] text-[#68736D] block">
-                            ★ {team.avg_driver_skill} • {team.total_fuel_scored} fuel
+                            ★ {team.avg_driver_skill > 0 ? team.avg_driver_skill.toFixed(1) : '—'} • Def: {team.avg_defense_rating > 0 ? team.avg_defense_rating.toFixed(1) : '—'}
                           </span>
                         </div>
                       </div>

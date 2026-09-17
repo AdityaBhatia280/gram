@@ -56,64 +56,105 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
         {/* Modal Content */}
         <div className="p-5 overflow-y-auto space-y-5">
           
-          {/* Top Metric Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-              <span className="text-[10px] text-[#68736D] uppercase font-mono tracking-wider block">Rating</span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl font-semibold font-mono text-[#174A3A] dark:text-[#A8C7B8]">{team.avg_overall_rating}</span>
-                <span className="text-[11px] font-mono text-[#68736D]">/ 100</span>
-              </div>
+          {/* TBA Official Standings Card */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#174A3A] dark:text-[#A8C7B8] flex items-center gap-1.5">
+                <span>The Blue Alliance Official Telemetry</span>
+              </h4>
+              <span className="text-[10px] font-mono text-[#68736D]">Live TBA API</span>
             </div>
 
-            <div className="p-3 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-              <span className="text-[10px] text-[#68736D] uppercase font-mono tracking-wider block">Avg Fuel / Match</span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">{team.avg_total_fuel}</span>
-                <span className="text-[10px] font-mono text-[#68736D]">({team.total_fuel_scored} tot)</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">TBA Rank</span>
+                <span className="text-lg font-semibold font-mono text-[#174A3A] dark:text-[#A8C7B8]">
+                  {team.tba_rank ? `#${team.tba_rank}` : '—'}
+                </span>
+                {team.tba_record && (
+                  <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">{team.tba_record}</span>
+                )}
               </div>
-            </div>
 
-            <div className="p-3 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-              <span className="text-[10px] text-[#68736D] uppercase font-mono tracking-wider block">Driver Skill</span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">{team.avg_driver_skill}</span>
-                <span className="text-[11px] font-mono text-[#68736D]">/ 5.0</span>
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Offensive PR (OPR)</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.tba_opr && team.tba_opr > 0 ? team.tba_opr.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">pts/match contribution</span>
               </div>
-            </div>
 
-            <div className="p-3 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-              <span className="text-[10px] text-[#68736D] uppercase font-mono tracking-wider block">Teleop Climb %</span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl font-semibold font-mono text-[#174A3A] dark:text-[#A8C7B8]">{team.teleop_climb_rate}%</span>
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Defensive PR (DPR)</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.tba_dpr && team.tba_dpr > 0 ? team.tba_dpr.toFixed(1) : '—'}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">points allowed</span>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">TBA Matches</span>
+                <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                  {team.tba_matches_played ?? team.matches_scouted}
+                </span>
+                <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">
+                  RP: {team.tba_ranking_points ?? '—'}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Capabilities Breakdown */}
-          <div className="p-3.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5">
-            <h4 className="text-xs font-mono font-medium tracking-wider uppercase text-[#68736D]">
-              Capabilities & Consistency
-            </h4>
+          {/* Radicubs Scouting Metrics */}
+          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#1F2522] dark:text-[#E7ECE9]">
+                Team 7503 Scouting Observation
+              </h4>
+              <span className="text-[10px] font-mono text-[#68736D]">{team.matches_scouted} match{team.matches_scouted === 1 ? '' : 'es'} logged</span>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div>
-                <span className="text-[#68736D] block text-[11px]">Auto Fuel Avg:</span>
-                <span className="text-[#1F2522] dark:text-[#E7ECE9] font-medium font-mono">{team.avg_auto_fuel} pcs</span>
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Driver Skill</span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                    {team.matches_scouted > 0 ? team.avg_driver_skill.toFixed(1) : '—'}
+                  </span>
+                  <span className="text-[10px] font-mono text-[#68736D]">/ 5★</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[#68736D] block text-[11px]">Auto Move Rate:</span>
-                <span className="text-[#174A3A] dark:text-[#A8C7B8] font-medium font-mono">{team.auto_move_rate}%</span>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Defense Rating</span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
+                    {team.matches_scouted > 0 ? team.avg_defense_rating.toFixed(1) : '—'}
+                  </span>
+                  <span className="text-[10px] font-mono text-[#68736D]">/ 5★</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[#68736D] block text-[11px]">Ground Pickup:</span>
-                <span className="text-[#1F2522] dark:text-[#E7ECE9] font-medium font-mono">{team.ground_pickup_rate}%</span>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Auto Movement</span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-lg font-semibold font-mono text-[#174A3A] dark:text-[#A8C7B8]">
+                    {team.matches_scouted > 0 ? `${team.movement_rate ?? team.auto_move_rate}%` : '—'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-[#68736D] block text-[11px]">Breakdowns:</span>
-                <span className={team.disabled_count > 0 ? 'text-rose-600 font-medium font-mono' : 'text-[#68736D] font-mono'}>
-                  {team.disabled_count} match{team.disabled_count === 1 ? '' : 'es'}
-                </span>
+
+              <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
+                <span className="text-[#68736D] block text-[10px] font-mono uppercase">Breakdowns</span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className={`text-lg font-semibold font-mono ${
+                    (team.breakdowns_reported || 0) > 0 ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'
+                  }`}>
+                    {team.matches_scouted > 0 ? `${team.breakdowns_reported ?? team.disabled_count}` : '—'}
+                  </span>
+                  {team.matches_scouted > 0 && (
+                    <span className="text-[10px] font-mono text-[#68736D]">({team.breakdown_rate ?? 0}%)</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -121,12 +162,12 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
           {/* Match Logs */}
           <div className="space-y-2">
             <h4 className="text-xs font-mono font-medium tracking-wider uppercase text-[#68736D]">
-              Scouted Match Records ({team.records.length})
+              Scouted Match Records & Notes ({team.records.length})
             </h4>
 
             {team.records.length === 0 ? (
               <div className="p-5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-center text-xs text-[#68736D] font-mono">
-                No scouting records for this team yet.
+                No scouting records for this team yet. Click "Scout This Team" to record observations.
               </div>
             ) : (
               <div className="space-y-2">
@@ -140,42 +181,32 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                         <span className="px-1.5 py-0.2 rounded font-mono font-medium bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#174A3A] dark:text-[#A8C7B8]">
                           {rec.match_number}
                         </span>
-                        {rec.alliance_station && (
-                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-medium ${
+                        {rec.alliance_color && (
+                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold ${
                             rec.alliance_color === 'red' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'
                           }`}>
-                            {rec.alliance_station}
+                            {rec.alliance_color.toUpperCase()}
                           </span>
                         )}
-                        <span className="text-[#68736D] font-mono">
-                          Score: <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-medium">{rec.overall_rating}</strong>
-                        </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-xs font-mono">
-                        <span className="text-[#1F2522] dark:text-[#E7ECE9]">★ {rec.driver_skill}</span>
+                      <div className="flex items-center gap-2 text-xs font-mono">
+                        <span className="text-[#1F2522] dark:text-[#E7ECE9]">Driver ★ {rec.driver_skill}</span>
                         <span className="text-[#68736D]">•</span>
-                        <span className="text-[#68736D]">Def {rec.defense_rating}</span>
+                        <span className="text-[#68736D]">Defense {rec.defense_rating}/5</span>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#68736D]">
-                      <span>Auto Fuel: <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">{rec.auto_fuel_scored}</strong></span>
+                      <span>Move: <strong className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">{rec.did_move || (rec.auto_moved ? 'YES' : 'NO')}</strong></span>
                       <span>•</span>
-                      <span>Teleop Fuel: <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">{rec.teleop_fuel_scored}</strong></span>
-                      <span>•</span>
-                      <span>Climb: <strong className="font-mono font-medium">{rec.teleop_climbed ? 'YES' : 'NO'}</strong></span>
-                      <span>•</span>
-                      <span>Style: {rec.playstyle}</span>
-                      {rec.is_disabled && (
-                        <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 text-[10px] font-mono">
-                          DISABLED
-                        </span>
-                      )}
+                      <span>Breakdown: <strong className={`font-mono font-medium ${
+                        (rec.did_break === 'YES' || rec.is_disabled) ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'
+                      }`}>{rec.did_break || (rec.is_disabled ? 'YES' : 'NO')}</strong></span>
                     </div>
 
                     {rec.comments && (
-                      <p className="text-xs text-[#1F2522] dark:text-[#E7ECE9] italic bg-white dark:bg-[#181D1B] p-2 rounded border border-[#E3E4DF] dark:border-[#29312E]">
+                      <p className="text-xs text-[#1F2522] dark:text-[#E7ECE9] bg-white dark:bg-[#181D1B] p-2 rounded border border-[#E3E4DF] dark:border-[#29312E]">
                         "{rec.comments}"
                       </p>
                     )}

@@ -1,4 +1,4 @@
-import { TBATeam, TBAMatch, TBATeamStatus, TBAEventSummary } from '../types';
+import { TBATeam, TBAMatch, TBATeamStatus, TBAEventSummary, TBAEventRankings, TBAEventOPRs } from '../types';
 
 export const DEFAULT_EVENT_KEY = '2026txfar';
 const EVENT_KEY_STORAGE = 'radicubs_active_event_key';
@@ -484,8 +484,9 @@ export async function getEventDetails(eventKey = getActiveEventKey()): Promise<T
 }
 
 export async function getEventTeams(eventKey = getActiveEventKey()): Promise<TBATeam[]> {
+  const cleanKey = eventKey.toLowerCase().trim();
   try {
-    const res = await fetch(`/api/tba/event/${eventKey}/teams`);
+    const res = await fetch(`/api/tba/event/${cleanKey}/teams`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -495,12 +496,13 @@ export async function getEventTeams(eventKey = getActiveEventKey()): Promise<TBA
   } catch (err) {
     console.warn('Failed to load teams from API, using fallback roster', err);
   }
-  return FALLBACK_TEAMS;
+  return cleanKey === DEFAULT_EVENT_KEY ? FALLBACK_TEAMS : [];
 }
 
 export async function getEventMatches(eventKey = getActiveEventKey()): Promise<TBAMatch[]> {
+  const cleanKey = eventKey.toLowerCase().trim();
   try {
-    const res = await fetch(`/api/tba/event/${eventKey}/matches`);
+    const res = await fetch(`/api/tba/event/${cleanKey}/matches`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -510,12 +512,60 @@ export async function getEventMatches(eventKey = getActiveEventKey()): Promise<T
   } catch (err) {
     console.warn('Failed to load matches from API, using fallback schedule', err);
   }
-  return generateFallbackMatches(eventKey);
+  return cleanKey === DEFAULT_EVENT_KEY ? generateFallbackMatches(cleanKey) : [];
+}
+
+export async function getEventRankings(eventKey = getActiveEventKey()): Promise<TBAEventRankings | null> {
+  const cleanKey = eventKey.toLowerCase().trim();
+  try {
+    const res = await fetch(`/api/tba/event/${cleanKey}/rankings`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.rankings) && data.rankings.length > 0) {
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load event rankings from API', err);
+  }
+  return null;
+}
+
+export async function getEventOPRs(eventKey = getActiveEventKey()): Promise<TBAEventOPRs | null> {
+  const cleanKey = eventKey.toLowerCase().trim();
+  try {
+    const res = await fetch(`/api/tba/event/${cleanKey}/oprs`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.oprs) {
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load event OPRs from API', err);
+  }
+  return null;
+}
+
+export async function getYearEvents(year: number | string = 2026): Promise<TBAEventSummary[]> {
+  try {
+    const res = await fetch(`/api/tba/events/year/${year}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load year events from API', err);
+  }
+  return [];
 }
 
 export async function getTeamEventStatus(teamKey = 'frc7503', eventKey = getActiveEventKey()): Promise<TBATeamStatus | null> {
+  const cleanKey = eventKey.toLowerCase().trim();
   try {
-    const res = await fetch(`/api/tba/team/${teamKey}/event/${eventKey}/status`);
+    const res = await fetch(`/api/tba/team/${teamKey}/event/${cleanKey}/status`);
     if (res.ok) {
       const data = await res.json();
       if (data) return data;
@@ -524,23 +574,7 @@ export async function getTeamEventStatus(teamKey = 'frc7503', eventKey = getActi
     console.warn('Failed to load team status from API', err);
   }
   
-  return {
-    qual: {
-      ranking: {
-        rank: 4,
-        record: { wins: 7, losses: 1, ties: 0 },
-        matches_played: 8,
-        qual_average: 84.5
-      }
-    },
-    alliance: {
-      name: 'Alliance 2 Captain',
-      number: 2,
-      pick: 0
-    },
-    playoff_status_str: 'Ready for Alliance Selection',
-    overall_status_str: 'Rank 4 with 7-1-0 record'
-  };
+  return null;
 }
 
 export async function getTBAStatus(): Promise<{ hasKey: boolean; eventKey: string; source: string }> {

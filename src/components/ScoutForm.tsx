@@ -67,24 +67,29 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
 
   const matchMap = useMemo(() => {
     const map = new Map<number, TBAMatch>();
-    matches.forEach(m => map.set(m.match_number, m));
+    const qualMatches = matches.filter(m => m.comp_level === 'qm');
+    if (qualMatches.length > 0) {
+      qualMatches.forEach(m => map.set(m.match_number, m));
+    } else {
+      matches.forEach(m => map.set(m.match_number, m));
+    }
     return map;
   }, [matches]);
 
   const teamLookup = useMemo(() => {
-    const map = new Map<string, string>();
-    teams.forEach(t => map.set(String(t.team_number), t.nickname || t.name));
+    const map = new Map<string, TBATeam>();
+    teams.forEach(t => map.set(String(t.team_number), t));
     return map;
   }, [teams]);
 
   // Teams playing in the currently entered match
-  const scheduledTeamsInMatch = useMemo(() => {
+  const matchAlliances = useMemo(() => {
     const cleanNum = parseInt(formState.match_number.replace(/\D/g, ''), 10);
-    if (isNaN(cleanNum) || !matchMap.has(cleanNum)) return [];
+    if (isNaN(cleanNum) || !matchMap.has(cleanNum)) return null;
     const matchObj = matchMap.get(cleanNum)!;
-    const red = matchObj.alliances.red.team_keys || [];
-    const blue = matchObj.alliances.blue.team_keys || [];
-    return [...red, ...blue].map(k => k.replace('frc', ''));
+    const red = (matchObj.alliances.red.team_keys || []).map(k => k.replace(/^frc/, ''));
+    const blue = (matchObj.alliances.blue.team_keys || []).map(k => k.replace(/^frc/, ''));
+    return { red, blue };
   }, [formState.match_number, matchMap]);
 
   const handleMovementChange = (status: 'yes' | 'partial' | 'no') => {
@@ -158,7 +163,8 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
     });
   };
 
-  const teamNick = teamLookup.get(formState.team_number.trim());
+  const selectedTeamObj = teamLookup.get(formState.team_number.trim());
+  const teamNick = selectedTeamObj ? (selectedTeamObj.nickname || selectedTeamObj.name) : '';
 
   const driverDescriptions: Record<number, string> = {
     5: 'World class — Elite precision, fluid cycle paths, best on field',
@@ -249,9 +255,13 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           <h3 className="text-xs font-semibold tracking-wider text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
             1. Team & Match
           </h3>
-          {teamNick && (
+          {teamNick ? (
             <span className="text-xs font-medium px-2 py-0.5 rounded bg-[#E7F0EA] text-[#174A3A] dark:bg-[#1A2E26] dark:text-[#A8C7B8]">
               {teamNick}
+            </span>
+          ) : (
+            <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
+              {teams.length > 0 ? `${teams.length} teams at ${currentEventKey.toUpperCase()}` : 'Loading teams...'}
             </span>
           )}
         </div>
@@ -283,30 +293,109 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
           </div>
         </div>
 
-        {/* Quick-tap scheduled teams if match is loaded */}
-        {scheduledTeamsInMatch.length > 0 && (
-          <div className="pt-1 space-y-1.5">
+        {/* Quick Team Picker from Competition Roster */}
+        {teams.length > 0 && (
+          <div className="space-y-1">
+            <label className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
+              Select from event roster:
+            </label>
+            <select
+              id="event-teams-dropdown"
+              value={formState.team_number}
+              onChange={(e) => setFormState(prev => ({ ...prev, team_number: e.target.value }))}
+              className="w-full py-2 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer"
+            >
+              <option value="">-- Choose team registered at {currentEventKey.toUpperCase()} ({teams.length} teams) --</option>
+              {[...teams]
+                .sort((a, b) => a.team_number - b.team_number)
+                .map(t => (
+                  <option key={t.team_number} value={String(t.team_number)}>
+                    #{t.team_number} — {t.nickname || t.name} {t.city ? `(${t.city}, ${t.state_prov})` : ''}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+
+        {/* Selected Team Verified Badge */}
+        {selectedTeamObj && (
+          <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                #{selectedTeamObj.team_number}
+              </span>
+              <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                {selectedTeamObj.nickname || selectedTeamObj.name}
+              </span>
+            </div>
             <span className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-              Teams in Match {formState.match_number}:
+              {selectedTeamObj.city && `${selectedTeamObj.city}, ${selectedTeamObj.state_prov}`}
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              {scheduledTeamsInMatch.map(tNum => {
-                const isSelected = formState.team_number === tNum;
-                return (
-                  <button
-                    key={tNum}
-                    type="button"
-                    onClick={() => setFormState(prev => ({ ...prev, team_number: tNum }))}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-colors cursor-pointer ${
-                      isSelected 
-                        ? 'bg-[#174A3A] text-white border-[#174A3A]' 
-                        : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] hover:border-[#174A3A]'
-                    }`}
-                  >
-                    {tNum}
-                  </button>
-                );
-              })}
+          </div>
+        )}
+
+        {/* Match Alliances Quick-Tap (Red vs Blue) */}
+        {matchAlliances && (
+          <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+            <span className="text-[11px] font-semibold text-[#68736D] dark:text-[#8B9892] uppercase font-mono">
+              Teams on field in Match {formState.match_number}:
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {/* Red Alliance */}
+              <div className="p-2 rounded-lg bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-1.5">
+                <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase font-mono">
+                  Red Alliance
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {matchAlliances.red.map(tNum => {
+                    const isSelected = formState.team_number === tNum;
+                    const nick = teamLookup.get(tNum)?.nickname || '';
+                    return (
+                      <button
+                        key={tNum}
+                        type="button"
+                        onClick={() => setFormState(prev => ({ ...prev, team_number: tNum }))}
+                        className={`p-1.5 rounded text-center border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-rose-600 text-white border-rose-700 font-bold shadow-sm'
+                            : 'bg-white dark:bg-[#181D1B] text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-950/40'
+                        }`}
+                      >
+                        <div className="font-mono text-xs font-semibold">#{tNum}</div>
+                        {nick && <div className="text-[9px] truncate">{nick}</div>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Blue Alliance */}
+              <div className="p-2 rounded-lg bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/40 space-y-1.5">
+                <span className="text-[10px] font-bold text-sky-700 dark:text-sky-400 uppercase font-mono">
+                  Blue Alliance
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {matchAlliances.blue.map(tNum => {
+                    const isSelected = formState.team_number === tNum;
+                    const nick = teamLookup.get(tNum)?.nickname || '';
+                    return (
+                      <button
+                        key={tNum}
+                        type="button"
+                        onClick={() => setFormState(prev => ({ ...prev, team_number: tNum }))}
+                        className={`p-1.5 rounded text-center border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-sky-600 text-white border-sky-700 font-bold shadow-sm'
+                            : 'bg-white dark:bg-[#181D1B] text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-950/40'
+                        }`}
+                      >
+                        <div className="font-mono text-xs font-semibold">#{tNum}</div>
+                        {nick && <div className="text-[9px] truncate">{nick}</div>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         )}

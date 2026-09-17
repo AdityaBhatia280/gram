@@ -196,6 +196,32 @@ export interface TBATeamStatus {
   overall_status_str?: string;
 }
 
+export interface TBARankingItem {
+  rank: number;
+  team_key: string;
+  record?: {
+    wins: number;
+    losses: number;
+    ties: number;
+  };
+  matches_played?: number;
+  qual_average?: number | null;
+  sort_orders?: number[];
+  extra_stats?: number[];
+}
+
+export interface TBAEventRankings {
+  rankings: TBARankingItem[];
+  sort_order_info?: { name: string; precision: number }[];
+  extra_stats_info?: { name: string; precision: number }[];
+}
+
+export interface TBAEventOPRs {
+  oprs: Record<string, number>;
+  dprs: Record<string, number>;
+  ccwms: Record<string, number>;
+}
+
 export interface TeamAggregatedStats {
   team_number: string;
   team_name: string;
@@ -221,6 +247,12 @@ export interface TeamAggregatedStats {
   records: ScoutingRecord[];
   tba_rank?: number;
   tba_record?: string;
+  tba_opr?: number;
+  tba_dpr?: number;
+  tba_matches_played?: number;
+  tba_ranking_points?: number;
+  movement_rate?: number;
+  breakdown_rate?: number;
 }
 
 export type UserRole = 'admin' | 'strategist' | 'pit' | 'scouter' | 'pending';

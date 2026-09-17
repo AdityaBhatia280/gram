@@ -13,7 +13,8 @@ import {
   Search, 
   FileText,
   Calendar,
-  Layers
+  Layers,
+  Star
 } from 'lucide-react';
 import { 
   AppUser, 
@@ -203,38 +204,53 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
     const sortedStats = [...resolvedStats];
 
     if (activeTab === 'scoring') {
+      // Prioritize TBA OPR, then TBA Rank, then scouted driver skill
       sortedStats.sort((a, b) => {
-        const relA = a.avg_reliability >= 3 ? 1 : 0.4;
-        const relB = b.avg_reliability >= 3 ? 1 : 0.4;
-        const scoreA = (a.avg_total_fuel * 2 + a.avg_overall_rating) * relA;
-        const scoreB = (b.avg_total_fuel * 2 + b.avg_overall_rating) * relB;
-        return scoreB - scoreA;
+        const oprA = a.tba_opr || 0;
+        const oprB = b.tba_opr || 0;
+        if (oprB !== oprA) return oprB - oprA;
+        const rankA = a.tba_rank && a.tba_rank > 0 ? a.tba_rank : 999;
+        const rankB = b.tba_rank && b.tba_rank > 0 ? b.tba_rank : 999;
+        return rankA - rankB;
       });
     } else if (activeTab === 'defense') {
+      // Prioritize Scouted Defense rating, then TBA DPR (lower DPR = allows fewer points)
       sortedStats.sort((a, b) => {
-        const scoreA = a.avg_defense_rating * (a.avg_reliability >= 3 ? 1 : 0.5);
-        const scoreB = b.avg_defense_rating * (b.avg_reliability >= 3 ? 1 : 0.5);
-        return scoreB - scoreA;
+        const defA = a.avg_defense_rating || 0;
+        const defB = b.avg_defense_rating || 0;
+        if (defB !== defA) return defB - defA;
+        const dprA = a.tba_dpr && a.tba_dpr > 0 ? a.tba_dpr : 999;
+        const dprB = b.tba_dpr && b.tba_dpr > 0 ? b.tba_dpr : 999;
+        return dprA - dprB;
       });
     } else if (activeTab === 'pathing') {
+      // Prioritize Scouted Driver Skill, then Autonomous movement rate
       sortedStats.sort((a, b) => {
-        const cycleBonusA = a.dominant_playstyle === 'Cycles' ? 2 : 0;
-        const cycleBonusB = b.dominant_playstyle === 'Cycles' ? 2 : 0;
-        const scoreA = (a.avg_driver_skill + cycleBonusA) * (a.avg_reliability >= 3 ? 1 : 0.5);
-        const scoreB = (b.avg_driver_skill + cycleBonusB) * (b.avg_reliability >= 3 ? 1 : 0.5);
-        return scoreB - scoreA;
+        const driverA = a.avg_driver_skill || 0;
+        const driverB = b.avg_driver_skill || 0;
+        if (driverB !== driverA) return driverB - driverA;
+        const moveA = a.movement_rate ?? a.auto_move_rate ?? 0;
+        const moveB = b.movement_rate ?? b.auto_move_rate ?? 0;
+        return moveB - moveA;
       });
     }
 
     const newList: PickListItem[] = sortedStats.map((s, idx) => {
       const existing = currentList.find(c => c.team_number === s.team_number);
+      const notesParts: string[] = [];
+      if (s.tba_rank) notesParts.push(`TBA Rank #${s.tba_rank}`);
+      if (s.tba_opr) notesParts.push(`OPR: ${s.tba_opr.toFixed(1)}`);
+      if (s.matches_scouted > 0) {
+        notesParts.push(`Driver ★${s.avg_driver_skill.toFixed(1)}`);
+        notesParts.push(`Def ${s.avg_defense_rating.toFixed(1)}/5`);
+      }
       return {
         team_number: s.team_number,
         team_name: s.team_name,
         rank: idx + 1,
         tier: existing?.tier || (idx < 4 ? 'Tier 1' : idx < 10 ? 'Tier 2' : 'Tier 3'),
         status: existing?.status || 'available',
-        notes: existing?.notes || `Reliability: ${s.avg_reliability}/5, Overall: ${s.avg_overall_rating}`
+        notes: existing?.notes || notesParts.join(' • ')
       };
     });
 
@@ -415,8 +431,8 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
             {filteredList.map((item, index) => {
               const isPicked = item.status === 'picked';
               const teamStats = statsMap.get(item.team_number);
-              const reliability = teamStats ? teamStats.avg_reliability : null;
-              const isUnreliable = reliability !== null && reliability < 3 && teamStats.matches_scouted > 0;
+              const breakdownsCount = teamStats ? (teamStats.breakdowns_reported ?? teamStats.disabled_count ?? 0) : 0;
+              const isUnreliable = teamStats && teamStats.matches_scouted > 0 && breakdownsCount > 0;
 
               return (
                 <div
@@ -456,7 +472,7 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
                         {isUnreliable && (
                           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 flex items-center gap-1">
                             <AlertTriangle className="w-2.5 h-2.5" />
-                            <span>Unreliable ({reliability}/5)</span>
+                            <span>{breakdownsCount} Breakdown{breakdownsCount === 1 ? '' : 's'}</span>
                           </span>
                         )}
 
@@ -467,20 +483,43 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
                         )}
                       </div>
 
-                      {/* Telemetry Stats */}
-                      {teamStats && teamStats.matches_scouted > 0 ? (
-                        <div className="flex items-center gap-2 text-[11px] font-mono text-[#68736D] flex-wrap">
-                          <span>{teamStats.matches_scouted} scouted</span>
-                          <span>•</span>
-                          <span>Rel: {teamStats.avg_reliability}/5</span>
-                          <span>•</span>
-                          <span>Fuel: {teamStats.avg_total_fuel}</span>
-                          <span>•</span>
-                          <span>Score: {teamStats.avg_overall_rating}</span>
-                        </div>
-                      ) : (
-                        <span className="text-[10px] text-[#68736D] italic">No match logs yet</span>
-                      )}
+                      {/* Telemetry Stats: Always populate TBA data and scouting stats if available */}
+                      <div className="flex items-center gap-2 text-[11px] font-mono text-[#68736D] flex-wrap pt-0.5">
+                        {teamStats?.tba_rank ? (
+                          <span className="font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
+                            Rank #{teamStats.tba_rank}
+                          </span>
+                        ) : null}
+
+                        {teamStats?.tba_opr && teamStats.tba_opr > 0 ? (
+                          <>
+                            <span>•</span>
+                            <span>{teamStats.tba_opr.toFixed(1)} OPR</span>
+                          </>
+                        ) : null}
+
+                        {teamStats && teamStats.matches_scouted > 0 ? (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center gap-0.5 text-[#1F2522] dark:text-[#E7ECE9]">
+                              <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                              <span>{teamStats.avg_driver_skill.toFixed(1)}</span>
+                            </span>
+                            <span>•</span>
+                            <span className="flex items-center gap-0.5">
+                              <Shield className="w-3 h-3 text-blue-500" />
+                              <span>{teamStats.avg_defense_rating.toFixed(1)}/5</span>
+                            </span>
+                            <span>•</span>
+                            <span>{teamStats.matches_scouted} scouted</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>•</span>
+                            <span className="italic">Unscouted</span>
+                          </>
+                        )}
+                      </div>
 
                       {item.notes && (
                         <p className="text-xs text-[#68736D] italic pt-0.5">

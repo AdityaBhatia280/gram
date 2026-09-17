@@ -25,14 +25,22 @@ import {
   TBAMatch, 
   TeamAggregatedStats,
   AppUser,
-  ROLE_PERMISSIONS
+  ROLE_PERMISSIONS,
+  TBAEventRankings,
+  TBAEventOPRs
 } from './types';
 import { 
   subscribeToScoutingData, 
   aggregateTeamStats, 
   getLocalRecords 
 } from './lib/scoutingStore';
-import { getEventTeams, getEventMatches, getActiveEventKey } from './lib/tbaApi';
+import { 
+  getEventTeams, 
+  getEventMatches, 
+  getEventRankings, 
+  getEventOPRs, 
+  getActiveEventKey 
+} from './lib/tbaApi';
 
 export default function App() {
   // Authentication State
@@ -70,6 +78,8 @@ export default function App() {
   const [scoutingRecords, setScoutingRecords] = useState<ScoutingRecord[]>(() => getLocalRecords());
   const [tbaTeams, setTbaTeams] = useState<TBATeam[]>([]);
   const [tbaMatches, setTbaMatches] = useState<TBAMatch[]>([]);
+  const [tbaRankings, setTbaRankings] = useState<TBAEventRankings | null>(null);
+  const [tbaOPRs, setTbaOPRs] = useState<TBAEventOPRs | null>(null);
   const [isLoadingTBA, setIsLoadingTBA] = useState<boolean>(true);
 
   // Sync active event key if changed anywhere in the window
@@ -200,15 +210,19 @@ export default function App() {
 
   // Fetch TBA event teams and match schedule dynamically for active event
   const loadTBAData = useCallback(async (eventKeyToLoad?: string) => {
-    const key = eventKeyToLoad || activeEventKey;
+    const key = (eventKeyToLoad || activeEventKey).toLowerCase().trim();
     setIsLoadingTBA(true);
     try {
-      const [teams, matches] = await Promise.all([
+      const [teams, matches, rankings, oprs] = await Promise.all([
         getEventTeams(key),
-        getEventMatches(key)
+        getEventMatches(key),
+        getEventRankings(key),
+        getEventOPRs(key)
       ]);
       setTbaTeams(teams);
       setTbaMatches(matches);
+      setTbaRankings(rankings);
+      setTbaOPRs(oprs);
     } catch (err) {
       console.warn('TBA load error:', err);
     } finally {
@@ -247,8 +261,8 @@ export default function App() {
 
   // Compute aggregated team stats reactively
   const teamsAggregated = useMemo(() => {
-    return aggregateTeamStats(scoutingRecords, tbaTeams);
-  }, [scoutingRecords, tbaTeams]);
+    return aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
+  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs]);
 
   // Handle quick action from dashboard to scout a specific team
   const handleScoutSpecificTeam = (teamNumber: string) => {

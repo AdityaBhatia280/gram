@@ -377,32 +377,70 @@ app.get('/api/tba/status', (req, res) => {
 
 // Event Teams endpoint
 app.get('/api/tba/event/:eventKey/teams', async (req, res) => {
-  const eventKey = req.params.eventKey || DEFAULT_EVENT_KEY;
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
   const data = await fetchFromTBA(`/event/${eventKey}/teams`);
   if (data && Array.isArray(data) && data.length > 0) {
     return res.json(data);
   }
-  return res.json(FALLBACK_TEAMS);
+  // If requesting the default farmersville event and offline, use fallback
+  if (eventKey === DEFAULT_EVENT_KEY) {
+    return res.json(FALLBACK_TEAMS);
+  }
+  return res.json(data || []);
 });
 
 // Event Matches endpoint
 app.get('/api/tba/event/:eventKey/matches', async (req, res) => {
-  const eventKey = req.params.eventKey || DEFAULT_EVENT_KEY;
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
   const data = await fetchFromTBA(`/event/${eventKey}/matches`);
   if (data && Array.isArray(data) && data.length > 0) {
     return res.json(data);
   }
-  return res.json(generateFallbackMatches(eventKey));
+  if (eventKey === DEFAULT_EVENT_KEY) {
+    return res.json(generateFallbackMatches(eventKey));
+  }
+  return res.json(data || []);
+});
+
+// Event Rankings endpoint (TBA Official Rankings)
+app.get('/api/tba/event/:eventKey/rankings', async (req, res) => {
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
+  const data = await fetchFromTBA(`/event/${eventKey}/rankings`);
+  if (data && data.rankings) {
+    return res.json(data);
+  }
+  return res.json({ rankings: [], extra_stats_info: [], sort_order_info: [] });
+});
+
+// Event OPRs / DPRs / CCWMs endpoint (TBA Official Power Ratings)
+app.get('/api/tba/event/:eventKey/oprs', async (req, res) => {
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
+  const data = await fetchFromTBA(`/event/${eventKey}/oprs`);
+  if (data && (data.oprs || data.dprs)) {
+    return res.json(data);
+  }
+  return res.json({ oprs: {}, dprs: {}, ccwms: {} });
+});
+
+// Search or list all events for a given year
+app.get('/api/tba/events/year/:year', async (req, res) => {
+  const year = req.params.year || '2026';
+  const data = await fetchFromTBA(`/events/${year}/simple`);
+  if (data && Array.isArray(data)) {
+    return res.json(data);
+  }
+  return res.json([]);
 });
 
 // Team Status at Event endpoint
 app.get('/api/tba/team/:teamKey/event/:eventKey/status', async (req, res) => {
-  const { teamKey, eventKey } = req.params;
+  const teamKey = req.params.teamKey.toLowerCase().trim();
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
   const data = await fetchFromTBA(`/team/${teamKey}/event/${eventKey}/status`);
   if (data && data.qual) {
     return res.json(data);
   }
-  // Realistic fallback status for Team 7503 Radicubs
+  // Realistic fallback status for Team 7503 Radicubs if offline
   return res.json({
     qual: {
       ranking: {
@@ -425,7 +463,7 @@ app.get('/api/tba/team/:teamKey/event/:eventKey/status', async (req, res) => {
 
 // Event details & webcasts endpoint
 app.get('/api/tba/event/:eventKey', async (req, res) => {
-  const eventKey = req.params.eventKey || DEFAULT_EVENT_KEY;
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
   const data = await fetchFromTBA(`/event/${eventKey}`);
   if (data) {
     return res.json(data);
