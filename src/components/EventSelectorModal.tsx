@@ -24,6 +24,7 @@ import {
   getClientTBAKey,
   setClientTBAKey
 } from '../lib/tbaApi';
+import { getActiveHomeTeam, getActiveHomeTeamName } from '../lib/scoutingStore';
 
 interface EventSelectorModalProps {
   isOpen: boolean;
@@ -78,7 +79,8 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const loadEvents = async () => {
     setLoading(true);
     try {
-      const data = await getTeamEvents('frc7503');
+      const homeTeam = getActiveHomeTeam();
+      const data = await getTeamEvents(`frc${homeTeam}`);
       if (data && data.length > 0) {
         setEvents(data);
       }
@@ -439,12 +441,12 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
             <span>Active: <strong className="font-mono text-[#1F2522] dark:text-[#E7ECE9]">{activeKey}</strong></span>
           </div>
           <a
-            href={`https://www.thebluealliance.com/team/7503`}
+            href={`https://www.thebluealliance.com/team/${getActiveHomeTeam()}`}
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-1 text-[#174A3A] dark:text-[#A8C7B8] hover:underline"
           >
-            <span>Team 7503 on TBA</span>
+            <span>Team {getActiveHomeTeam()} on TBA</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>

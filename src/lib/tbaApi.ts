@@ -327,16 +327,41 @@ export function setActiveEventKey(key: string, eventName?: string): void {
   }
 }
 
+function getEffectiveHomeTeamKey(): string {
+  if (typeof window !== 'undefined') {
+    const imp = localStorage.getItem('radicubs_impersonated_team');
+    if (imp && imp.trim()) return `frc${imp.trim().replace(/\D/g, '')}`;
+  }
+  return 'frc7503';
+}
+
 /**
  * Loads all events for a team directly from TBA
  */
-export async function getTeamEvents(teamKey = 'frc7503'): Promise<TBAEventSummary[]> {
-  const res = await fetchTBA(`/team/${teamKey}/events`);
-  if (res.data && Array.isArray(res.data)) {
+export async function getTeamEvents(teamKey?: string): Promise<TBAEventSummary[]> {
+  const targetKey = teamKey || getEffectiveHomeTeamKey();
+  const res = await fetchTBA(`/team/${targetKey}/events`);
+  if (res.data && Array.isArray(res.data) && res.data.length > 0) {
     return res.data;
   }
   // Return user custom events if any
   return getUserCustomEvents();
+}
+
+/**
+ * Loads detailed team information directly from TBA
+ */
+export async function fetchTeamInfo(teamNumber: string): Promise<TBATeam | null> {
+  const cleanNum = teamNumber.replace(/\D/g, '');
+  if (!cleanNum) return null;
+  const res = await fetchTBA(`/team/frc${cleanNum}`);
+  if (res.data && res.data.team_number) {
+    if (res.data.nickname && typeof window !== 'undefined') {
+      localStorage.setItem(`team_name_${cleanNum}`, res.data.nickname);
+    }
+    return res.data;
+  }
+  return null;
 }
 
 /**
@@ -419,9 +444,10 @@ export async function getEventOPRs(eventKey = getActiveEventKey()): Promise<TBAE
  * Loads team status at an event directly from TBA.
  * NO FALLBACK: If not available, returns null.
  */
-export async function getTeamEventStatus(teamKey = 'frc7503', eventKey = getActiveEventKey()): Promise<TBATeamStatus | null> {
+export async function getTeamEventStatus(teamKey?: string, eventKey = getActiveEventKey()): Promise<TBATeamStatus | null> {
+  const targetKey = teamKey || getEffectiveHomeTeamKey();
   const cleanKey = eventKey.toLowerCase().trim();
-  const res = await fetchTBA(`/team/${teamKey}/event/${cleanKey}/status`);
+  const res = await fetchTBA(`/team/${targetKey}/event/${cleanKey}/status`);
   if (res.data && res.data.qual) {
     return res.data;
   }

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { getActiveEventKey } from '../lib/tbaApi';
 import { AppUser, ROLE_PERMISSIONS } from '../types';
-import { getImpersonatedTeam, setImpersonatedTeam } from '../lib/scoutingStore';
+import { getImpersonatedTeam, setImpersonatedTeam, getActiveHomeTeamName } from '../lib/scoutingStore';
 
 interface NavbarProps {
   currentView: 'scout' | 'dashboard' | 'pit' | 'picklists';
@@ -119,11 +119,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-semibold text-[#1F2522] dark:text-[#E7ECE9] tracking-tight">
-              Radicubs
+              {impersonatedTeam ? getActiveHomeTeamName() : 'Radicubs'}
             </span>
             <span className="text-xs font-mono text-[#68736D] dark:text-[#8B9892]">
-              #7503
+              #{impersonatedTeam || '7503'}
             </span>
+
+            {impersonatedTeam && (
+              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40">
+                TEST MODE
+              </span>
+            )}
 
             <span className="text-[#E3E4DF] dark:text-[#29312E] mx-0.5">•</span>
 

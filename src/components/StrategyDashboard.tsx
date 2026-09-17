@@ -13,6 +13,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { TeamAggregatedStats } from '../types';
+import { getActiveHomeTeam } from '../lib/scoutingStore';
 
 interface StrategyDashboardProps {
   teamsData: TeamAggregatedStats[];
@@ -693,9 +694,9 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                             </span>
                           )}
                         </div>
-                        {team.team_number === '7503' && (
-                          <span className="px-1.5 py-0.2 rounded bg-[#E7F0EA] text-[#174A3A] dark:bg-[#1A2E26] dark:text-[#A8C7B8] text-[10px] font-mono font-medium">
-                            HOST
+                        {team.team_number === getActiveHomeTeam() && (
+                          <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
+                            US
                           </span>
                         )}
                       </div>

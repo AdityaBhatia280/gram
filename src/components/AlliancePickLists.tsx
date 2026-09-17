@@ -3,6 +3,7 @@ import {
   Trophy, 
   Shield, 
   Compass, 
+  ArrowRightLeft,
   ArrowUp, 
   ArrowDown, 
   Plus, 
@@ -224,8 +225,11 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
         return dprA - dprB;
       });
     } else if (activeTab === 'pathing') {
-      // Prioritize Scouted Driver Skill, then Autonomous movement rate
+      // Prioritize Scouted Passing / Feeding rate, then Driver Skill
       sortedStats.sort((a, b) => {
+        const feedScoreA = ((a.feed_rate || 0) * 10) + (a.avg_driver_skill || 0);
+        const feedScoreB = ((b.feed_rate || 0) * 10) + (b.avg_driver_skill || 0);
+        if (feedScoreB !== feedScoreA) return feedScoreB - feedScoreA;
         const driverA = a.avg_driver_skill || 0;
         const driverB = b.avg_driver_skill || 0;
         if (driverB !== driverA) return driverB - driverA;
@@ -342,7 +346,7 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
         {[
           { key: 'scoring', label: 'Scoring Robots', icon: Trophy },
           { key: 'defense', label: 'Defensive Bots', icon: Shield },
-          { key: 'pathing', label: 'Pathing & Flow', icon: Compass }
+          { key: 'pathing', label: 'Passing Only', icon: ArrowRightLeft }
         ].map((tab) => {
           const Icon = tab.icon;
           const isSelected = activeTab === tab.key;

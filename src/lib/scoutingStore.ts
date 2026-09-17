@@ -25,7 +25,8 @@ import {
   TBARankingItem,
   ScoutAssignment,
   RobotArchetype,
-  MovementOption
+  MovementOption,
+  PitDisplayConfig
 } from '../types';
 import { getActiveEventKey } from './tbaApi';
 
@@ -55,6 +56,85 @@ export function setImpersonatedTeam(teamNumber: string | null): void {
 export function getActiveHomeTeam(): string {
   const imp = getImpersonatedTeam();
   return imp && imp.trim() ? imp.trim() : '7503';
+}
+
+export function isImpersonating(): boolean {
+  const imp = getImpersonatedTeam();
+  return Boolean(imp && imp.trim() && imp.trim() !== '7503');
+}
+
+export const KNOWN_TEAM_NICKNAMES: Record<string, string> = {
+  '7503': 'Radicubs',
+  '254': 'The Cheesy Poofs',
+  '118': 'The Robonauts',
+  '148': 'Robowranglers',
+  '1678': 'Citrus Circuits',
+  '3310': 'Black Hawk Robotics',
+  '6357': 'The Spring Konstant',
+  '2056': 'OP Robotics',
+  '1690': 'Orbit',
+  '1323': 'MadTown Robotics',
+  '971': 'Spartan Robotics',
+  '973': 'Greybots',
+  '27': 'Team RUSH',
+  '33': 'Killer Bees',
+  '67': 'The HOT Team',
+  '111': 'WildStang',
+  '2481': 'Roboteers',
+  '179': 'Children of the Swamp',
+  '4414': 'HighTide',
+  '2910': 'Jack in the Bot'
+};
+
+export function getActiveHomeTeamName(): string {
+  const home = getActiveHomeTeam();
+  if (typeof window !== 'undefined') {
+    const cached = localStorage.getItem(`team_name_${home}`);
+    if (cached) return cached;
+  }
+  return KNOWN_TEAM_NICKNAMES[home] || `Team ${home}`;
+}
+
+export function setActiveHomeTeamName(teamNumber: string, nickname: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(`team_name_${teamNumber}`, nickname);
+}
+
+// Pit Monitor Display Widgets & Configurations
+const PIT_CONFIG_KEY = 'frcscout_pit_display_config';
+
+export const DEFAULT_PIT_DISPLAY_CONFIG: PitDisplayConfig = {
+  slot1: { widget: 'current_qual_match', isPinned: false },
+  slot2: { widget: 'our_next_match', isPinned: true },
+  slot3: { widget: 'next_qual_match', isPinned: false },
+  cycleIntervalSeconds: 8,
+};
+
+export function getPitDisplayConfig(): PitDisplayConfig {
+  if (typeof window === 'undefined') return DEFAULT_PIT_DISPLAY_CONFIG;
+  try {
+    const raw = localStorage.getItem(PIT_CONFIG_KEY);
+    if (!raw) return DEFAULT_PIT_DISPLAY_CONFIG;
+    const parsed = JSON.parse(raw);
+    return {
+      slot1: parsed.slot1 || DEFAULT_PIT_DISPLAY_CONFIG.slot1,
+      slot2: parsed.slot2 || DEFAULT_PIT_DISPLAY_CONFIG.slot2,
+      slot3: parsed.slot3 || DEFAULT_PIT_DISPLAY_CONFIG.slot3,
+      cycleIntervalSeconds: parsed.cycleIntervalSeconds || 8
+    };
+  } catch {
+    return DEFAULT_PIT_DISPLAY_CONFIG;
+  }
+}
+
+export function savePitDisplayConfig(config: PitDisplayConfig): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(PIT_CONFIG_KEY, JSON.stringify(config));
+    window.dispatchEvent(new CustomEvent('pitDisplayConfigChanged', { detail: config }));
+  } catch (err) {
+    console.error('Failed to save pit display config', err);
+  }
 }
 
 // Clean local cache storage (strictly for fast immediate UI rendering without demo clutter)

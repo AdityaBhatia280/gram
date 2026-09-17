@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch } from '../types';
 import { getTeamEventStatus, getActiveEventKey } from '../lib/tbaApi';
+import { getActiveHomeTeam, getActiveHomeTeamName, isImpersonating } from '../lib/scoutingStore';
+import { PitInfoSquares } from './PitInfoSquares';
 
 interface PitMonitorProps {
   teamsData: TeamAggregatedStats[];
@@ -28,6 +30,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   activeEventKey
 }) => {
   const currentEventKey = activeEventKey || getActiveEventKey();
+  const homeTeam = getActiveHomeTeam();
+  const homeTeamName = getActiveHomeTeamName();
   const [teamStatus, setTeamStatus] = useState<TBATeamStatus | null>(null);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -35,11 +39,11 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   const [customStreamInput, setCustomStreamInput] = useState<string>('');
   const [showStreamSettings, setShowStreamSettings] = useState<boolean>(false);
 
-  // Fetch Team 7503 status dynamically for active event
+  // Fetch Team status dynamically for active event and active home team
   useEffect(() => {
     let isMounted = true;
     const fetchStatus = async () => {
-      const data = await getTeamEventStatus('frc7503', currentEventKey);
+      const data = await getTeamEventStatus(`frc${homeTeam}`, currentEventKey);
       if (isMounted && data) {
         setTeamStatus(data);
       }
@@ -51,7 +55,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
       isMounted = false;
       clearInterval(interval);
     };
-  }, [currentEventKey]);
+  }, [currentEventKey, homeTeam]);
 
   // Update real-time clock & match countdown timer every second
   const [nowTimestamp, setNowTimestamp] = useState<number>(Date.now());
@@ -66,19 +70,19 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Find next qualification match for Radicubs 7503
-  const nextMatchFor7503 = useMemo(() => {
+  // Find next qualification match for US (active home team)
+  const nextMatchForUs = useMemo(() => {
     return matches.find(m => {
-      const has7503 = m.alliances.red.team_keys.includes('frc7503') || m.alliances.blue.team_keys.includes('frc7503');
-      return has7503 && (m.alliances.red.score === null || m.alliances.red.score === -1);
+      const hasUs = m.alliances.red.team_keys.includes(`frc${homeTeam}`) || m.alliances.blue.team_keys.includes(`frc${homeTeam}`);
+      return hasUs && (m.alliances.red.score === null || m.alliances.red.score === -1);
     });
-  }, [matches]);
+  }, [matches, homeTeam]);
 
   const nextGeneralMatch = useMemo(() => {
     return matches.find(m => m.alliances.red.score === null || m.alliances.red.score === -1);
   }, [matches]);
 
-  const activeUpcomingMatch = nextMatchFor7503 || nextGeneralMatch;
+  const activeUpcomingMatch = nextMatchForUs || nextGeneralMatch;
 
   const matchCountdownStr = useMemo(() => {
     if (!activeUpcomingMatch) return null;
@@ -110,11 +114,11 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
     });
   }, [teamsData]);
 
-  const hostTeam = useMemo(() => teamsData.find(t => t.team_number === '7503'), [teamsData]);
-  const rank = teamStatus?.qual?.ranking?.rank ?? (hostTeam?.tba_rank && hostTeam.tba_rank > 0 ? hostTeam.tba_rank : '—');
+  const homeTeamData = useMemo(() => teamsData.find(t => t.team_number === homeTeam), [teamsData, homeTeam]);
+  const rank = teamStatus?.qual?.ranking?.rank ?? (homeTeamData?.tba_rank && homeTeamData.tba_rank > 0 ? homeTeamData.tba_rank : '—');
   const recordStr = teamStatus?.qual?.ranking?.record 
     ? `${teamStatus.qual.ranking.record.wins}-${teamStatus.qual.ranking.record.losses}-${teamStatus.qual.ranking.record.ties}`
-    : (hostTeam?.tba_record || '—');
+    : (homeTeamData?.tba_record || '—');
 
   const scrollingItems = useMemo(() => {
     if (sortedLeaderboard.length === 0) return [];
@@ -151,16 +155,19 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
         id="pit-monitor-header"
         className="px-5 py-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-4 shrink-0"
       >
-        {/* Left: Radicubs Status & Active Event */}
+        {/* Left: Radicubs / US Status & Active Event */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-semibold text-base">
-            7503
+          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] font-mono font-bold text-base shadow-xs">
+            {homeTeam}
           </div>
 
           <div className="flex flex-col">
             <div className="flex items-center flex-wrap gap-2">
               <h1 className="text-base sm:text-lg font-semibold tracking-tight text-[#1F2522] dark:text-[#E7ECE9] flex items-center gap-2">
-                <span>Radicubs 7503</span>
+                <span>{homeTeamName} #{homeTeam}</span>
+                <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
+                  US
+                </span>
                 <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
                 <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
                   Rank: <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-mono font-semibold">{rank}</strong>
@@ -197,7 +204,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <Timer className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
               <div>
                 <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">
-                  {nextMatchFor7503 ? 'Next 7503 Match' : 'Upcoming Match'}
+                  {nextMatchForUs ? `Next Match for US (#${homeTeam})` : 'Upcoming Match'}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
@@ -227,117 +234,125 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
         </div>
       </header>
 
-      {/* 2. MAIN GRID (STREAM + LIVE LEADERBOARD) */}
+      {/* 2. MAIN GRID (16:9 STREAM & 3 INFO SQUARES + LIVE LEADERBOARD) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[580px]">
         
-        {/* STREAM PANEL (8 Cols) */}
-        <main className="lg:col-span-8 flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">
+        {/* LEFT COLUMN: 1920x1080 Aspect Feed + 3 Interchanging Squares (8 Cols) */}
+        <div className="lg:col-span-8 flex flex-col gap-4">
           
-          {/* Stream Header */}
-          <div className="px-4 py-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-rose-600" />
-              <span className="text-xs font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
-                Live Competition Feed ({currentEventKey.toUpperCase()})
-              </span>
-            </div>
+          {/* STREAM PANEL */}
+          <main className="flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden shadow-xs">
+            
+            {/* Stream Header */}
+            <div className="px-4 py-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                <span className="text-xs font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                  Live Competition Feed ({currentEventKey.toUpperCase()})
+                </span>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                  16:9 Webcast
+                </span>
+              </div>
 
-            <button
-              id="toggle-stream-settings-btn"
-              onClick={() => setShowStreamSettings(prev => !prev)}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
-            >
-              <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
-              <span>Change Stream</span>
-            </button>
-          </div>
-
-          {/* Stream Settings */}
-          {showStreamSettings && (
-            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center gap-2">
-              <input
-                type="text"
-                value={customStreamInput}
-                onChange={(e) => setCustomStreamInput(e.target.value)}
-                placeholder="Paste YouTube or Twitch stream URL..."
-                className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
-              />
               <button
-                onClick={handleApplyStream}
-                className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
+                id="toggle-stream-settings-btn"
+                onClick={() => setShowStreamSettings(prev => !prev)}
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
               >
-                Apply
+                <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                <span>Change Stream</span>
               </button>
             </div>
-          )}
 
-          {/* Video Stream */}
-          <div className="relative flex-1 bg-black min-h-[420px] flex items-center justify-center overflow-hidden">
-            <iframe
-              id="tba-livestream-iframe"
-              src={streamUrl}
-              title="FRC Event Webcast"
-              className="w-full h-full border-0 absolute inset-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+            {/* Stream Settings */}
+            {showStreamSettings && (
+              <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center gap-2">
+                <input
+                  type="text"
+                  value={customStreamInput}
+                  onChange={(e) => setCustomStreamInput(e.target.value)}
+                  placeholder="Paste YouTube or Twitch stream URL..."
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                />
+                <button
+                  onClick={handleApplyStream}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
 
-            <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-[#181D1B]/80 backdrop-blur-xs border border-[#29312E] text-xs text-stone-300 flex items-center gap-2">
-              <Radio className="w-3 h-3 text-[#A8C7B8]" />
-              <span className="font-mono text-[11px]">Field Webcast • {currentEventKey.toUpperCase()}</span>
+            {/* 1920x1080 (16:9) Proportioned Video Stream Container */}
+            <div className="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+              <iframe
+                id="tba-livestream-iframe"
+                src={streamUrl}
+                title="FRC Event Webcast"
+                className="w-full h-full border-0 absolute inset-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+
+              <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-[#181D1B]/80 backdrop-blur-xs border border-[#29312E] text-xs text-stone-300 flex items-center gap-2">
+                <Radio className="w-3 h-3 text-[#A8C7B8]" />
+                <span className="font-mono text-[11px]">Field Webcast • {currentEventKey.toUpperCase()}</span>
+              </div>
             </div>
-          </div>
 
-          {/* Next Match strip or Event Completion Summary */}
-          {activeUpcomingMatch ? (
-            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3">
-                <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
-                  Match Q{activeUpcomingMatch.match_number}:
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-mono text-[10px] font-semibold">RED</span>
-                  <span className="font-mono text-xs text-rose-700">
-                    {activeUpcomingMatch.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ')}
+            {/* Next Match strip or Event Completion Summary */}
+            {activeUpcomingMatch ? (
+              <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                    Match Q{activeUpcomingMatch.match_number}:
                   </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-mono text-[10px] font-semibold">RED</span>
+                    <span className="font-mono text-xs text-rose-700">
+                      {activeUpcomingMatch.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ')}
+                    </span>
+                  </div>
+                  <span className="text-[#68736D]">vs</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono text-[10px] font-semibold">BLUE</span>
+                    <span className="font-mono text-xs text-blue-700">
+                      {activeUpcomingMatch.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ')}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-[#68736D]">vs</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono text-[10px] font-semibold">BLUE</span>
-                  <span className="font-mono text-xs text-blue-700">
-                    {activeUpcomingMatch.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ')}
+
+                <div className="text-[11px] font-mono text-[#68736D]">
+                  Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
+                </div>
+              </div>
+            ) : (
+              <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono text-[10px] font-bold uppercase">
+                    Event Status
+                  </span>
+                  <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                    {matches.length > 0 ? `All ${matches.length} Scheduled Qualification Matches Finished` : 'Standings Synced'}
                   </span>
                 </div>
               </div>
+            )}
+          </main>
 
-              <div className="text-[11px] font-mono text-[#68736D]">
-                Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
-              </div>
-            </div>
-          ) : (
-            <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono text-[10px] font-bold uppercase">
-                  Event Status
-                </span>
-                <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
-                  {matches.length > 0 ? `All ${matches.length} Scheduled Qualification Matches Finished` : 'Standings Synced'}
-                </span>
-                {teamStatus?.alliance?.name && (
-                  <span className="text-xs text-[#174A3A] dark:text-[#A8C7B8] font-medium font-mono">
-                    • {teamStatus.alliance.name} (Pick {teamStatus.alliance.pick})
-                  </span>
-                )}
-              </div>
-
-              {teamStatus?.playoff?.status && (
-                <div className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">
-                  Playoff: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamStatus.playoff.status}</strong> (Record: {teamStatus.playoff.record ? `${teamStatus.playoff.record.wins}-${teamStatus.playoff.record.losses}-${teamStatus.playoff.record.ties}` : '—'})
-                </div>
-              )}
-            </div>
-          )}
-        </main>
+          {/* 3 EQUALLY SHAPED SQUARES UNDER THE FEED (Interchanging / Pinnable) */}
+          <PitInfoSquares
+            matches={matches}
+            teamsData={teamsData}
+            teamStatus={teamStatus}
+            currentEventKey={currentEventKey}
+            activeHomeTeam={homeTeam}
+            activeHomeTeamName={homeTeamName}
+            onSelectTeam={onSelectTeam}
+            nowTimestamp={nowTimestamp}
+          />
+        </div>
 
         {/* SIDEBAR: Live Leaderboard (4 Cols) */}
         <aside className="lg:col-span-4 flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">

@@ -18,7 +18,11 @@ import {
   RefreshCw,
   Eye,
   EyeOff,
-  UserCheck
+  UserCheck,
+  LayoutGrid,
+  Pin,
+  PinOff,
+  RotateCw
 } from 'lucide-react';
 import { 
   AppUser, 
@@ -27,7 +31,9 @@ import {
   ROLE_PERMISSIONS, 
   ScoutAssignment, 
   TBATeam, 
-  TBAMatch 
+  TBAMatch,
+  PitDisplayConfig,
+  PitWidgetType
 } from '../types';
 import { 
   subscribeToAllTeamUsers, 
@@ -43,7 +49,9 @@ import {
   deleteScoutAssignment, 
   resetEventScoutingData, 
   getImpersonatedTeam, 
-  setImpersonatedTeam 
+  setImpersonatedTeam,
+  getPitDisplayConfig,
+  savePitDisplayConfig
 } from '../lib/scoutingStore';
 import { 
   getClientTBAKey, 

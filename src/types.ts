@@ -191,9 +191,31 @@ export interface EventPickLists {
   event_key: string;
   scoring: PickListItem[]; // Best scoring robots
   defense: PickListItem[]; // Defensive bots
-  pathing: PickListItem[]; // Best pathing / cycle flow robots
+  pathing: PickListItem[]; // Passing Only specialist robots
   updated_at?: number;
   updated_by?: string;
+}
+
+// Pit Monitor Display Widgets & Configurations
+export type PitWidgetType = 
+  | 'current_qual_match'     // Current / Latest On-Field Match (Live scores, alliances, breakdown)
+  | 'next_qual_match'        // Next Qual Match (General upcoming match on field)
+  | 'our_next_match'         // Our Team's Next Match (Alliance station, partners, opponents, countdown)
+  | 'our_team_status'        // Our Team Rankings, Record & OPR
+  | 'event_progress'         // Event Progress & Qualification Matches Count
+  | 'top_scorer_snapshot'    // Top Scoring Bot / Cycles Leader
+  | 'playoff_alliance_alert';// Playoff & Alliance Outlook
+
+export interface PitSlotConfig {
+  widget: PitWidgetType;
+  isPinned: boolean;
+}
+
+export interface PitDisplayConfig {
+  slot1: PitSlotConfig;
+  slot2: PitSlotConfig;
+  slot3: PitSlotConfig;
+  cycleIntervalSeconds: number;
 }
 
 export interface TBAEventSummary {

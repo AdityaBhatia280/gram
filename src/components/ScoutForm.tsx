@@ -591,7 +591,7 @@ export const ScoutForm: React.FC<ScoutFormProps> = ({
                 Bump Only Robot
               </span>
               <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] leading-tight block">
-                Robot is configured specifically for bump crossing / low-profile intake.
+                Robot is configured specifically for bump crossing.
               </span>
             </div>
           </label>
