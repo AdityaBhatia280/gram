@@ -74,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   const roleConfig = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.scouter;
+  const canViewPickLists = user.role === 'admin' || user.role === 'captain' || user.role === 'strategist' || user.role === 'viewer' || user.canViewPickList;
   const [activeEventKey, setActiveEventKey] = useState<string>(activeEventKeyProp || getActiveEventKey());
 
   useEffect(() => {
@@ -262,11 +263,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* Alliance Pick Lists */}
-          {(user.role === 'admin' || user.canViewPickList) && (
+          {canViewPickLists && (
             <button
               id="nav-picklists-btn"
               onClick={() => onViewChange('picklists')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 currentView === 'picklists'
                   ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
                   : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
@@ -282,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="nav-pit-btn"
               onClick={() => onViewChange('pit')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 currentView === 'pit'
                   ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
                   : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
@@ -296,17 +297,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: Thoughtfully Balanced Controls */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Admin Roster Link */}
-          {roleConfig.canManagePermissions && onOpenAdminModal && (
+          {/* Team Roster & Administration Link (Available for all logged-in members) */}
+          {onOpenAdminModal && (
             <button
               id="open-admin-permissions-btn"
               onClick={onOpenAdminModal}
-              title="Team Roster & Roles"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-xs font-medium transition-colors"
+              title={roleConfig.canManagePermissions ? "Team Roster & Administration" : "Team Roster Directory"}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-xs font-medium transition-colors cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#68736D] dark:text-[#8B9892]" />
               <span className="hidden sm:inline">Roster</span>
-              {pendingUsersCount > 0 && (
+              {roleConfig.canManagePermissions && pendingUsersCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white text-[10px] font-mono">
                   {pendingUsersCount}
                 </span>
@@ -415,7 +416,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             Strategy
           </button>
         )}
-        {(user.role === 'admin' || user.canViewPickList) && (
+        {canViewPickLists && (
           <button
             onClick={() => onViewChange('picklists')}
             className={`flex-1 py-1.5 rounded-md text-xs font-medium text-center ${

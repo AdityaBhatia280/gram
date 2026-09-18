@@ -70,11 +70,16 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
   const [tempNotes, setTempNotes] = useState('');
   const [searchFilter, setSearchFilter] = useState('');
 
-  // Check if current user has view and edit rights
+  // Check if current user has edit and auto-rank rights
   const isAdmin = useMemo(() => {
     if (!currentUser) return false;
     const email = currentUser.email.toLowerCase().trim();
-    return email === SUPER_ADMIN_EMAIL.toLowerCase().trim() || currentUser.role === 'admin';
+    return (
+      email === SUPER_ADMIN_EMAIL.toLowerCase().trim() || 
+      currentUser.role === 'captain' || 
+      currentUser.role === 'admin' || 
+      currentUser.role === 'strategist'
+    );
   }, [currentUser]);
 
   // Subscribe to real-time picklists for the current active event

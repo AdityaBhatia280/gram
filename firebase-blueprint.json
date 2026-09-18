@@ -35,7 +35,7 @@
         "email": { "type": "string", "description": "Google account email" },
         "displayName": { "type": "string", "description": "User display name" },
         "photoURL": { "type": "string", "description": "Google profile photo URL" },
-        "role": { "type": "string", "enum": ["admin", "strategist", "pit", "scouter", "pending"] },
+        "role": { "type": "string", "enum": ["captain", "admin", "strategist", "viewer", "pit", "scouter", "pending"] },
         "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
         "canViewPickList": { "type": "boolean", "description": "Whether user is explicitly granted pick list viewing privileges" },
         "requestedRole": { "type": "string", "description": "Role requested by user during signup" },

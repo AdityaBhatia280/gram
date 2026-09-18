@@ -123,12 +123,24 @@ export function subscribeToAllTeamUsers(
       snapshot.forEach((doc) => {
         users.push(doc.data() as AppUser);
       });
-      // Sort: Pending users first, then admins, then strategists, then others
+      // Sort: Pending users first, then Primary Admin, Captain, Admin, Strategist, Viewer, Pit, Scouter
+      const roleRank: Record<UserRole, number> = {
+        captain: 1,
+        admin: 2,
+        strategist: 3,
+        viewer: 4,
+        pit: 5,
+        scouter: 6,
+        pending: 7
+      };
+
       users.sort((a, b) => {
         if (a.status === 'pending' && b.status !== 'pending') return -1;
         if (a.status !== 'pending' && b.status === 'pending') return 1;
         if (a.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return -1;
         if (b.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return 1;
+        const rankDiff = (roleRank[a.role] || 99) - (roleRank[b.role] || 99);
+        if (rankDiff !== 0) return rankDiff;
         return (b.lastLoginAt || 0) - (a.lastLoginAt || 0);
       });
       onUpdate(users);

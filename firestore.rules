@@ -16,7 +16,7 @@ service cloud.firestore {
       return isSuperAdmin() || (
         isAuthenticated() &&
         exists(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)).data.role == 'admin' &&
+        (get(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)).data.role in ['captain', 'admin']) &&
         get(/databases/$(database)/documents/users_permissions_2026/$(request.auth.uid)).data.status == 'approved'
       );
     }

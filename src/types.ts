@@ -353,7 +353,7 @@ export interface TeamAggregatedStats {
   no_defense_matches_count?: number;
 }
 
-export type UserRole = 'admin' | 'strategist' | 'pit' | 'scouter' | 'pending';
+export type UserRole = 'captain' | 'admin' | 'strategist' | 'viewer' | 'pit' | 'scouter' | 'pending';
 export type UserStatus = 'approved' | 'pending' | 'rejected';
 
 export const SUPER_ADMIN_EMAIL = 'adityabhatia280@gmail.com';
@@ -366,7 +366,7 @@ export interface AppUser {
   role: UserRole;
   status: UserStatus;
   requestedRole?: UserRole;
-  canViewPickList?: boolean; // Admin can toggle access for specific scouts/strategists
+  canViewPickList?: boolean; // Explicit toggle for users who need custom picklist access
   createdAt: number;
   updatedAt?: number;
   lastLoginAt?: number;
@@ -385,23 +385,41 @@ export interface RolePermissionConfig {
 }
 
 export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
+  captain: {
+    canAccessScout: true,
+    canAccessPit: true,
+    canAccessStrategy: true,
+    canAccessPickList: true,
+    canManagePermissions: true,
+    badgeLabel: 'Captain',
+    missionDescription: 'Team Captain: executive leadership over scouting, pit station, strategy analytics, picklists, and team roster.'
+  },
   admin: {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
     canAccessPickList: true,
     canManagePermissions: true,
-    badgeLabel: 'Strategist',
+    badgeLabel: 'Admin',
     missionDescription: 'Full access: match scouting, pit monitor, telemetry, picklist ranking, and team roster management.'
   },
   strategist: {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
-    canAccessPickList: false, // By default restricted to admin unless admin grants access
+    canAccessPickList: false, // Can be toggled on by admin/captain
     canManagePermissions: false,
     badgeLabel: 'Strategist',
     missionDescription: 'Analytics access: match scouting, pit monitor, team comparisons, and telemetry.'
+  },
+  viewer: {
+    canAccessScout: false,
+    canAccessPit: true,
+    canAccessStrategy: true,
+    canAccessPickList: true,
+    canManagePermissions: false,
+    badgeLabel: 'Strategy & Picklist Viewer',
+    missionDescription: 'Strategy viewer: read-only access to strategy metrics, team matrix, and alliance pick lists.'
   },
   pit: {
     canAccessScout: false,
@@ -409,7 +427,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
     canAccessStrategy: false,
     canAccessPickList: false,
     canManagePermissions: false,
-    badgeLabel: 'Pit Crew',
+    badgeLabel: 'Pit Monitor',
     missionDescription: 'Pit Station: real-time event webcast, live leaderboard, and team schedule tracking.'
   },
   scouter: {
@@ -428,7 +446,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
     canAccessPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Pending Approval',
-    missionDescription: 'Awaiting role authorization from team leadership.'
+    missionDescription: 'Waiting for admin to approve your account. Come back later.'
   }
 };
 

@@ -25,6 +25,7 @@ import {
   TeamAggregatedStats,
   AppUser,
   ROLE_PERMISSIONS,
+  SUPER_ADMIN_EMAIL,
   TBAEventRankings,
   TBAEventOPRs,
   StatboticsEventPayload
@@ -222,9 +223,9 @@ export default function App() {
     logOut();
   };
 
-  // If logged-in user is admin, listen to all team members for pending approval count
+  // If logged-in user is admin/captain/super-admin, listen to all team members for pending approval count
   useEffect(() => {
-    if (appUser?.role === 'admin') {
+    if (appUser?.role === 'admin' || appUser?.role === 'captain' || appUser?.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
       const unsub = subscribeToAllTeamUsers((users) => {
         const pending = users.filter(u => u.status === 'pending').length;
         setPendingUsersCount(pending);
@@ -233,18 +234,22 @@ export default function App() {
     } else {
       setPendingUsersCount(0);
     }
-  }, [appUser?.role]);
+  }, [appUser?.role, appUser?.email]);
 
   // Enforce role-based station view rules
   useEffect(() => {
     if (!appUser || appUser.status !== 'approved') return;
 
     const perms = ROLE_PERMISSIONS[appUser.role];
+    const canAccessPicklists = perms?.canManagePickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList;
+
     if (appUser.role === 'scouter' && currentView !== 'scout') {
       handleViewChange('scout');
-    } else if (appUser.role === 'pit' && currentView !== 'pit') {
+    } else if (appUser.role === 'pit' && currentView !== 'pit' && currentView !== 'scout') {
       handleViewChange('pit');
-    } else if (currentView === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) {
+    } else if (appUser.role === 'viewer' && currentView !== 'dashboard' && currentView !== 'picklists') {
+      handleViewChange('dashboard');
+    } else if (currentView === 'picklists' && !canAccessPicklists) {
       handleViewChange('dashboard');
     }
   }, [appUser?.role, appUser?.status, appUser?.canViewPickList, currentView]);
@@ -257,10 +262,12 @@ export default function App() {
         // Check permissions
         if (appUser && appUser.status === 'approved') {
           const perms = ROLE_PERMISSIONS[appUser.role];
-          if (hash === 'scout' && !perms.canAccessScout) return;
-          if (hash === 'pit' && !perms.canAccessPit) return;
-          if (hash === 'dashboard' && !perms.canAccessStrategy) return;
-          if (hash === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) return;
+          const canAccessPicklists = perms?.canManagePickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList;
+
+          if (hash === 'scout' && !perms?.canAccessScout) return;
+          if (hash === 'pit' && !perms?.canAccessPit) return;
+          if (hash === 'dashboard' && !perms?.canAccessStrategy) return;
+          if (hash === 'picklists' && !canAccessPicklists) return;
         }
         setCurrentView(hash as any);
       }
@@ -273,10 +280,12 @@ export default function App() {
     // Check permission
     if (appUser && appUser.status === 'approved') {
       const perms = ROLE_PERMISSIONS[appUser.role];
-      if (view === 'scout' && !perms.canAccessScout) return;
-      if (view === 'pit' && !perms.canAccessPit) return;
-      if (view === 'dashboard' && !perms.canAccessStrategy) return;
-      if (view === 'picklists' && appUser.role !== 'admin' && !appUser.canViewPickList) return;
+      const canAccessPicklists = perms?.canManagePickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList;
+
+      if (view === 'scout' && !perms?.canAccessScout) return;
+      if (view === 'pit' && !perms?.canAccessPit) return;
+      if (view === 'dashboard' && !perms?.canAccessStrategy) return;
+      if (view === 'picklists' && !canAccessPicklists) return;
     }
 
     setCurrentView(view);
@@ -527,7 +536,7 @@ export default function App() {
 
   // 2. Unauthenticated: Google Login Portal
   if (!firebaseUser || !appUser) {
-    return <LoginPage onDemoLogin={handleDemoLogin} />;
+    return <LoginPage />;
   }
 
   // 3. Authenticated but Pending or Suspended Approval
@@ -625,7 +634,7 @@ export default function App() {
           />
         )}
 
-        {currentView === 'picklists' && (appUser.role === 'admin' || appUser.canViewPickList) && (
+        {currentView === 'picklists' && (ROLE_PERMISSIONS[appUser.role]?.canAccessPickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList) && (
           <AlliancePickLists
             currentUser={appUser}
             teamsData={teamsAggregated}
@@ -677,7 +686,7 @@ export default function App() {
         onScoutTeam={handleScoutSpecificTeam}
         statboticsDisabled={statboticsDisabled}
         onAddToPicklist={() => {
-          if (appUser.role === 'admin' || appUser.canViewPickList) {
+          if (ROLE_PERMISSIONS[appUser.role]?.canAccessPickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList) {
             handleViewChange('picklists');
           } else if (ROLE_PERMISSIONS[appUser.role]?.canAccessStrategy) {
             handleViewChange('dashboard');
@@ -686,7 +695,7 @@ export default function App() {
       />
 
       {/* Admin Permissions & Team Access Management Modal */}
-      {isAdminModalOpen && appUser.role === 'admin' && (
+      {isAdminModalOpen && (
         <AdminPermissionsModal
           currentUser={appUser}
           activeEventKey={activeEventKey}

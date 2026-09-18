@@ -165,7 +165,45 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     return () => unsub();
   }, [currentEventKey]);
 
+  // Authority checks
   const pendingCount = users.filter(u => u.status === 'pending').length;
+  const isSuperAdmin = currentUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  const isCaptain = currentUser.role === 'captain';
+  const isAdmin = currentUser.role === 'admin';
+  const canManage = isSuperAdmin || isCaptain || isAdmin;
+
+  // Available roles for assignment based on current user authority
+  const getAssignableRoles = (): UserRole[] => {
+    if (isSuperAdmin) {
+      return ['captain', 'admin', 'strategist', 'viewer', 'pit', 'scouter'];
+    }
+    if (isCaptain) {
+      return ['admin', 'strategist', 'viewer', 'pit', 'scouter'];
+    }
+    if (isAdmin) {
+      return ['strategist', 'viewer', 'pit', 'scouter'];
+    }
+    return [];
+  };
+
+  // Determine if current user can edit a specific target user
+  const canEditTargetUser = (targetUser: AppUser): boolean => {
+    if (!canManage) return false;
+    const targetIsSuperAdmin = targetUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+    if (targetIsSuperAdmin) return false; // Nobody can modify Primary Admin
+    if (isSuperAdmin) return true; // Primary Admin can modify anyone else
+    if (isCaptain) {
+      // Captain cannot modify other Captains or Primary Admin
+      return targetUser.role !== 'captain';
+    }
+    if (isAdmin) {
+      // Admin cannot modify Captains, other Admins, or Primary Admin
+      return targetUser.role !== 'captain' && targetUser.role !== 'admin';
+    }
+    return false;
+  };
+
+  const assignableRoles = getAssignableRoles();
 
   const showNotification = (msg: string) => {
     setStatusMsg(msg);
@@ -349,6 +387,60 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     return true;
   });
 
+  const renderRoleBadge = (targetRole: UserRole, isTargetSuperAdmin: boolean) => {
+    if (isTargetSuperAdmin) {
+      return (
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+          Primary Admin
+        </span>
+      );
+    }
+    switch (targetRole) {
+      case 'captain':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+            Team Captain
+          </span>
+        );
+      case 'admin':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-500/30">
+            Admin
+          </span>
+        );
+      case 'strategist':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/30">
+            Strategist
+          </span>
+        );
+      case 'viewer':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border border-indigo-500/30">
+            Strategy & Picklist Viewer
+          </span>
+        );
+      case 'pit':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-orange-500/15 text-orange-800 dark:text-orange-300 border border-orange-500/30">
+            Pit Monitor
+          </span>
+        );
+      case 'scouter':
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/20">
+            Scouter
+          </span>
+        );
+      default:
+        return (
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+            Pending
+          </span>
+        );
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
       <div className="bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
@@ -356,12 +448,16 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#174A3A] text-white flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
+            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white ${
+              canManage ? 'bg-[#174A3A]' : 'bg-[#1E2422]'
+            }`}>
+              {canManage ? <ShieldCheck className="w-4 h-4" /> : <Users className="w-4 h-4" />}
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
-                Admin Control Panel
+                {canManage 
+                  ? (isSuperAdmin ? 'Primary Admin & Team Roster' : isCaptain ? 'Captain Control & Team Roster' : 'Admin Control & Team Roster')
+                  : 'Team 7503 Roster Directory'}
               </h2>
               <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
                 Team 7503 Radicubs • Event: <span className="font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">{currentEventKey}</span>
@@ -378,95 +474,97 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="px-5 py-2 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center gap-1.5 text-xs font-medium">
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'users'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Users & Roles</span>
-            {pendingCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
-                {pendingCount}
-              </span>
-            )}
-          </button>
+        {/* Tab Navigation (Visible for Leadership) */}
+        {canManage && (
+          <div className="px-5 py-2 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center gap-1.5 text-xs font-medium">
+            <button
+              onClick={() => setActiveTab('users')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'users'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Team Roster & Roles</span>
+              {pendingCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
 
-          <button
-            onClick={() => setActiveTab('assignments')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'assignments'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
-            }`}
-          >
-            <ClipboardList className="w-3.5 h-3.5" />
-            <span>Scout Assignments</span>
-            {assignments.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white font-mono text-[10px]">
-                {assignments.length}
-              </span>
-            )}
-          </button>
+            <button
+              onClick={() => setActiveTab('assignments')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'assignments'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Scout Assignments</span>
+              {assignments.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white font-mono text-[10px]">
+                  {assignments.length}
+                </span>
+              )}
+            </button>
 
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'settings'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
-            }`}
-          >
-            <Key className="w-3.5 h-3.5" />
-            <span>System & TBA Key</span>
-          </button>
+            <button
+              onClick={() => setActiveTab('settings')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'settings'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+              }`}
+            >
+              <Key className="w-3.5 h-3.5" />
+              <span>System & TBA Key</span>
+            </button>
 
-          <button
-            onClick={() => setActiveTab('pit')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'pit'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Pit Display (3 Squares)</span>
-          </button>
+            <button
+              onClick={() => setActiveTab('pit')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'pit'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Pit Display</span>
+            </button>
 
-          <button
-            onClick={() => setActiveTab('testing')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'testing'
-                ? 'bg-white dark:bg-[#181D1B] text-amber-600 dark:text-amber-400 font-semibold shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
-            }`}
-          >
-            <FlaskConical className="w-3.5 h-3.5" />
-            <span>Testing Mode</span>
-            {currentImpersonated && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
-                #{currentImpersonated}
-              </span>
-            )}
-          </button>
+            <button
+              onClick={() => setActiveTab('testing')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'testing'
+                  ? 'bg-white dark:bg-[#181D1B] text-amber-600 dark:text-amber-400 font-semibold shadow-xs'
+                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>Testing Mode</span>
+              {currentImpersonated && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono text-[10px] font-bold">
+                  #{currentImpersonated}
+                </span>
+              )}
+            </button>
 
-          <button
-            onClick={() => setActiveTab('reset')}
-            className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ml-auto ${
-              activeTab === 'reset'
-                ? 'bg-rose-500 text-white font-semibold shadow-xs'
-                : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Danger Zone: Reset Data</span>
-          </button>
-        </div>
+            <button
+              onClick={() => setActiveTab('reset')}
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ml-auto ${
+                activeTab === 'reset'
+                  ? 'bg-rose-500 text-white font-semibold shadow-xs'
+                  : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Reset Data</span>
+            </button>
+          </div>
+        )}
 
         {/* Status Toast */}
         {statusMsg && (
@@ -479,42 +577,48 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
         {/* Body Content */}
         <div className="p-5 flex-1 overflow-y-auto space-y-4">
           
-          {/* TAB 1: USERS & ROLES */}
+          {/* TAB 1: USERS & ROSTER DIRECTORY */}
           {activeTab === 'users' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1 p-1 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-                  <button
-                    onClick={() => setUserFilter('pending')}
-                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-                      userFilter === 'pending'
-                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                        : 'text-[#68736D] hover:text-[#1F2522]'
-                    }`}
-                  >
-                    Pending ({pendingCount})
-                  </button>
-                  <button
-                    onClick={() => setUserFilter('active')}
-                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-                      userFilter === 'active'
-                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                        : 'text-[#68736D] hover:text-[#1F2522]'
-                    }`}
-                  >
-                    Active Approved ({users.filter(u => u.status === 'approved').length})
-                  </button>
-                  <button
-                    onClick={() => setUserFilter('all')}
-                    className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-                      userFilter === 'all'
-                        ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                        : 'text-[#68736D] hover:text-[#1F2522]'
-                    }`}
-                  >
-                    All ({users.length})
-                  </button>
-                </div>
+                {canManage ? (
+                  <div className="flex items-center gap-1 p-1 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+                    <button
+                      onClick={() => setUserFilter('pending')}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        userFilter === 'pending'
+                          ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                          : 'text-[#68736D] hover:text-[#1F2522]'
+                      }`}
+                    >
+                      Pending ({pendingCount})
+                    </button>
+                    <button
+                      onClick={() => setUserFilter('active')}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        userFilter === 'active'
+                          ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                          : 'text-[#68736D] hover:text-[#1F2522]'
+                      }`}
+                    >
+                      Active Approved ({users.filter(u => u.status === 'approved').length})
+                    </button>
+                    <button
+                      onClick={() => setUserFilter('all')}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        userFilter === 'all'
+                          ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
+                          : 'text-[#68736D] hover:text-[#1F2522]'
+                      }`}
+                    >
+                      All ({users.length})
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                    Active Team Members ({users.filter(u => u.status === 'approved').length})
+                  </div>
+                )}
 
                 <div className="relative w-full sm:w-64">
                   <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#68736D]" />
@@ -530,46 +634,58 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
               {filteredUsers.length === 0 ? (
                 <div className="py-12 text-center text-xs text-[#68736D] dark:text-[#8B9892]">
-                  No users found matching current filter.
+                  No team members found matching current filter.
                 </div>
               ) : (
                 <div className="space-y-2">
                   {filteredUsers.map((u) => {
-                    const isSuperAdmin = u.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+                    const isTargetSuperAdmin = u.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
                     const isSelf = u.uid === currentUser.uid;
                     const isProcessing = processingUid === u.uid;
+                    const isEditable = canEditTargetUser(u);
 
                     return (
                       <div
                         key={u.uid}
                         className="p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 shadow-xs"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
-                              {u.displayName}
-                            </span>
-                            {isSuperAdmin && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold">
-                                Primary Admin
+                        <div className="flex items-center gap-3">
+                          {u.photoURL ? (
+                            <img 
+                              src={u.photoURL} 
+                              alt={u.displayName}
+                              className="w-9 h-9 rounded-lg object-cover border border-[#E3E4DF] dark:border-[#29312E] shrink-0"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-bold text-xs flex items-center justify-center shrink-0">
+                              {u.displayName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                                {u.displayName}
                               </span>
-                            )}
-                            {isSelf && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8]">
-                                You
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-[#68736D] dark:text-[#8B9892] font-mono">
-                            {u.email}
+                              {renderRoleBadge(u.role, isTargetSuperAdmin)}
+                              {isSelf && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8]">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#68736D] dark:text-[#8B9892] font-mono">
+                              {u.email}
+                            </div>
                           </div>
                         </div>
 
-                        {/* Controls */}
+                        {/* Controls / Display */}
                         <div className="flex flex-wrap items-center gap-2">
-                          {u.status === 'pending' ? (
-                            <div className="flex items-center gap-1.5">
-                              {(['scouter', 'strategy_lead', 'pit_lead', 'admin'] as UserRole[]).map((r) => (
+                          {canManage && u.status === 'pending' ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {assignableRoles.map((r) => (
                                 <button
                                   key={r}
                                   disabled={isProcessing}
@@ -580,19 +696,20 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                                 </button>
                               ))}
                             </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
+                          ) : canManage && isEditable ? (
+                            <div className="flex items-center gap-2 flex-wrap">
                               {/* Role Select */}
                               <select
                                 value={u.role}
-                                disabled={isSuperAdmin || isProcessing}
+                                disabled={isProcessing}
                                 onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                                className="py-1 px-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none cursor-pointer"
+                                className="py-1 px-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none cursor-pointer"
                               >
-                                <option value="scouter">Scouter</option>
-                                <option value="strategy_lead">Strategy Lead</option>
-                                <option value="pit_lead">Pit Lead</option>
-                                <option value="admin">Admin</option>
+                                {assignableRoles.map((r) => (
+                                  <option key={r} value={r}>
+                                    {ROLE_PERMISSIONS[r].badgeLabel}
+                                  </option>
+                                ))}
                               </select>
 
                               {/* Picklist Access Toggle */}
@@ -601,33 +718,37 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                                 disabled={isProcessing}
                                 onClick={() => handleTogglePickList(u)}
                                 className={`px-2 py-1 rounded-lg text-xs border font-medium transition-colors cursor-pointer ${
-                                  u.canViewPickList || u.role === 'admin'
+                                  u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'viewer'
                                     ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
                                     : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]'
                                 }`}
                                 title="Toggle picklist visibility for this user"
                               >
-                                {u.canViewPickList || u.role === 'admin' ? 'Picklist: ON' : 'Picklist: OFF'}
+                                {u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'viewer' ? 'Picklist: ON' : 'Picklist: OFF'}
                               </button>
 
-                              {!isSuperAdmin && !isSelf && (
+                              {!isTargetSuperAdmin && !isSelf && (
                                 <>
                                   <button
                                     onClick={() => handleReject(u)}
                                     title="Suspend User Access"
-                                    className="p-1 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+                                    className="p-1 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
                                   >
                                     <UserX className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => handleDelete(u)}
                                     title="Delete User Record"
-                                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 </>
                               )}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">
+                              {ROLE_PERMISSIONS[u.role]?.missionDescription || 'Team Member'}
                             </div>
                           )}
                         </div>
