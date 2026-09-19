@@ -35,6 +35,19 @@ export async function logOut(): Promise<void> {
 }
 
 /**
+ * Utility to strip undefined properties before sending payloads to Firestore
+ */
+function cleanFirestoreData<T extends Record<string, any>>(obj: T): Partial<T> {
+  const clean: any = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      clean[key] = value;
+    }
+  }
+  return clean;
+}
+
+/**
  * Ensures the authenticated user has a record in Firestore users_permissions_2026.
  * Guarantees that adityabhatia280@gmail.com is automatically granted the 'admin' role.
  */
@@ -42,44 +55,82 @@ export async function syncUserProfile(firebaseUser: FirebaseUser): Promise<AppUs
   const email = (firebaseUser.email || '').toLowerCase().trim();
   const isSuperAdmin = email === SUPER_ADMIN_EMAIL.toLowerCase().trim();
   const userRef = doc(db, USERS_COLLECTION, firebaseUser.uid);
+  const now = Date.now();
 
-  const snap = await getDoc(userRef);
+  try {
+    const snap = await getDoc(userRef);
 
-  if (!snap.exists()) {
-    const newUser: AppUser = {
+    if (!snap.exists()) {
+      const newUser: AppUser = {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || (email ? email.split('@')[0] : 'FRC Team Member'),
+        photoURL: firebaseUser.photoURL || '',
+        role: isSuperAdmin ? 'admin' : 'pending',
+        status: isSuperAdmin ? 'approved' : 'pending',
+        requestedRole: 'scouter',
+        canViewPickList: isSuperAdmin ? true : false,
+        createdAt: now,
+        lastLoginAt: now,
+        ...(isSuperAdmin
+          ? {
+              approvedAt: now,
+              approvedBy: 'Leadership'
+            }
+          : {})
+      };
+
+      await setDoc(userRef, cleanFirestoreData(newUser));
+      return newUser;
+    } else {
+      const data = snap.data() as AppUser;
+      const updates: Partial<AppUser> = {
+        lastLoginAt: now
+      };
+
+      if (firebaseUser.displayName && firebaseUser.displayName !== data.displayName) {
+        updates.displayName = firebaseUser.displayName;
+      }
+      if (firebaseUser.photoURL && firebaseUser.photoURL !== data.photoURL) {
+        updates.photoURL = firebaseUser.photoURL;
+      }
+
+      // If super admin, enforce role: 'admin' and status: 'approved'
+      if (isSuperAdmin && (data.role !== 'admin' || data.status !== 'approved')) {
+        updates.role = 'admin';
+        updates.status = 'approved';
+        updates.approvedAt = now;
+        updates.approvedBy = 'Leadership';
+        updates.canViewPickList = true;
+      }
+
+      const sanitizedUpdates = cleanFirestoreData(updates);
+      if (Object.keys(sanitizedUpdates).length > 0) {
+        await updateDoc(userRef, sanitizedUpdates);
+      }
+      return { ...data, ...updates };
+    }
+  } catch (err) {
+    console.error('Firestore syncUserProfile error:', err);
+    // Return fallback profile so client is not blocked
+    return {
       uid: firebaseUser.uid,
       email: firebaseUser.email || '',
-      displayName: firebaseUser.displayName || 'FRC Team Member',
+      displayName: firebaseUser.displayName || (email ? email.split('@')[0] : 'FRC Team Member'),
       photoURL: firebaseUser.photoURL || '',
       role: isSuperAdmin ? 'admin' : 'pending',
       status: isSuperAdmin ? 'approved' : 'pending',
       requestedRole: 'scouter',
-      createdAt: Date.now(),
-      lastLoginAt: Date.now(),
-      approvedAt: isSuperAdmin ? Date.now() : undefined,
-      approvedBy: isSuperAdmin ? 'Leadership' : undefined
+      canViewPickList: isSuperAdmin ? true : false,
+      createdAt: now,
+      lastLoginAt: now,
+      ...(isSuperAdmin
+        ? {
+            approvedAt: now,
+            approvedBy: 'Leadership'
+          }
+        : {})
     };
-
-    await setDoc(userRef, newUser);
-    return newUser;
-  } else {
-    const data = snap.data() as AppUser;
-    const updates: Partial<AppUser> = {
-      displayName: firebaseUser.displayName || data.displayName,
-      photoURL: firebaseUser.photoURL || data.photoURL,
-      lastLoginAt: Date.now()
-    };
-
-    // If super admin, enforce role: 'admin' and status: 'approved'
-    if (isSuperAdmin && (data.role !== 'admin' || data.status !== 'approved')) {
-      updates.role = 'admin';
-      updates.status = 'approved';
-      updates.approvedAt = Date.now();
-      updates.approvedBy = 'Leadership';
-    }
-
-    await updateDoc(userRef, updates);
-    return { ...data, ...updates };
   }
 }
 

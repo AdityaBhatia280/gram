@@ -12,15 +12,17 @@ import {
   Calendar,
   ChevronDown,
   FlaskConical,
-  X
+  X,
+  Layers,
+  Sparkles
 } from 'lucide-react';
 import { getActiveEventKey } from '../lib/tbaApi';
 import { AppUser, ROLE_PERMISSIONS } from '../types';
 import { getImpersonatedTeam, setImpersonatedTeam, getActiveHomeTeamName } from '../lib/scoutingStore';
 
 interface NavbarProps {
-  currentView: 'scout' | 'dashboard' | 'pit' | 'picklists';
-  onViewChange: (view: 'scout' | 'dashboard' | 'pit' | 'picklists') => void;
+  currentView: 'scout' | 'dashboard' | 'strategy-board' | 'pit' | 'picklists';
+  onViewChange: (view: 'scout' | 'dashboard' | 'strategy-board' | 'pit' | 'picklists') => void;
   isDark: boolean;
   onToggleTheme: () => void;
   onOpenScanner?: () => void;
@@ -262,6 +264,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
+          {/* AI Strategy Whiteboard */}
+          {(roleConfig.canAccessStrategyBoard ?? true) && (
+            <button
+              id="nav-strategy-board-btn"
+              onClick={() => onViewChange('strategy-board')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                currentView === 'strategy-board'
+                  ? 'bg-white dark:bg-[#181D1B] text-amber-500 dark:text-amber-400 font-bold shadow-xs'
+                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 text-amber-500" />
+              <span>Strategy Board</span>
+              <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                AI
+              </span>
+            </button>
+          )}
+
           {/* Alliance Pick Lists */}
           {canViewPickLists && (
             <button
@@ -413,7 +434,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'text-[#68736D] dark:text-[#8B9892]'
             }`}
           >
-            Strategy
+            Analytics
+          </button>
+        )}
+        {(roleConfig.canAccessStrategyBoard ?? true) && (
+          <button
+            onClick={() => onViewChange('strategy-board')}
+            className={`flex-1 py-1.5 rounded-md text-xs font-bold text-center ${
+              currentView === 'strategy-board'
+                ? 'bg-white dark:bg-[#181D1B] text-amber-500 dark:text-amber-400 shadow-xs'
+                : 'text-[#68736D] dark:text-[#8B9892]'
+            }`}
+          >
+            Board (AI)
           </button>
         )}
         {canViewPickLists && (

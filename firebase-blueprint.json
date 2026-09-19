@@ -59,11 +59,34 @@
         "updated_by": { "type": "string", "description": "User who last modified list" }
       },
       "required": ["event_key"]
+    },
+    "strategy_boards_2026": {
+      "title": "Match Strategy Whiteboard & Playbooks 2026",
+      "description": "Strategy diagrams, driver station plans, auto pathings, and AI match assessments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "event_key": { "type": "string" },
+        "match_number": { "type": "string" },
+        "title": { "type": "string" },
+        "phase": { "type": "string", "enum": ["auto", "teleop", "endgame", "full"] },
+        "alliances": { "type": "object" },
+        "strokes": { "type": "array" },
+        "tokens": { "type": "array" },
+        "annotations": { "type": "array" },
+        "notes": { "type": "string" },
+        "ai_analysis": { "type": "object" },
+        "teams_involved": { "type": "array" },
+        "updated_at": { "type": "number" },
+        "updated_by": { "type": "string" }
+      },
+      "required": ["event_key", "match_number", "title"]
     }
   },
   "securityRules": {
     "scouting_data_2026": "Allow read and write for team scouting collaboration.",
     "users_permissions_2026": "Allow user registration and admin permission assignment.",
-    "alliance_picklists_2026": "Allow admin management and authorized team member viewing."
+    "alliance_picklists_2026": "Allow admin management and authorized team member viewing.",
+    "strategy_boards_2026": "Allow collaborative match whiteboard drawing and AI playbook archiving."
   }
 }

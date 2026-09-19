@@ -378,6 +378,7 @@ export interface RolePermissionConfig {
   canAccessScout: boolean;
   canAccessPit: boolean;
   canAccessStrategy: boolean;
+  canAccessStrategyBoard: boolean;
   canAccessPickList: boolean;
   canManagePermissions: boolean;
   badgeLabel: string;
@@ -389,60 +390,67 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
+    canAccessStrategyBoard: true,
     canAccessPickList: true,
     canManagePermissions: true,
     badgeLabel: 'Captain',
-    missionDescription: 'Team Captain: executive leadership over scouting, pit station, strategy analytics, picklists, and team roster.'
+    missionDescription: 'Team Captain: executive leadership over scouting, pit station, strategy analytics, whiteboard playbook, picklists, and team roster.'
   },
   admin: {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
+    canAccessStrategyBoard: true,
     canAccessPickList: true,
     canManagePermissions: true,
     badgeLabel: 'Admin',
-    missionDescription: 'Full access: match scouting, pit monitor, telemetry, picklist ranking, and team roster management.'
+    missionDescription: 'Full access: match scouting, pit monitor, telemetry, strategy whiteboard, picklist ranking, and team roster management.'
   },
   strategist: {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
+    canAccessStrategyBoard: true,
     canAccessPickList: false, // Can be toggled on by admin/captain
     canManagePermissions: false,
     badgeLabel: 'Strategist',
-    missionDescription: 'Analytics access: match scouting, pit monitor, team comparisons, and telemetry.'
+    missionDescription: 'Analytics & Tactics: match scouting, pit monitor, team comparisons, strategy whiteboard, and playbook analyzer.'
   },
   viewer: {
     canAccessScout: false,
     canAccessPit: true,
     canAccessStrategy: true,
+    canAccessStrategyBoard: true,
     canAccessPickList: true,
     canManagePermissions: false,
     badgeLabel: 'Strategy & Picklist Viewer',
-    missionDescription: 'Strategy viewer: read-only access to strategy metrics, team matrix, and alliance pick lists.'
+    missionDescription: 'Strategy viewer: read-only access to strategy metrics, team matrix, whiteboard playbooks, and alliance pick lists.'
   },
   pit: {
     canAccessScout: false,
     canAccessPit: true,
     canAccessStrategy: false,
+    canAccessStrategyBoard: true,
     canAccessPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Pit Monitor',
-    missionDescription: 'Pit Station: real-time event webcast, live leaderboard, and team schedule tracking.'
+    missionDescription: 'Pit Station: real-time event webcast, live leaderboard, match strategy board, and team schedule tracking.'
   },
   scouter: {
     canAccessScout: true,
     canAccessPit: false,
     canAccessStrategy: false,
+    canAccessStrategyBoard: true,
     canAccessPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Scouter',
-    missionDescription: 'Stand Scouting Station: rapid match scouting and scoring entry.'
+    missionDescription: 'Stand Scouting Station: rapid match scouting, scoring entry, and match playbook view.'
   },
   pending: {
     canAccessScout: false,
     canAccessPit: false,
     canAccessStrategy: false,
+    canAccessStrategyBoard: false,
     canAccessPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Pending Approval',
@@ -523,4 +531,166 @@ export interface StatboticsEventPayload {
   eventKey: string;
   fetchedAt: number;
 }
+
+// ====================================================
+// STRATEGY WHITEBOARD, PLAYBOOK & AI ENGINE TYPES
+// ====================================================
+
+export type StrategyPhase = 'auto' | 'teleop' | 'endgame' | 'all';
+
+export type RobotStationKey = 'DS1' | 'DS2' | 'DS3' | 'OPP1' | 'OPP2' | 'OPP3' | 'NEUTRAL';
+
+export interface DriverStationInfo {
+  station: 'DS1' | 'DS2' | 'DS3';
+  team_number: string;
+  nickname?: string;
+  color: string;
+  epa_total?: number;
+  epa_auto?: number;
+  epa_teleop?: number;
+  epa_endgame?: number;
+  rank?: number;
+  scouted_rating?: number;
+  playstyle?: string;
+}
+
+export interface WhiteboardPoint {
+  x: number; // 0 to 1 normalized coordinate or canvas px
+  y: number;
+}
+
+export interface WhiteboardStroke {
+  id: string;
+  robotStation: RobotStationKey;
+  team_number?: string;
+  color: string;
+  width: number;
+  tool: 'pen' | 'arrow' | 'dotted' | 'highlighter';
+  phase: StrategyPhase;
+  points: WhiteboardPoint[];
+  label?: string;
+}
+
+export type WaypointActionType = 
+  | 'start' 
+  | 'score_coral' 
+  | 'score_algae' 
+  | 'pickup_source' 
+  | 'pickup_ground' 
+  | 'climb_deep' 
+  | 'climb_shallow' 
+  | 'park' 
+  | 'defense' 
+  | 'custom';
+
+export interface StrategyWaypoint {
+  id: string;
+  robotStation: RobotStationKey;
+  team_number?: string;
+  stepNumber: number;
+  x: number;
+  y: number;
+  action: WaypointActionType;
+  targetLabel?: string; // e.g. "Reef Branch A", "Leave Line", "Deep Cage"
+  timeSeconds?: number;
+  phase: StrategyPhase;
+}
+
+export interface PlacedRobotToken {
+  id: string;
+  robotStation: RobotStationKey;
+  team_number: string;
+  x: number;
+  y: number;
+  rotation?: number;
+  phase: StrategyPhase;
+}
+
+export interface StrategyAnnotation {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  phase: StrategyPhase;
+}
+
+export interface AIAutoRoutine {
+  station: string;
+  routineName: string;
+  description: string;
+  expectedPoints: number;
+  leaveStatus: boolean;
+  riskFactor: 'Low' | 'Moderate' | 'High' | string;
+}
+
+export interface AICollisionWarning {
+  severity: 'high' | 'medium' | 'low';
+  location: string;
+  teamsInvolved: string;
+  issue: string;
+  recommendation: string;
+}
+
+export interface AIScoringProjection {
+  autoPoints: number;
+  teleopCoralCycles: number;
+  teleopPoints: number;
+  endgamePoints: number;
+  totalProjected: number;
+  winProbability: string;
+  rankingPointLikelihood?: {
+    coralRP: string;
+    bargeRP: string;
+  };
+}
+
+export interface AITeleopStrategy {
+  roleAssignments: Array<{
+    station: string;
+    primaryRole: string;
+    secondaryRole?: string;
+    lane?: string;
+  }>;
+  trafficManagement: string;
+  defenseInstructions: string;
+}
+
+export interface AICounterStrategy {
+  primaryOpponentThreat: string;
+  tacticalCounter: string;
+  cageDenial?: string;
+}
+
+export interface AIStrategyAnalysis {
+  summary: string;
+  autoClassification: AIAutoRoutine[];
+  collisionWarnings: AICollisionWarning[];
+  scoringProjection: AIScoringProjection;
+  teleopStrategy: AITeleopStrategy;
+  counterStrategy: AICounterStrategy;
+  contingencies: string[];
+}
+
+export interface StrategyBoardDoc {
+  id: string;
+  event_key: string;
+  match_number: string; // e.g. "Qual 14", "Q14", "Playoff 1", "Practice"
+  title: string;
+  phase: StrategyPhase;
+  alliance_color: 'red' | 'blue';
+  our_driver_stations: DriverStationInfo[];
+  opposing_driver_stations: DriverStationInfo[];
+  strokes: WhiteboardStroke[];
+  waypoints: StrategyWaypoint[];
+  tokens: PlacedRobotToken[];
+  annotations: StrategyAnnotation[];
+  custom_notes: string;
+  ai_analysis?: AIStrategyAnalysis;
+  teams_involved: string[]; // For filtering, e.g. ["7503", "9182", "6369"]
+  updated_at: number;
+  updated_by: string;
+  updated_by_name: string;
+}
+
 

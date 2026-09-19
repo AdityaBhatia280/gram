@@ -152,6 +152,253 @@ app.get('/api/tba/event/:eventKey', async (req, res) => {
   });
 });
 
+// ==========================================
+// GEMINI AI STRATEGY & AUTO PLAYBOOK ENGINE
+// ==========================================
+import { GoogleGenAI } from '@google/genai';
+
+let geminiClient: GoogleGenAI | null = null;
+function getGeminiClient(): GoogleGenAI {
+  if (!geminiClient) {
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) {
+      throw new Error('GEMINI_API_KEY is not configured in server environment');
+    }
+    geminiClient = new GoogleGenAI({ apiKey: key });
+  }
+  return geminiClient;
+}
+
+// Check Gemini AI configuration status
+app.get('/api/gemini/status', (req, res) => {
+  const hasKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  res.json({
+    hasKey,
+    model: 'gemini-3.8-flash',
+    status: hasKey ? 'ready' : 'missing_api_key'
+  });
+});
+
+// AI Strategy & Auto Pathing Analysis
+app.post('/api/gemini/analyze-strategy', async (req, res) => {
+  try {
+    const { 
+      matchNumber, 
+      eventKey, 
+      allianceColor, 
+      driverStations, 
+      opposingStations, 
+      phase, 
+      strokesSummary, 
+      waypoints, 
+      tokens, 
+      annotations, 
+      customNotes,
+      imageDataUrl
+    } = req.body;
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Please set GEMINI_API_KEY in environment variables.',
+        isConfigured: false
+      });
+    }
+
+    const ai = getGeminiClient();
+
+    const systemPrompt = `You are the Lead FRC Strategy Analyst & Drive Coach for Team 7503 Radicubs in the 2025/2026 REEFSCAPE season.
+Your job is to analyze alliance match strategy whiteboard drawings, driver station assignments, autonomous path plans, and team telemetry to provide an actionable, high-precision tactical playbook.
+
+Key REEFSCAPE rules & features to keep in mind:
+- Auto (0:00-0:20): Leave starting line (3 pts), Coral scoring (L1=3, L2=4, L3=6, L4=7), Algae removal/net (4 pts), Barge cage park/pre-position.
+- Teleop (0:20-2:15): Coral cycling on Reef branches A-L (L1=2, L2=3, L3=4, L4=5), Algae to Processor (6 pts) & Net (4 pts), Human Player coral feeding lanes.
+- Endgame (2:15-2:30): Deep Cage (12 pts), Shallow Cage (6 pts), Park (2 pts).
+- Critical issues: Autonomous path cross-overs causing robot collisions, driver station blind spots, Reef branch queuing bottlenecks, and opponent counter-defense.
+
+You will receive:
+- Match #${matchNumber || 'N/A'} at event ${eventKey || '2026'}
+- Our Alliance (${allianceColor || 'Red'}): Driver Stations 1, 2, 3 with team stats
+- Opposing Alliance: Driver Stations 1, 2, 3 with team stats
+- Whiteboard contents: ${waypoints?.length || 0} waypoints, ${tokens?.length || 0} placed robot positions, ${annotations?.length || 0} text notes, path strokes data, and drive coach discussion notes.
+
+Produce a structured, comprehensive JSON response with these EXACT keys:
+{
+  "summary": "Executive 2-3 sentence overview of this alliance game plan",
+  "autoClassification": [
+    {
+      "station": "DS1 / Team XXXX",
+      "routineName": "Concise descriptive name (e.g., '4-Piece Reef Alpha + Leave', 'Center Algae Disruptor')",
+      "description": "Step-by-step path breakdown and expected action",
+      "expectedPoints": 15,
+      "leaveStatus": true,
+      "riskFactor": "Low / Moderate / High"
+    }
+  ],
+  "collisionWarnings": [
+    {
+      "severity": "high | medium | low",
+      "location": "e.g., Center Field / Reef Branch D / Source Chute",
+      "teamsInvolved": "e.g., DS1 & DS2",
+      "issue": "Detailed description of the path conflict or timing hazard",
+      "recommendation": "Concrete adjustment (e.g., 'Offset DS2 start by 1.5 seconds' or 'Route DS2 2 feet north around Barge')"
+    }
+  ],
+  "scoringProjection": {
+    "autoPoints": 32,
+    "teleopCoralCycles": 18,
+    "teleopPoints": 64,
+    "endgamePoints": 24,
+    "totalProjected": 120,
+    "winProbability": "78%",
+    "rankingPointLikelihood": { "coralRP": "High (85%)", "bargeRP": "High (90%)" }
+  },
+  "teleopStrategy": {
+    "roleAssignments": [
+      {
+        "station": "DS1 / Team XXXX",
+        "primaryRole": "e.g., Primary L4 Coral Anchor",
+        "secondaryRole": "e.g., Processor Algae Dump for RP",
+        "lane": "Left side cycling corridor"
+      }
+    ],
+    "trafficManagement": "How alliance avoids clogging the reef or human player source",
+    "defenseInstructions": "Specific instructions if playing defense or handling opponent defense"
+  },
+  "counterStrategy": {
+    "primaryOpponentThreat": "Identify dangerous opposing robot (e.g., Blue 2 with high EPA)",
+    "tacticalCounter": "Specific maneuver to disrupt or outscore them",
+    "cageDenial": "Endgame timing advice"
+  },
+  "contingencies": [
+    "If DS1 auto drops coral, DS2 immediately takes Branch A",
+    "If heavy defense is played at Source, transition to floor pickup"
+  ]
+}
+
+Ensure the output is 100% valid JSON without markdown wrapping or code fences.`;
+
+    const userContent = `
+MATCH CONTEXT:
+- Match: ${matchNumber || 'Practice/Custom'}
+- Event: ${eventKey || '2026txfar'}
+- Alliance: ${allianceColor || 'Red'} Alliance
+- Phase Analyzed: ${phase || 'Full Match (Auto + Teleop + Endgame)'}
+
+OUR ALLIANCE DRIVER STATIONS:
+${JSON.stringify(driverStations || [], null, 2)}
+
+OPPOSING ALLIANCE DRIVER STATIONS:
+${JSON.stringify(opposingStations || [], null, 2)}
+
+WHITEBOARD STRATEGY ELEMENTS:
+- Path Strokes Summary: ${JSON.stringify(strokesSummary || [])}
+- Waypoints: ${JSON.stringify(waypoints || [])}
+- Robot Field Placements: ${JSON.stringify(tokens || [])}
+- Whiteboard Strategy Notes: ${JSON.stringify(annotations || [])}
+- Alliance Meeting Discussions / Coach Notes: "${customNotes || 'Alliance discussed maximizing auto leave and splitting Reef branches evenly'}"
+`;
+
+    const contents: any[] = [];
+    
+    // If whiteboard drawing screenshot is supplied, pass it as image part
+    if (imageDataUrl && imageDataUrl.startsWith('data:image/')) {
+      const base64Data = imageDataUrl.split(',')[1];
+      const mimeType = imageDataUrl.substring(imageDataUrl.indexOf(':') + 1, imageDataUrl.indexOf(';'));
+      contents.push({
+        role: 'user',
+        parts: [
+          { text: systemPrompt + '\n\n' + userContent },
+          {
+            inlineData: {
+              data: base64Data,
+              mimeType: mimeType || 'image/png'
+            }
+          }
+        ]
+      });
+    } else {
+      contents.push({
+        role: 'user',
+        parts: [{ text: systemPrompt + '\n\n' + userContent }]
+      });
+    }
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: contents,
+      config: {
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const responseText = response.text || '{}';
+    let parsedJson = {};
+    try {
+      parsedJson = JSON.parse(responseText);
+    } catch (parseErr) {
+      // Clean potential json fences if any
+      const cleaned = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
+      parsedJson = JSON.parse(cleaned);
+    }
+
+    return res.json({
+      success: true,
+      analysis: parsedJson,
+      analyzedAt: Date.now(),
+      model: 'gemini-3.8-flash'
+    });
+  } catch (err: any) {
+    console.error('Gemini analyze strategy error:', err);
+    return res.status(500).json({
+      error: `Gemini AI analysis failed: ${err?.message || err}`,
+      success: false
+    });
+  }
+});
+
+// Interactive Strategy Chat & Follow-up Q&A
+app.post('/api/gemini/strategy-chat', async (req, res) => {
+  try {
+    const { question, strategyContext, conversationHistory } = req.body;
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server.',
+        success: false
+      });
+    }
+
+    const ai = getGeminiClient();
+
+    const prompt = `You are the Lead FRC Strategy AI Coach for Team 7503 Radicubs.
+Current Match Strategy Context:
+${JSON.stringify(strategyContext || {}, null, 2)}
+
+User Question: "${question}"
+
+Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC REEFSCAPE game knowledge.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: prompt
+    });
+
+    return res.json({
+      success: true,
+      answer: response.text || 'No response generated',
+      timestamp: Date.now()
+    });
+  } catch (err: any) {
+    console.error('Gemini chat error:', err);
+    return res.status(500).json({
+      error: `Gemini strategy coach error: ${err?.message || err}`,
+      success: false
+    });
+  }
+});
+
 async function startServer() {
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {

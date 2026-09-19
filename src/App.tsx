@@ -12,6 +12,7 @@ import { ScoutForm } from './components/ScoutForm';
 import { StrategyDashboard } from './components/StrategyDashboard';
 import { PitMonitor } from './components/PitMonitor';
 import { AlliancePickLists } from './components/AlliancePickLists';
+import { StrategyWhiteboard } from './components/StrategyWhiteboard';
 import { EventSelectorModal } from './components/EventSelectorModal';
 import { QRCodeModal } from './components/QRCodeModal';
 import { TeamDetailModal } from './components/TeamDetailModal';
@@ -67,10 +68,10 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
   const [isEventSelectorOpen, setIsEventSelectorOpen] = useState<boolean>(false);
 
-  const [currentView, setCurrentView] = useState<'scout' | 'dashboard' | 'pit' | 'picklists'>(() => {
+  const [currentView, setCurrentView] = useState<'scout' | 'dashboard' | 'strategy-board' | 'pit' | 'picklists'>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.replace('#', '').replace('/', '');
-      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit' || hash === 'picklists') {
+      if (hash === 'scout' || hash === 'dashboard' || hash === 'strategy-board' || hash === 'pit' || hash === 'picklists') {
         return hash as any;
       }
       // On mobile devices, default to scout form
@@ -154,8 +155,9 @@ export default function App() {
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
+        setIsAuthLoading(true);
         try {
-          // Sync or create profile document
+          // Sync or create profile document in Firestore
           const initialProfile = await syncUserProfile(user);
           setAppUser(initialProfile);
 
@@ -167,6 +169,20 @@ export default function App() {
           });
         } catch (err) {
           console.error('Error syncing user profile:', err);
+          const email = (user.email || '').toLowerCase().trim();
+          const isSuperAdmin = email === SUPER_ADMIN_EMAIL.toLowerCase().trim();
+          setAppUser({
+            uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || (email ? email.split('@')[0] : 'FRC Team Member'),
+            photoURL: user.photoURL || '',
+            role: isSuperAdmin ? 'admin' : 'pending',
+            status: isSuperAdmin ? 'approved' : 'pending',
+            requestedRole: 'scouter',
+            canViewPickList: isSuperAdmin,
+            createdAt: Date.now(),
+            lastLoginAt: Date.now()
+          });
         } finally {
           setIsAuthLoading(false);
         }
@@ -247,7 +263,7 @@ export default function App() {
       handleViewChange('scout');
     } else if (appUser.role === 'pit' && currentView !== 'pit' && currentView !== 'scout') {
       handleViewChange('pit');
-    } else if (appUser.role === 'viewer' && currentView !== 'dashboard' && currentView !== 'picklists') {
+    } else if (appUser.role === 'viewer' && currentView !== 'dashboard' && currentView !== 'strategy-board' && currentView !== 'picklists') {
       handleViewChange('dashboard');
     } else if (currentView === 'picklists' && !canAccessPicklists) {
       handleViewChange('dashboard');
@@ -258,7 +274,7 @@ export default function App() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '').replace('/', '');
-      if (hash === 'scout' || hash === 'dashboard' || hash === 'pit' || hash === 'picklists') {
+      if (hash === 'scout' || hash === 'dashboard' || hash === 'strategy-board' || hash === 'pit' || hash === 'picklists') {
         // Check permissions
         if (appUser && appUser.status === 'approved') {
           const perms = ROLE_PERMISSIONS[appUser.role];
@@ -267,6 +283,7 @@ export default function App() {
           if (hash === 'scout' && !perms?.canAccessScout) return;
           if (hash === 'pit' && !perms?.canAccessPit) return;
           if (hash === 'dashboard' && !perms?.canAccessStrategy) return;
+          if (hash === 'strategy-board' && perms?.canAccessStrategyBoard === false) return;
           if (hash === 'picklists' && !canAccessPicklists) return;
         }
         setCurrentView(hash as any);
@@ -276,7 +293,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [appUser]);
 
-  const handleViewChange = (view: 'scout' | 'dashboard' | 'pit' | 'picklists') => {
+  const handleViewChange = (view: 'scout' | 'dashboard' | 'strategy-board' | 'pit' | 'picklists') => {
     // Check permission
     if (appUser && appUser.status === 'approved') {
       const perms = ROLE_PERMISSIONS[appUser.role];
@@ -285,6 +302,7 @@ export default function App() {
       if (view === 'scout' && !perms?.canAccessScout) return;
       if (view === 'pit' && !perms?.canAccessPit) return;
       if (view === 'dashboard' && !perms?.canAccessStrategy) return;
+      if (view === 'strategy-board' && perms?.canAccessStrategyBoard === false) return;
       if (view === 'picklists' && !canAccessPicklists) return;
     }
 
@@ -631,6 +649,16 @@ export default function App() {
             isStatboticsOffline={isStatboticsOffline}
             isLoadingStatbotics={isLoadingStatbotics}
             statboticsDisabled={statboticsDisabled}
+          />
+        )}
+
+        {currentView === 'strategy-board' && (ROLE_PERMISSIONS[appUser.role]?.canAccessStrategyBoard ?? true) && (
+          <StrategyWhiteboard
+            currentUser={appUser}
+            activeEventKey={activeEventKey}
+            matches={tbaMatches}
+            teamsData={teamsAggregated}
+            statboticsData={statboticsData}
           />
         )}
 
