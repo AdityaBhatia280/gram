@@ -4,7 +4,8 @@ import {
   BarChart3, 
   Tv, 
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  ExternalLink
 } from 'lucide-react';
 import { signInWithGoogle } from '../lib/authService';
 
@@ -16,6 +17,7 @@ interface LoginPageProps {
 export const LoginPage: React.FC<LoginPageProps> = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isFramed = typeof window !== 'undefined' && window.self !== window.top;
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -23,8 +25,21 @@ export const LoginPage: React.FC<LoginPageProps> = () => {
     try {
       await signInWithGoogle();
     } catch (err: any) {
-      console.error('Sign-in error:', err);
-      if (err?.code !== 'auth/popup-closed-by-user') {
+      // User intentionally closed the popup or cancelled the sign-in prompt - not an application error
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+        // Silently reset loading without throwing console.error
+        return;
+      }
+
+      console.warn('Sign-in notification:', err);
+
+      if (err?.code === 'auth/popup-blocked') {
+        setError('The sign-in popup was blocked by your browser. Please allow popups for this site or open in a new tab.');
+      } else if (err?.code === 'auth/unauthorized-domain') {
+        setError('This domain is not yet authorized in Firebase Console > Authentication > Settings > Authorized domains.');
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        setError('Google Sign-In is not enabled in the Firebase Console for project radicubsscouting.');
+      } else {
         setError(err?.message || 'Failed to sign in with Google. Please try again.');
       }
     } finally {
@@ -135,6 +150,21 @@ export const LoginPage: React.FC<LoginPageProps> = () => {
               </>
             )}
           </button>
+
+          {/* If inside iframe and user has popup or cookie restrictions */}
+          {isFramed && (
+            <div className="text-center pt-0.5">
+              <a
+                href={typeof window !== 'undefined' ? window.location.href : '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] text-[#174A3A] dark:text-[#A8C7B8] hover:underline font-medium"
+              >
+                <span>Trouble signing in inside preview? Open in new tab</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          )}
 
           {/* Station Missions */}
           <div className="pt-3 border-t border-[#E3E4DF] dark:border-[#29312E] space-y-2">

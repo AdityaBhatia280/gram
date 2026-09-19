@@ -7,24 +7,27 @@ import {
   X, 
   ExternalLink, 
   RefreshCw, 
-  Globe2,
-  Plus,
-  Sparkles,
-  Key,
-  ShieldCheck
+  Globe2, 
+  Plus, 
+  Sparkles, 
+  Key, 
+  ShieldCheck,
+  Lock,
+  ArrowDownNarrowWide
 } from 'lucide-react';
-import { TBAEventSummary } from '../types';
+import { TBAEventSummary, AppUser, isPrimaryAdmin, SUPER_ADMIN_EMAIL } from '../types';
 import { 
   getTeamEvents, 
   getActiveEventKey, 
-  setActiveEventKey,
-  OFFICIAL_EVENTS_CATALOG,
-  getUserCustomEvents,
-  saveUserCustomEvent,
-  getClientTBAKey,
-  setClientTBAKey
+  setActiveEventKey, 
+  OFFICIAL_EVENTS_CATALOG, 
+  getUserCustomEvents, 
+  saveUserCustomEvent, 
+  getClientTBAKey, 
+  setClientTBAKey 
 } from '../lib/tbaApi';
-import { getActiveHomeTeam, getActiveHomeTeamName } from '../lib/scoutingStore';
+import { getActiveHomeTeam } from '../lib/scoutingStore';
+import { sortEventsByDateDesc, setGlobalActiveEvent } from '../lib/globalEventService';
 
 interface EventSelectorModalProps {
   isOpen: boolean;
@@ -32,6 +35,7 @@ interface EventSelectorModalProps {
   onEventSelected?: (eventKey: string) => void;
   onSelectEvent?: (eventKey: string) => void;
   activeEventKey?: string;
+  currentUser?: AppUser | null;
 }
 
 export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
@@ -39,8 +43,12 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   onClose,
   onEventSelected,
   onSelectEvent,
-  activeEventKey
+  activeEventKey,
+  currentUser
 }) => {
+  // Primary admin check: Only adityabhatia280@gmail.com is authorized to switch the event
+  const canChangeEvent = isPrimaryAdmin(currentUser);
+
   // Seed immediately with local catalog and saved custom events so the list is never empty
   const [events, setEvents] = useState<TBAEventSummary[]>(() => {
     const saved = getUserCustomEvents();
@@ -60,6 +68,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const [showKeyConfig, setShowKeyConfig] = useState<boolean>(false);
   const [clientKeyInput, setClientKeyInput] = useState<string>(() => getClientTBAKey());
   const [savedKeyMsg, setSavedKeyMsg] = useState<string | null>(null);
+  const [permissionNotice, setPermissionNotice] = useState<string | null>(null);
 
   const handleSaveClientKey = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,16 +102,29 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSelect = (key: string, name?: string) => {
+  const handleSelect = async (key: string, name?: string) => {
     const cleanKey = key.trim().toLowerCase();
     if (!cleanKey) return;
+
+    if (!canChangeEvent) {
+      setPermissionNotice(`Only the Primary Admin (${SUPER_ADMIN_EMAIL}) is permitted to switch the active competition event for the team.`);
+      setTimeout(() => setPermissionNotice(null), 5000);
+      return;
+    }
     
-    // Persist and register custom event if applicable
+    // 1. Persist locally
     saveUserCustomEvent(cleanKey, name);
     setActiveEventKey(cleanKey, name);
     setCurrentActiveKey(cleanKey);
 
-    // Update internal events state so it shows immediately
+    // 2. Sync to Firestore system_config_2026 so it updates for everyone in real time!
+    try {
+      await setGlobalActiveEvent(cleanKey, name, currentUser);
+    } catch (err) {
+      console.warn('Error broadcasting global active event:', err);
+    }
+
+    // 3. Update internal events state if new custom event
     setEvents(prev => {
       if (!prev.some(e => e.key.toLowerCase() === cleanKey)) {
         const yearMatch = cleanKey.match(/^(\d{4})/);
@@ -129,6 +151,11 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canChangeEvent) {
+      setPermissionNotice(`Only the Primary Admin (${SUPER_ADMIN_EMAIL}) can add or set custom event keys.`);
+      setTimeout(() => setPermissionNotice(null), 5000);
+      return;
+    }
     if (customKeyInput.trim()) {
       handleSelect(customKeyInput.trim());
       setCustomKeyInput('');
@@ -154,19 +181,23 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     );
   });
 
+  // Sort competition dates strictly from most recent to oldest
+  const sortedAndFilteredEvents = sortEventsByDateDesc(filteredEvents);
+
+  // Quick shortcuts ordered by date from most recent to oldest
   const popularShortcuts = [
-    { key: '2026txfar', label: '2026 Farmersville' },
-    { key: '2026txfor', label: '2026 Fort Worth' },
-    { key: '2026txcmp1', label: '2026 Mercury Div' },
-    { key: '2025txbel', label: '2025 Belton' },
-    { key: '2025txfor', label: '2025 Fort Worth' },
+    { key: '2026txcmp1', label: '2026 Mercury Div (Apr 15)' },
+    { key: '2026txfar', label: '2026 Farmersville (Mar 27)' },
+    { key: '2026txfor', label: '2026 Fort Worth (Mar 19)' },
+    { key: '2025txfor', label: '2025 Fort Worth (Mar 20)' },
+    { key: '2025txbel', label: '2025 Belton (Mar 06)' },
     { key: '2024txpla', label: '2024 Plano' },
     { key: '2024txfor', label: '2024 Fort Worth' },
     { key: '2024txcmp1', label: '2024 Mercury Div' },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
       <div 
         id="event-selector-modal"
         className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] shadow-2xl overflow-hidden"
@@ -187,17 +218,55 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
-                Select from the official Texas schedule or enter any TBA event key
+                Official FRC schedule sorted chronologically from newest to oldest
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9] transition-colors"
+            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Primary Admin Notice or Read-Only Lock Banner */}
+        {canChangeEvent ? (
+          <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                <strong>Primary Admin Authority:</strong> Changing the event here will automatically change the competition for <strong>everyone</strong> across the team in real time.
+              </span>
+            </div>
+            <span className="text-[10px] font-mono font-bold bg-emerald-200 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 rounded shrink-0">
+              TEAM SYNC ACTIVE
+            </span>
+          </div>
+        ) : (
+          <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold">Event Switching Restricted</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+                  READ ONLY
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                Only the Primary Admin (<code className="font-mono">{SUPER_ADMIN_EMAIL}</code>) can change the active competition event. You can review the competition dates and schedule below.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Transient Permission Alert if non-admin attempted to change */}
+        {permissionNotice && (
+          <div className="mx-4 mt-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
+            <Lock className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{permissionNotice}</span>
+          </div>
+        )}
 
         {/* Custom Event Key Input & Shortcuts */}
         <div className="p-4 border-b border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] space-y-3">
@@ -208,16 +277,18 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                 type="text"
                 value={customKeyInput}
                 onChange={(e) => setCustomKeyInput(e.target.value)}
-                placeholder="Enter any TBA event key (e.g. 2026txfar, 2026txfor, 2026txcmp)..."
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                disabled={!canChangeEvent}
+                placeholder={canChangeEvent ? "Enter any TBA event key (e.g. 2026txfar, 2026txfor, 2026txcmp)..." : "Only Primary Admin can enter custom event keys"}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
             <button
               type="submit"
-              disabled={!customKeyInput.trim()}
-              className="px-4 py-2 text-xs font-medium rounded-lg bg-[#174A3A] hover:bg-[#133E31] disabled:opacity-50 text-white transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+              disabled={!canChangeEvent || !customKeyInput.trim()}
+              className="px-4 py-2 text-xs font-medium rounded-lg bg-[#174A3A] hover:bg-[#133E31] disabled:opacity-50 text-white transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+              title={canChangeEvent ? "Set event for everyone" : "Only Primary Admin can change event"}
             >
-              <Plus className="w-3.5 h-3.5" />
+              {canChangeEvent ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
               <span>Set Event</span>
             </button>
           </form>
@@ -229,12 +300,15 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
               <button
                 key={sc.key}
                 type="button"
-                onClick={() => handleSelect(sc.key, sc.label)}
+                onClick={() => canChangeEvent ? handleSelect(sc.key, sc.label) : setPermissionNotice(`Only the Primary Admin (${SUPER_ADMIN_EMAIL}) can switch events.`)}
                 className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
                   activeKey.toLowerCase() === sc.key.toLowerCase()
                     ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8] font-medium'
-                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522]'
+                    : canChangeEvent
+                    ? 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] cursor-pointer'
+                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] opacity-60 cursor-not-allowed'
                 }`}
+                title={canChangeEvent ? `Switch to ${sc.label} for all scouters` : `Locked (Primary Admin only)`}
               >
                 {sc.label}
               </button>
@@ -260,7 +334,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
             <button
               type="button"
               onClick={() => setShowKeyConfig(!showKeyConfig)}
-              className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1 font-mono text-[10px]"
+              className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1 font-mono text-[10px] cursor-pointer"
             >
               <Key className="w-3 h-3" />
               <span>{getClientTBAKey() ? 'Client Key: Active' : 'Configure TBA Key'}</span>
@@ -283,7 +357,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors"
+                  className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
                 >
                   Save
                 </button>
@@ -297,7 +371,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                       setTimeout(() => setSavedKeyMsg(null), 3000);
                       loadEvents();
                     }}
-                    className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200"
+                    className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -321,7 +395,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                 key={season}
                 type="button"
                 onClick={() => setSeasonFilter(season)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                   seasonFilter === season
                     ? 'bg-[#174A3A] text-white'
                     : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
@@ -347,7 +421,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
             <button
               onClick={loadEvents}
               disabled={loading}
-              className="p-1 text-[#68736D] hover:text-[#1F2522] rounded-md transition-colors"
+              className="p-1 text-[#68736D] hover:text-[#1F2522] rounded-md transition-colors cursor-pointer"
               title="Refresh events"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#174A3A]' : ''}`} />
@@ -355,35 +429,53 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
           </div>
         </div>
 
+        {/* Date Ordering Notice */}
+        <div className="px-4 py-2 bg-[#F2F1EC] dark:bg-[#151A18] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-[11px] text-[#68736D] font-mono">
+          <div className="flex items-center gap-1.5">
+            <ArrowDownNarrowWide className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
+            <span className="font-semibold uppercase tracking-wider text-[#174A3A] dark:text-[#A8C7B8]">
+              Sorted by date:
+            </span>
+            <span>Most recent to oldest</span>
+          </div>
+          <span>{sortedAndFilteredEvents.length} events</span>
+        </div>
+
         {/* Events List */}
         <div className="p-4 overflow-y-auto max-h-[420px] space-y-2">
-          {filteredEvents.length === 0 ? (
+          {sortedAndFilteredEvents.length === 0 ? (
             <div className="py-8 px-4 text-center space-y-3 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-dashed border-[#E3E4DF] dark:border-[#29312E]">
               <p className="text-xs text-[#68736D] font-mono">
                 No events matched your search "{searchQuery}".
               </p>
-              {searchQuery.trim() && (
+              {searchQuery.trim() && canChangeEvent && (
                 <button
                   type="button"
                   onClick={() => handleSelect(searchQuery.trim().toLowerCase())}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add "{searchQuery.trim()}" as Active Event</span>
+                  <span>Add "{searchQuery.trim()}" as Active Event for Team</span>
                 </button>
               )}
             </div>
           ) : (
-            filteredEvents.map((event) => {
+            sortedAndFilteredEvents.map((event) => {
               const isSelected = event.key.toLowerCase() === activeKey.toLowerCase();
+              const dateRange = event.start_date 
+                ? `${event.start_date}${event.end_date && event.end_date !== event.start_date ? ` to ${event.end_date}` : ''}`
+                : `Season ${event.year}`;
+
               return (
                 <div
                   key={event.key}
-                  onClick={() => handleSelect(event.key, event.name)}
-                  className={`p-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  onClick={() => canChangeEvent ? handleSelect(event.key, event.name) : setPermissionNotice(`Only Primary Admin (${SUPER_ADMIN_EMAIL}) can change the active competition.`)}
+                  className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${
                     isSelected
                       ? 'border-[#174A3A] bg-[#E7F0EA] dark:bg-[#1A2E26] shadow-xs'
-                      : 'border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F7F6F2] dark:hover:bg-[#1E2422] bg-white dark:bg-[#181D1B]'
+                      : canChangeEvent
+                      ? 'border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F7F6F2] dark:hover:bg-[#1E2422] bg-white dark:bg-[#181D1B] cursor-pointer'
+                      : 'border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] opacity-85 cursor-not-allowed'
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
@@ -391,27 +483,33 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                       <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9]">
                         {event.name}
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]">
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]">
                         {event.key}
                       </span>
                       {isSelected && (
                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-[#174A3A] text-white flex items-center gap-1">
                           <Check className="w-2.5 h-2.5" />
-                          <span>ACTIVE</span>
+                          <span>ACTIVE FOR TEAM</span>
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-3 text-[11px] text-[#68736D] flex-wrap">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#68736D] flex-wrap">
+                      {/* Prominent Date Badge */}
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#174A3A] dark:text-[#A8C7B8] bg-[#E7F0EA] dark:bg-[#1A2E26] px-1.5 py-0.5 rounded border border-[#174A3A]/20">
+                        <Calendar className="w-3 h-3" />
+                        {dateRange}
+                      </span>
+
                       {(event.city || event.state_prov) && (
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                          <MapPin className="w-3 h-3 text-[#68736D]" />
                           {[event.city, event.state_prov, event.country].filter(Boolean).join(', ')}
                         </span>
                       )}
-                      {event.start_date && (
-                        <span className="flex items-center gap-1 font-mono text-[10px]">
-                          <Calendar className="w-3 h-3 text-[#68736D]" />
-                          {event.start_date} {event.end_date ? `to ${event.end_date}` : ''}
+
+                      {event.event_type_string && (
+                        <span className="text-[10px] text-[#68736D] border-l border-[#E3E4DF] dark:border-[#29312E] pl-2 font-mono">
+                          {event.event_type_string}
                         </span>
                       )}
                     </div>
@@ -422,10 +520,25 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                       <div className="w-6 h-6 rounded-full bg-[#174A3A] text-white flex items-center justify-center">
                         <Check className="w-3.5 h-3.5" />
                       </div>
-                    ) : (
-                      <span className="text-xs font-medium text-[#174A3A] dark:text-[#A8C7B8] hover:underline">
+                    ) : canChangeEvent ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelect(event.key, event.name);
+                        }}
+                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-[#E7F0EA] dark:bg-[#1A2E26] hover:bg-[#174A3A] text-[#174A3A] hover:text-white dark:text-[#A8C7B8] dark:hover:text-white transition-colors cursor-pointer"
+                      >
                         Select
-                      </span>
+                      </button>
+                    ) : (
+                      <div 
+                        className="flex items-center gap-1 text-[11px] text-[#8B9892] px-2 py-1 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]"
+                        title={`Only Primary Admin (${SUPER_ADMIN_EMAIL}) can switch events`}
+                      >
+                        <Lock className="w-3 h-3 text-[#8B9892]" />
+                        <span>Admin Only</span>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -438,7 +551,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
         <div className="p-3.5 border-t border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex items-center justify-between text-xs text-[#68736D]">
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-            <span>Active: <strong className="font-mono text-[#1F2522] dark:text-[#E7ECE9]">{activeKey}</strong></span>
+            <span>Active Event: <strong className="font-mono text-[#1F2522] dark:text-[#E7ECE9]">{activeKey}</strong></span>
           </div>
           <a
             href={`https://www.thebluealliance.com/team/${getActiveHomeTeam()}`}
@@ -454,3 +567,4 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     </div>
   );
 };
+

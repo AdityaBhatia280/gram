@@ -359,6 +359,12 @@ export type UserStatus = 'approved' | 'pending' | 'rejected';
 
 export const SUPER_ADMIN_EMAIL = 'adityabhatia280@gmail.com';
 
+export function isPrimaryAdmin(user?: AppUser | null): boolean {
+  if (!user) return false;
+  const email = (user.email || '').toLowerCase().trim();
+  return email === SUPER_ADMIN_EMAIL.toLowerCase().trim();
+}
+
 export interface AppUser {
   uid: string;
   email: string;

@@ -111,7 +111,7 @@ export async function syncUserProfile(firebaseUser: FirebaseUser): Promise<AppUs
       return { ...data, ...updates };
     }
   } catch (err) {
-    console.error('Firestore syncUserProfile error:', err);
+    console.warn('Notice in Firestore syncUserProfile:', err);
     // Return fallback profile so client is not blocked
     return {
       uid: firebaseUser.uid,
@@ -153,7 +153,7 @@ export function subscribeToUserProfile(
       }
     },
     (err) => {
-      console.error('Error listening to user profile:', err);
+      console.warn('Notice listening to user profile:', err);
       if (onError) onError(err);
     }
   );
@@ -197,7 +197,7 @@ export function subscribeToAllTeamUsers(
       onUpdate(users);
     },
     (err) => {
-      console.error('Error fetching team users:', err);
+      console.warn('Notice fetching team users:', err);
       if (onError) onError(err);
     }
   );

@@ -44,6 +44,7 @@ import {
   getEventOPRs, 
   getActiveEventKey 
 } from './lib/tbaApi';
+import { subscribeToGlobalActiveEvent } from './lib/globalEventService';
 import {
   fetchStatboticsEventData,
   getCachedStatboticsEvent,
@@ -133,17 +134,6 @@ export default function App() {
       .catch(e => console.warn('Statbotics archive sync notice:', e));
   }, [statboticsDisabled]);
 
-  // Sync active event key if changed anywhere in the window
-  useEffect(() => {
-    const handleKeyChanged = (e: Event) => {
-      const custom = e as CustomEvent<{ eventKey: string }>;
-      const newKey = custom.detail?.eventKey || getActiveEventKey();
-      setActiveEventKey(newKey);
-    };
-    window.addEventListener('eventKeyChanged', handleKeyChanged);
-    return () => window.removeEventListener('eventKeyChanged', handleKeyChanged);
-  }, []);
-
   // Modals
   const [activeQRRecord, setActiveQRRecord] = useState<ScoutingRecord | null>(null);
   const [selectedTeamDetail, setSelectedTeamDetail] = useState<TeamAggregatedStats | null>(null);
@@ -168,7 +158,7 @@ export default function App() {
             }
           });
         } catch (err) {
-          console.error('Error syncing user profile:', err);
+          console.warn('Notice syncing user profile (using local user profile):', err);
           const email = (user.email || '').toLowerCase().trim();
           const isSuperAdmin = email === SUPER_ADMIN_EMAIL.toLowerCase().trim();
           setAppUser({
@@ -408,6 +398,34 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('tbaKeyChanged', handleTBAKeyChanged);
       window.removeEventListener('teamImpersonationChanged', handleImpersonationChanged);
+    };
+  }, [activeEventKey, loadTBAData]);
+
+  // Sync active event key if changed globally in Firestore by Primary Admin or anywhere in the window
+  useEffect(() => {
+    // 1. Listen to real-time global active event updates from Firestore (changes event for everyone!)
+    const unsubGlobal = subscribeToGlobalActiveEvent((remoteKey) => {
+      const cleanRemote = remoteKey.trim().toLowerCase();
+      if (cleanRemote && cleanRemote !== activeEventKey.toLowerCase()) {
+        setActiveEventKey(cleanRemote);
+        loadTBAData(cleanRemote);
+      }
+    });
+
+    // 2. Local window event listener
+    const handleKeyChanged = (e: Event) => {
+      const custom = e as CustomEvent<{ eventKey: string }>;
+      const newKey = custom.detail?.eventKey || getActiveEventKey();
+      if (newKey && newKey.toLowerCase() !== activeEventKey.toLowerCase()) {
+        setActiveEventKey(newKey);
+        loadTBAData(newKey);
+      }
+    };
+    window.addEventListener('eventKeyChanged', handleKeyChanged);
+
+    return () => {
+      unsubGlobal();
+      window.removeEventListener('eventKeyChanged', handleKeyChanged);
     };
   }, [activeEventKey, loadTBAData]);
 
@@ -692,6 +710,7 @@ export default function App() {
       <EventSelectorModal
         isOpen={isEventSelectorOpen}
         activeEventKey={activeEventKey}
+        currentUser={appUser}
         onClose={() => setIsEventSelectorOpen(false)}
         onSelectEvent={(newKey) => {
           const clean = newKey.trim().toLowerCase();

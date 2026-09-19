@@ -14,10 +14,11 @@ import {
   FlaskConical,
   X,
   Layers,
-  Sparkles
+  Sparkles,
+  Lock
 } from 'lucide-react';
 import { getActiveEventKey } from '../lib/tbaApi';
-import { AppUser, ROLE_PERMISSIONS } from '../types';
+import { AppUser, ROLE_PERMISSIONS, isPrimaryAdmin } from '../types';
 import { getImpersonatedTeam, setImpersonatedTeam, getActiveHomeTeamName } from '../lib/scoutingStore';
 
 interface NavbarProps {
@@ -146,12 +147,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenEventSelector}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#68736D] hover:text-[#174A3A] dark:text-[#8B9892] dark:hover:text-[#A8C7B8] transition-colors"
-              title="Change active event"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium text-[#68736D] hover:text-[#174A3A] dark:text-[#8B9892] dark:hover:text-[#A8C7B8] hover:bg-[#E7F0EA]/60 dark:hover:bg-[#1A2E26]/60 transition-colors cursor-pointer"
+              title={
+                isPrimaryAdmin(user)
+                  ? "Primary Admin: Change competition event (updates for all team members)"
+                  : "Active competition event (Controlled by Primary Admin). Click to view dates and schedule."
+              }
             >
               <Calendar className="w-3.5 h-3.5 opacity-70" />
-              <span className="font-mono uppercase text-[11px]">{activeEventKey}</span>
-              <ChevronDown className="w-3 h-3 opacity-60" />
+              <span className="font-mono uppercase text-[11px] font-semibold">{activeEventKey}</span>
+              {isPrimaryAdmin(user) ? (
+                <ChevronDown className="w-3 h-3 opacity-60" />
+              ) : (
+                <Lock className="w-2.5 h-2.5 opacity-60 text-amber-600 dark:text-amber-400" />
+              )}
             </button>
 
             {/* TBA Live Indicator & Manual Refresh */}
