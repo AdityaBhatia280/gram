@@ -468,6 +468,8 @@ export async function getEventTeams(eventKey = getActiveEventKey()): Promise<TBA
   const res = await fetchTBA(`/event/${cleanKey}/teams`);
   if (res.data && Array.isArray(res.data)) {
     updateSyncState({ teamsCount: res.data.length, error: null, eventKey: cleanKey });
+    // Prefetch all team avatars in the background for this event
+    fetchEventAvatars(cleanKey).catch(() => {});
     return res.data;
   }
   updateSyncState({ 
@@ -603,5 +605,25 @@ export async function fetchTeamAvatar(teamNumber: string | number): Promise<stri
     console.warn('Failed to fetch team avatar:', e);
   }
   return null;
+}
+
+/**
+ * Prefetches all avatars for teams at an event
+ */
+export async function fetchEventAvatars(eventKey: string): Promise<Record<string, string | null>> {
+  const cleanKey = eventKey.toLowerCase().trim();
+  if (!cleanKey) return {};
+  try {
+    const res = await fetch(`/api/tba/event/${cleanKey}/avatars`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.avatars) {
+        return data.avatars;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to prefetch event avatars:', e);
+  }
+  return {};
 }
 

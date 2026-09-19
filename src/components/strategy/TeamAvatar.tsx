@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fetchTeamAvatar } from '../../lib/tbaApi';
 
 interface TeamAvatarProps {
   teamNumber: string | number;
@@ -6,86 +7,142 @@ interface TeamAvatarProps {
   size?: number;
   className?: string;
   stationColor?: string;
+  logoUrl?: string;
 }
 
-// In-memory cache for verified team avatars
-const avatarCache: Record<string, string | null> = {
-  '7503': '/Radicubs%20Robotics.png'
+// Global in-memory cache for fetched team avatars/logos to prevent duplicate network calls
+const clientAvatarCache: Record<string, string | null> = {
+  '7503': '/radicubs-logo.png',
 };
+
+// Global in-flight request tracker
+const pendingAvatarFetches: Record<string, Promise<string | null>> = {};
+
+export function setCachedTeamAvatar(teamNumber: string | number, avatar: string | null): void {
+  const clean = String(teamNumber || '').replace(/\D/g, '');
+  if (clean && clean !== '7503') {
+    clientAvatarCache[clean] = avatar;
+  }
+}
+
+export function getCachedTeamAvatar(teamNumber: string | number): string | null | undefined {
+  const clean = String(teamNumber || '').replace(/\D/g, '');
+  if (clean === '7503') return '/radicubs-logo.png';
+  return clientAvatarCache[clean];
+}
 
 export const TeamAvatar: React.FC<TeamAvatarProps> = ({
   teamNumber,
   teamName,
   size = 28,
   className = '',
-  stationColor = '#174A3A'
+  stationColor = '#174A3A',
+  logoUrl
 }) => {
-  const cleanNum = String(teamNumber).replace(/\D/g, '');
+  const cleanNum = String(teamNumber || '').replace(/\D/g, '');
   const isRadicubs = cleanNum === '7503';
 
-  const [avatarSrc, setAvatarSrc] = useState<string | null>(() => {
-    if (isRadicubs) return '/Radicubs%20Robotics.png';
-    return avatarCache[cleanNum] || null;
+  // Determine initial logo source: explicit prop -> 7503 logo -> client cache -> null
+  const getInitialSrc = (): string | null => {
+    if (logoUrl) return logoUrl;
+    if (isRadicubs) return '/radicubs-logo.png';
+    if (cleanNum && clientAvatarCache[cleanNum] !== undefined) {
+      return clientAvatarCache[cleanNum];
+    }
+    return null;
+  };
+
+  const [imageSrc, setImageSrc] = useState<string | null>(getInitialSrc);
+  const [imageFailed, setImageFailed] = useState<boolean>(() => {
+    if (logoUrl) return false;
+    if (isRadicubs) return false;
+    if (cleanNum && clientAvatarCache[cleanNum] === null) return true;
+    return false;
   });
-  const [hasError, setHasError] = useState<boolean>(false);
 
   useEffect(() => {
     if (!cleanNum) {
-      setHasError(true);
+      setImageFailed(true);
+      return;
+    }
+
+    if (logoUrl) {
+      setImageSrc(logoUrl);
+      setImageFailed(false);
       return;
     }
 
     if (isRadicubs) {
-      setAvatarSrc('/Radicubs%20Robotics.png');
-      setHasError(false);
+      setImageSrc('/radicubs-logo.png');
+      setImageFailed(false);
       return;
     }
 
-    if (avatarCache[cleanNum] !== undefined) {
-      if (avatarCache[cleanNum]) {
-        setAvatarSrc(avatarCache[cleanNum]);
-        setHasError(false);
+    // Check if already cached
+    if (clientAvatarCache[cleanNum] !== undefined) {
+      const cached = clientAvatarCache[cleanNum];
+      if (cached) {
+        setImageSrc(cached);
+        setImageFailed(false);
       } else {
-        setAvatarSrc(null);
-        setHasError(true);
+        setImageSrc(null);
+        setImageFailed(true);
       }
       return;
     }
 
-    let isMounted = true;
-    // Fetch verified official avatar media from TBA proxy
-    (async () => {
-      try {
-        const res = await fetch(`/api/tba/team/frc${cleanNum}/avatar`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.avatar && isMounted) {
-            avatarCache[cleanNum] = data.avatar;
-            setAvatarSrc(data.avatar);
-            setHasError(false);
-            return;
+    // Fetch official avatar from TBA via authenticated backend endpoint
+    let isSubscribed = true;
+
+    if (!pendingAvatarFetches[cleanNum]) {
+      pendingAvatarFetches[cleanNum] = fetchTeamAvatar(cleanNum);
+    }
+
+    pendingAvatarFetches[cleanNum]
+      .then((avatar) => {
+        clientAvatarCache[cleanNum] = avatar;
+        if (isSubscribed) {
+          if (avatar) {
+            setImageSrc(avatar);
+            setImageFailed(false);
+          } else {
+            setImageSrc(null);
+            setImageFailed(true);
           }
         }
-      } catch {
-        // Fall back to clean team number badge emblem
-      }
-      if (isMounted) {
-        avatarCache[cleanNum] = null;
-        setAvatarSrc(null);
-        setHasError(true);
-      }
-    })();
+      })
+      .catch(() => {
+        clientAvatarCache[cleanNum] = null;
+        if (isSubscribed) {
+          setImageSrc(null);
+          setImageFailed(true);
+        }
+      })
+      .finally(() => {
+        delete pendingAvatarFetches[cleanNum];
+      });
 
     return () => {
-      isMounted = false;
+      isSubscribed = false;
     };
-  }, [cleanNum, isRadicubs]);
+  }, [cleanNum, logoUrl, isRadicubs]);
 
-  if (hasError || !avatarSrc) {
-    // Sharp, modern FRC Team Number Monogram Badge
+  const handleImageError = () => {
+    // Under no circumstance use an external fallback image
+    if (cleanNum) {
+      clientAvatarCache[cleanNum] = null;
+    }
+    setImageSrc(null);
+    setImageFailed(true);
+  };
+
+  // If no image available or image load failed, render the clean, sharp FRC Team Monogram Badge
+  if (imageFailed || !imageSrc) {
+    const fontSize = size <= 24 ? 'text-[9px]' : size <= 32 ? 'text-[11px]' : 'text-xs';
+    
     return (
       <div 
-        className={`shrink-0 rounded-md flex items-center justify-center font-mono font-black text-white shadow-xs border border-white/20 select-none overflow-hidden ${className}`}
+        className={`shrink-0 rounded-lg flex flex-col items-center justify-center font-mono font-black text-white shadow-xs border border-white/20 select-none overflow-hidden transition-transform ${className}`}
         style={{ 
           width: size, 
           height: size, 
@@ -93,8 +150,8 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
         }}
         title={`Team ${cleanNum}${teamName ? `: ${teamName}` : ''}`}
       >
-        <span className="text-[10px] leading-none font-bold tracking-tight px-0.5">
-          {cleanNum.length > 4 ? cleanNum.slice(0, 3) : cleanNum}
+        <span className={`${fontSize} leading-none font-extrabold tracking-tight px-0.5 text-center`}>
+          {cleanNum || '—'}
         </span>
       </div>
     );
@@ -102,22 +159,16 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
 
   return (
     <div 
-      className={`shrink-0 rounded-md overflow-hidden bg-white/10 dark:bg-black/40 border border-black/10 dark:border-white/15 shadow-xs flex items-center justify-center ${className}`}
+      className={`shrink-0 rounded-lg overflow-hidden bg-white/10 dark:bg-black/40 border border-black/10 dark:border-white/15 shadow-xs flex items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       title={`Team ${cleanNum}${teamName ? `: ${teamName}` : ''}`}
     >
       <img
-        src={avatarSrc}
+        src={imageSrc}
         alt={`Team ${cleanNum}${isRadicubs ? ' Radicubs' : ''}`}
         className="w-full h-full object-contain select-none"
         referrerPolicy="no-referrer"
-        onError={() => {
-          if (!isRadicubs) {
-            avatarCache[cleanNum] = null;
-            setAvatarSrc(null);
-            setHasError(true);
-          }
-        }}
+        onError={handleImageError}
       />
     </div>
   );

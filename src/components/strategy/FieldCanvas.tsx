@@ -9,24 +9,13 @@ import {
   DriverStationInfo,
   TBATeam
 } from '../../types';
-import { 
-  Move, 
-  Type, 
-  CircleDot, 
-  Eraser, 
-  RotateCcw, 
-  Download, 
-  Sparkles,
-  Layers,
-  Info
-} from 'lucide-react';
 import { TeamAvatar } from './TeamAvatar';
 
 interface FieldCanvasProps {
   phase: StrategyPhase;
   activeStation: RobotStationKey;
   activeColor: string;
-  activeTool: 'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'text' | 'eraser';
+  activeTool: 'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'eraser';
   strokeWidth: number;
   strokes: WhiteboardStroke[];
   waypoints: StrategyWaypoint[];
@@ -37,6 +26,7 @@ interface FieldCanvasProps {
   allianceColor: 'red' | 'blue';
   tbaTeams?: TBATeam[];
   canEdit?: boolean;
+  isFullscreen?: boolean;
   onStrokesChange: (strokes: WhiteboardStroke[]) => void;
   onWaypointsChange: (waypoints: StrategyWaypoint[]) => void;
   onTokensChange: (tokens: PlacedRobotToken[]) => void;
@@ -59,6 +49,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   allianceColor,
   tbaTeams = [],
   canEdit = true,
+  isFullscreen = false,
   onStrokesChange,
   onWaypointsChange,
   onTokensChange,
@@ -70,10 +61,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentPoints, setCurrentPoints] = useState<{ x: number; y: number }[]>([]);
   const [draggedTokenId, setDraggedTokenId] = useState<string | null>(null);
-  const [activeTextPrompt, setActiveTextPrompt] = useState<{ x: number; y: number } | null>(null);
-  const [tempText, setTempText] = useState('');
+  const [draggedWaypointId, setDraggedWaypointId] = useState<string | null>(null);
   const [customFieldImage, setCustomFieldImage] = useState<string | null>('/field.png');
-  const [showCoordinates, setShowCoordinates] = useState(false);
 
   // Check if user uploaded field exists or needs fallback
   useEffect(() => {
@@ -81,7 +70,6 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     testImg.src = '/field.png';
     testImg.onload = () => setCustomFieldImage('/field.png');
     testImg.onerror = () => {
-      // Check secondary name
       const testImg2 = new Image();
       testImg2.src = '/reefscape_field.png';
       testImg2.onload = () => setCustomFieldImage('/reefscape_field.png');
@@ -102,141 +90,161 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // High-DPI Canvas scaling
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
 
-    // 1. Draw completed strokes
-    visibleStrokes.forEach(stroke => {
-      if (!stroke?.points || stroke.points.length < 2) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.width;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, rect.width, rect.height);
 
-      if (stroke.tool === 'dotted') {
-        ctx.setLineDash([8, 8]);
-      } else if (stroke.tool === 'highlighter') {
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = stroke.width * 2.2;
-      }
-
-      const p0 = stroke.points[0];
-      if (!p0) {
-        ctx.restore();
-        return;
-      }
-      ctx.moveTo(p0.x * canvas.width, p0.y * canvas.height);
-
-      for (let i = 1; i < stroke.points.length; i++) {
-        const pt = stroke.points[i];
-        ctx.lineTo(pt.x * canvas.width, pt.y * canvas.height);
-      }
-      ctx.stroke();
-
-      // If arrow tool or pen stroke has points, draw arrowhead at end point
-      if (stroke.tool === 'arrow' || (stroke.points.length > 5 && stroke.tool === 'pen')) {
-        const len = stroke.points.length;
-        const pEnd = stroke.points[len - 1];
-        const pPrev = stroke.points[Math.max(0, len - 3)];
-        const dx = (pEnd.x - pPrev.x) * canvas.width;
-        const dy = (pEnd.y - pPrev.y) * canvas.height;
-        const angle = Math.atan2(dy, dx);
-        const headlen = Math.max(10, stroke.width * 2.8);
-
-        ctx.beginPath();
-        ctx.setLineDash([]);
-        ctx.fillStyle = stroke.color;
-        ctx.moveTo(pEnd.x * canvas.width, pEnd.y * canvas.height);
-        ctx.lineTo(
-          pEnd.x * canvas.width - headlen * Math.cos(angle - Math.PI / 6),
-          pEnd.y * canvas.height - headlen * Math.sin(angle - Math.PI / 6)
-        );
-        ctx.lineTo(
-          pEnd.x * canvas.width - headlen * Math.cos(angle + Math.PI / 6),
-          pEnd.y * canvas.height - headlen * Math.sin(angle + Math.PI / 6)
-        );
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      ctx.restore();
+    // Draw all confirmed strokes for this phase
+    visibleStrokes.forEach((stroke) => {
+      drawSingleStroke(ctx, stroke, rect.width, rect.height);
     });
 
-    // 2. Draw current active stroke being drawn
-    if (isDrawing && currentPoints.length > 1) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = activeColor;
-      ctx.lineWidth = strokeWidth;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      if (activeTool === 'dotted') {
-        ctx.setLineDash([8, 8]);
-      } else if (activeTool === 'highlighter') {
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = strokeWidth * 2.2;
-      }
-
-      const p0 = currentPoints[0];
-      ctx.moveTo(p0.x * canvas.width, p0.y * canvas.height);
-
-      for (let i = 1; i < currentPoints.length; i++) {
-        const pt = currentPoints[i];
-        ctx.lineTo(pt.x * canvas.width, pt.y * canvas.height);
-      }
-      ctx.stroke();
-      ctx.restore();
+    // Draw active drawing stroke in progress
+    if (isDrawing && currentPoints.length > 0) {
+      const liveStroke: WhiteboardStroke = {
+        id: 'temp',
+        robotStation: activeStation,
+        color: activeColor,
+        width: strokeWidth,
+        tool: activeTool as any,
+        phase: phase === 'all' ? 'auto' : phase,
+        points: currentPoints
+      };
+      drawSingleStroke(ctx, liveStroke, rect.width, rect.height);
     }
-  }, [visibleStrokes, isDrawing, currentPoints, activeColor, strokeWidth, activeTool]);
+
+    ctx.restore();
+  }, [visibleStrokes, isDrawing, currentPoints, activeColor, strokeWidth, activeTool, activeStation, phase]);
 
   useEffect(() => {
     redrawCanvas();
   }, [redrawCanvas]);
 
-  // Handle ResizeObserver for high DPI canvas
+  // Handle container resizing for crisp vector resolution
   useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const width = entry.contentRect.width;
-        const height = entry.contentRect.height;
-        if (width > 0 && height > 0) {
-          canvas.width = width;
-          canvas.height = height;
-          redrawCanvas();
-        }
-      }
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver(() => {
+      redrawCanvas();
     });
-
-    resizeObserver.observe(container);
-    return () => resizeObserver.disconnect();
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
   }, [redrawCanvas]);
 
-  // Coordinate normalizer
-  const getNormalizedCoordinates = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-    const container = containerRef.current;
-    if (!container) return { x: 0, y: 0 };
-    const rect = container.getBoundingClientRect();
-    let clientX = 0;
-    let clientY = 0;
+  // Helper to render individual strokes
+  const drawSingleStroke = (
+    ctx: CanvasRenderingContext2D,
+    stroke: WhiteboardStroke,
+    width: number,
+    height: number
+  ) => {
+    if (stroke.points.length === 0) return;
 
-    if ('touches' in e) {
-      if (e.touches && e.touches.length > 0 && e.touches[0]) {
-        clientX = e.touches[0].clientX;
-        clientY = e.touches[0].clientY;
-      } else if (e.changedTouches && e.changedTouches.length > 0 && e.changedTouches[0]) {
-        clientX = e.changedTouches[0].clientX;
-        clientY = e.changedTouches[0].clientY;
-      }
+    ctx.beginPath();
+    ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = stroke.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (stroke.tool === 'dotted') {
+      ctx.setLineDash([stroke.width * 2, stroke.width * 2]);
     } else {
-      clientX = e.clientX;
-      clientY = e.clientY;
+      ctx.setLineDash([]);
     }
+
+    const start = stroke.points[0];
+    ctx.moveTo(start.x * width, start.y * height);
+
+    if (stroke.tool === 'arrow') {
+      // Draw straight arrow line
+      const end = stroke.points[stroke.points.length - 1];
+      ctx.lineTo(end.x * width, end.y * height);
+      ctx.stroke();
+
+      // Draw arrowhead at end
+      const headLength = Math.max(9, stroke.width * 3 + 6);
+      const angle = Math.atan2((end.y - start.y) * height, (end.x - start.x) * width);
+      ctx.beginPath();
+      ctx.moveTo(end.x * width, end.y * height);
+      ctx.lineTo(
+        end.x * width - headLength * Math.cos(angle - Math.PI / 6),
+        end.y * height - headLength * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.moveTo(end.x * width, end.y * height);
+      ctx.lineTo(
+        end.x * width - headLength * Math.cos(angle + Math.PI / 6),
+        end.y * height - headLength * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.stroke();
+      return;
+    }
+
+    // Freehand / Curved Route Smoothing (pen or dotted)
+    for (let i = 1; i < stroke.points.length; i++) {
+      const p = stroke.points[i];
+      ctx.lineTo(p.x * width, p.y * height);
+    }
+    ctx.stroke();
+
+    // If it's a route (pen), automatically draw a sharp directional arrow at the end!
+    if (stroke.tool === 'pen' && stroke.points.length >= 2) {
+      const last = stroke.points[stroke.points.length - 1];
+      let prev = stroke.points[stroke.points.length - 2];
+      // Search backwards for a point at least 8px away for stable angle
+      for (let i = stroke.points.length - 2; i >= 0; i--) {
+        const d = Math.hypot((last.x - stroke.points[i].x) * width, (last.y - stroke.points[i].y) * height);
+        if (d >= 8) {
+          prev = stroke.points[i];
+          break;
+        }
+      }
+      const angle = Math.atan2((last.y - prev.y) * height, (last.x - prev.x) * width);
+      const headLength = Math.max(8, stroke.width * 2.5 + 4);
+
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(last.x * width, last.y * height);
+      ctx.lineTo(
+        last.x * width - headLength * Math.cos(angle - Math.PI / 6),
+        last.y * height - headLength * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.moveTo(last.x * width, last.y * height);
+      ctx.lineTo(
+        last.x * width - headLength * Math.cos(angle + Math.PI / 6),
+        last.y * height - headLength * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  // Distance from point p to line segment v->w
+  const distToSegment = (
+    p: { x: number; y: number },
+    v: { x: number; y: number },
+    w: { x: number; y: number }
+  ) => {
+    const l2 = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+    if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
+    let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (v.x + t * (w.x - v.x)), p.y - (v.y + t * (w.y - v.y)));
+  };
+
+  // Convert screen coordinates to normalized 0.0 - 1.0 field ratio
+  const getNormalizedCoordinates = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    if (!containerRef.current) return { x: 0.5, y: 0.5 };
+    const rect = containerRef.current.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
 
     const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
@@ -247,13 +255,6 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   const handlePointerDown = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
     if (!canEdit) return;
     const pos = getNormalizedCoordinates(e);
-
-    // Text tool
-    if (activeTool === 'text') {
-      setActiveTextPrompt(pos);
-      setTempText('');
-      return;
-    }
 
     // Waypoint tool
     if (activeTool === 'waypoint') {
@@ -289,13 +290,14 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
       return;
     }
 
-    // Eraser Tool
+    // Eraser Tool: start continuous drag erase immediately
     if (activeTool === 'eraser') {
+      setIsDrawing(true);
       eraseAtPosition(pos);
       return;
     }
 
-    // Drawing Tool (pen, arrow, dotted, highlighter)
+    // Drawing Tool (pen, arrow, dotted)
     setIsDrawing(true);
     setCurrentPoints([pos]);
   };
@@ -312,15 +314,27 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
       return;
     }
 
-    if (isDrawing && (activeTool === 'pen' || activeTool === 'arrow' || activeTool === 'dotted' || activeTool === 'highlighter')) {
+    // If dragging a placed waypoint
+    if (draggedWaypointId) {
+      onWaypointsChange(
+        waypoints.map(w => w.id === draggedWaypointId ? { ...w, x: pos.x, y: pos.y } : w)
+      );
+      return;
+    }
+
+    // Continuous Drag-To-Erase
+    if (isDrawing && activeTool === 'eraser') {
+      eraseAtPosition(pos);
+      return;
+    }
+
+    if (isDrawing && (activeTool === 'pen' || activeTool === 'arrow' || activeTool === 'dotted')) {
       if (activeTool === 'arrow') {
         // For arrow, keep start point and update current end point
         setCurrentPoints([currentPoints[0], pos]);
       } else {
         setCurrentPoints(prev => [...prev, pos]);
       }
-    } else if (isDrawing && activeTool === 'eraser') {
-      eraseAtPosition(pos);
     }
   };
 
@@ -331,7 +345,12 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
       return;
     }
 
-    if (isDrawing && currentPoints.length > 1) {
+    if (draggedWaypointId) {
+      setDraggedWaypointId(null);
+      return;
+    }
+
+    if (isDrawing && activeTool !== 'eraser' && currentPoints.length > 1) {
       const newStroke: WhiteboardStroke = {
         id: `stroke_${Date.now()}`,
         robotStation: activeStation,
@@ -348,18 +367,24 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     setCurrentPoints([]);
   };
 
-  // Erase items near position
+  // Erase items near position (smooth continuous drag erasing)
   const eraseAtPosition = (pos: { x: number; y: number }) => {
-    const radius = 0.035; // 3.5% field threshold
+    const radius = 0.04; // 4% field threshold
 
-    // Remove near strokes
+    // Remove near strokes by point or segment proximity
     const remainingStrokes = strokes.filter(s => {
-      const hasClosePoint = s.points.some(pt => {
-        const dist = Math.hypot(pt.x - pos.x, pt.y - pos.y);
-        return dist < radius;
-      });
-      return !hasClosePoint;
+      if (s.points.length === 0) return false;
+      if (s.points.length === 1) {
+        return Math.hypot(s.points[0].x - pos.x, s.points[0].y - pos.y) >= radius;
+      }
+      for (let i = 0; i < s.points.length - 1; i++) {
+        if (distToSegment(pos, s.points[i], s.points[i + 1]) < radius) {
+          return false; // Erase stroke!
+        }
+      }
+      return true;
     });
+
     if (remainingStrokes.length !== strokes.length) {
       onStrokesChange(remainingStrokes);
     }
@@ -390,27 +415,6 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     if (remainingAnnotations.length !== annotations.length) {
       onAnnotationsChange(remainingAnnotations);
     }
-  };
-
-  // Add text annotation
-  const handleAddAnnotation = () => {
-    if (!activeTextPrompt || !tempText.trim()) {
-      setActiveTextPrompt(null);
-      return;
-    }
-
-    const newAnnotation: StrategyAnnotation = {
-      id: `ann_${Date.now()}`,
-      x: activeTextPrompt.x,
-      y: activeTextPrompt.y,
-      text: tempText.trim(),
-      color: activeColor,
-      phase: phase === 'all' ? 'auto' : phase
-    };
-
-    onAnnotationsChange([...annotations, newAnnotation]);
-    setActiveTextPrompt(null);
-    setTempText('');
   };
 
   // Get color for waypoint or token based on station
@@ -449,194 +453,81 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   };
 
   return (
-    <div 
-      className="relative w-full rounded-xl overflow-hidden border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#141816] shadow-xl select-none"
-      style={{ aspectRatio: '7992 / 3240' }}
-    >
+    <div className={`relative w-full flex flex-col items-center justify-center select-none ${isFullscreen ? 'h-full flex-1 p-2 sm:p-4 overflow-hidden' : ''}`}>
       
-      {/* 1. Base Field Graphic Layer (Vector SVG or Custom Image) */}
+      {/* Interactive Field Stage Container */}
       <div 
         ref={containerRef}
-        className="relative w-full h-full cursor-crosshair overflow-hidden"
         onMouseDown={handlePointerDown}
         onMouseMove={handlePointerMove}
         onMouseUp={handlePointerUp}
         onTouchStart={handlePointerDown}
         onTouchMove={handlePointerMove}
         onTouchEnd={handlePointerUp}
+        style={{ 
+          aspectRatio: '7992 / 3240',
+          maxHeight: isFullscreen ? 'calc(100vh - 60px)' : undefined,
+          maxWidth: isFullscreen ? 'calc((100vh - 60px) * (7992 / 3240))' : '100%',
+          width: isFullscreen ? 'min(100%, calc((100vh - 60px) * (7992 / 3240)))' : '100%'
+        }}
+        className={`relative rounded-xl overflow-hidden border-2 border-[#29312E] bg-[#0E1210] shadow-2xl ${
+          canEdit ? (activeTool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair') : 'cursor-default'
+        }`}
       >
+        
+        {/* 1. Official 2026 FRC REBUILT Field Background */}
         {customFieldImage ? (
           <img 
             src={customFieldImage} 
-            alt="2026 REBUILT Competition Field" 
-            className="w-full h-full object-fill pointer-events-none"
-            referrerPolicy="no-referrer"
+            alt="FRC 2026 REBUILT Field"
+            className="absolute inset-0 w-full h-full object-fill pointer-events-none opacity-90"
           />
         ) : (
-          /* High-Fidelity 2026 REBUILT Vector Field */
-          <svg 
-            className="w-full h-full pointer-events-none" 
-            viewBox="0 0 1000 562.5" 
-            preserveAspectRatio="none"
-          >
-            {/* Field Carpet Background */}
-            <rect width="1000" height="562.5" fill="#0f172a" />
-            
-            {/* Carpet Grid texture lines */}
-            <g stroke="#1e293b" strokeWidth="1" strokeDasharray="5,10">
-              <line x1="100" y1="0" x2="100" y2="562.5" />
-              <line x1="250" y1="0" x2="250" y2="562.5" />
-              <line x1="380" y1="0" x2="380" y2="562.5" />
-              <line x1="620" y1="0" x2="620" y2="562.5" />
-              <line x1="750" y1="0" x2="750" y2="562.5" />
-              <line x1="900" y1="0" x2="900" y2="562.5" />
-              <line x1="0" y1="140" x2="1000" y2="140" />
-              <line x1="0" y1="281.25" x2="1000" y2="281.25" />
-              <line x1="0" y1="422" x2="1000" y2="422" />
+          /* High-Precision Procedural FRC 2026 Field SVG */
+          <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 500" preserveAspectRatio="none">
+            {/* Field Carpet */}
+            <rect width="1000" height="500" fill="#1b2420" />
+
+            {/* Midfield Line */}
+            <line x1="500" y1="0" x2="500" y2="500" stroke="#4a5568" strokeWidth="3" strokeDasharray="6,6" />
+
+            {/* Red Alliance Zone (Left) */}
+            <rect x="0" y="0" width="120" height="500" fill="#dc2626" fillOpacity="0.12" />
+            <line x1="120" y1="0" x2="120" y2="500" stroke="#dc2626" strokeWidth="3" />
+
+            {/* Blue Alliance Zone (Right) */}
+            <rect x="880" y="0" width="120" height="500" fill="#2563eb" fillOpacity="0.12" />
+            <line x1="880" y1="0" x2="880" y2="500" stroke="#2563eb" strokeWidth="3" />
+
+            {/* Left Hexagonal Reef Structure */}
+            <g transform="translate(300, 250)">
+              <polygon points="0,-75 65,-37 65,37 0,75 -65,37 -65,-37" fill="#dc2626" fillOpacity="0.25" stroke="#ef4444" strokeWidth="3" />
+              <circle cx="0" cy="0" r="22" fill="#ef4444" fillOpacity="0.8" />
+              <text x="0" y="4" fill="#ffffff" fontSize="11" fontWeight="bold" textAnchor="middle">REEF</text>
             </g>
 
-            {/* Field Perimeter Border */}
-            <rect x="25" y="20" width="950" height="522.5" fill="none" stroke="#334155" strokeWidth="4" rx="12" />
-
-            {/* RED ALLIANCE AREA (Left Side) */}
-            <g id="red-alliance-zone">
-              {/* Driver Station Wall & Stations 1, 2, 3 */}
-              <rect x="25" y="60" width="16" height="442.5" fill="#ef4444" fillOpacity="0.25" stroke="#ef4444" strokeWidth="3" />
-              <text x="33" y="130" fill="#ef4444" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(-90 33 130)">RED DS 1</text>
-              <text x="33" y="281" fill="#ef4444" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(-90 33 281)">RED DS 2</text>
-              <text x="33" y="430" fill="#ef4444" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(-90 33 430)">RED DS 3</text>
-
-              {/* Red Coral Station (Source / Human Player loading chutes) */}
-              <path d="M 41 20 L 95 20 L 41 74 Z" fill="#ef4444" fillOpacity="0.3" stroke="#ef4444" strokeWidth="2" />
-              <text x="56" y="42" fill="#fca5a5" fontSize="10" fontWeight="bold">SOURCE L</text>
-              
-              <path d="M 41 542.5 L 95 542.5 L 41 488.5 Z" fill="#ef4444" fillOpacity="0.3" stroke="#ef4444" strokeWidth="2" />
-              <text x="56" y="528" fill="#fca5a5" fontSize="10" fontWeight="bold">SOURCE R</text>
-
-              {/* Red Auto Starting Line (White line ~25% field) */}
-              <line x1="245" y1="20" x2="245" y2="542.5" stroke="#f8fafc" strokeWidth="3" strokeDasharray="8,6" />
-              <text x="248" y="40" fill="#94a3b8" fontSize="10" fontWeight="bold">RED AUTO LINE</text>
-
-              {/* RED REEF (Hexagonal scoring branches A-L) */}
-              <g transform="translate(230, 281.25)">
-                {/* Hexagon Structure */}
-                <polygon 
-                  points="0,-75 65,-37.5 65,37.5 0,75 -65,37.5 -65,-37.5" 
-                  fill="#1e1b4b" 
-                  fillOpacity="0.6" 
-                  stroke="#ef4444" 
-                  strokeWidth="3" 
-                />
-                {/* Inner Reef core */}
-                <circle cx="0" cy="0" r="30" fill="#0f172a" stroke="#ef4444" strokeWidth="2" />
-                <text x="0" y="4" fill="#ef4444" fontSize="11" fontWeight="bold" textAnchor="middle">RED REEF</text>
-                
-                {/* Branch Indicators A-L */}
-                <circle cx="-50" cy="-55" r="7" fill="#ef4444" />
-                <text x="-50" y="-52" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">A/B</text>
-
-                <circle cx="0" cy="-75" r="7" fill="#ef4444" />
-                <text x="0" y="-72" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">C/D</text>
-
-                <circle cx="50" cy="-55" r="7" fill="#ef4444" />
-                <text x="50" y="-52" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">E/F</text>
-
-                <circle cx="50" cy="55" r="7" fill="#ef4444" />
-                <text x="50" y="58" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">G/H</text>
-
-                <circle cx="0" cy="75" r="7" fill="#ef4444" />
-                <text x="0" y="78" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">I/J</text>
-
-                <circle cx="-50" cy="55" r="7" fill="#ef4444" />
-                <text x="-50" y="58" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">K/L</text>
-              </g>
+            {/* Right Hexagonal Reef Structure */}
+            <g transform="translate(700, 250)">
+              <polygon points="0,-75 65,-37 65,37 0,75 -65,37 -65,-37" fill="#2563eb" fillOpacity="0.25" stroke="#3b82f6" strokeWidth="3" />
+              <circle cx="0" cy="0" r="22" fill="#3b82f6" fillOpacity="0.8" />
+              <text x="0" y="4" fill="#ffffff" fontSize="11" fontWeight="bold" textAnchor="middle">REEF</text>
             </g>
 
-            {/* CENTER FIELD (Barge, Cages, Net, Processor) */}
-            <g id="center-field">
-              {/* Center Line */}
-              <line x1="500" y1="20" x2="500" y2="542.5" stroke="#475569" strokeWidth="2" strokeDasharray="4,4" />
-              <text x="500" y="35" fill="#64748b" fontSize="10" fontWeight="bold" textAnchor="middle">CENTER LINE</text>
-
-              {/* The Barge & Cage Climbing Structure */}
-              <g transform="translate(500, 281.25)">
-                <rect x="-85" y="-120" width="170" height="240" fill="#1e293b" fillOpacity="0.4" stroke="#e2e8f0" strokeWidth="2" rx="8" />
-                <rect x="-70" y="-100" width="140" height="40" fill="#3b82f6" fillOpacity="0.2" stroke="#3b82f6" strokeWidth="2" />
-                <text x="0" y="-75" fill="#93c5fd" fontSize="11" fontWeight="bold" textAnchor="middle">DEEP / SHALLOW CAGE</text>
-                
-                <rect x="-70" y="60" width="140" height="40" fill="#ef4444" fillOpacity="0.2" stroke="#ef4444" strokeWidth="2" />
-                <text x="0" y="85" fill="#fca5a5" fontSize="11" fontWeight="bold" textAnchor="middle">DEEP / SHALLOW CAGE</text>
-
-                {/* Barge Center text */}
-                <text x="0" y="5" fill="#f8fafc" fontSize="13" fontWeight="900" textAnchor="middle">THE BARGE</text>
-              </g>
-
-              {/* Processor & Net Areas */}
-              <rect x="420" y="20" width="160" height="30" fill="#10b981" fillOpacity="0.2" stroke="#10b981" strokeWidth="2" rx="4" />
-              <text x="500" y="40" fill="#6ee7b7" fontSize="10" fontWeight="bold" textAnchor="middle">PROCESSOR ZONE (ALGAE)</text>
-            </g>
-
-            {/* BLUE ALLIANCE AREA (Right Side) */}
-            <g id="blue-alliance-zone">
-              {/* Driver Station Wall & Stations 1, 2, 3 */}
-              <rect x="959" y="60" width="16" height="442.5" fill="#3b82f6" fillOpacity="0.25" stroke="#3b82f6" strokeWidth="3" />
-              <text x="967" y="130" fill="#3b82f6" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(90 967 130)">BLUE DS 1</text>
-              <text x="967" y="281" fill="#3b82f6" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(90 967 281)">BLUE DS 2</text>
-              <text x="967" y="430" fill="#3b82f6" fontSize="13" fontWeight="bold" textAnchor="middle" transform="rotate(90 967 430)">BLUE DS 3</text>
-
-              {/* Blue Coral Station (Source / Human Player loading chutes) */}
-              <path d="M 959 20 L 905 20 L 959 74 Z" fill="#3b82f6" fillOpacity="0.3" stroke="#3b82f6" strokeWidth="2" />
-              <text x="920" y="42" fill="#bfdbfe" fontSize="10" fontWeight="bold">SOURCE L</text>
-              
-              <path d="M 959 542.5 L 905 542.5 L 959 488.5 Z" fill="#3b82f6" fillOpacity="0.3" stroke="#3b82f6" strokeWidth="2" />
-              <text x="920" y="528" fill="#bfdbfe" fontSize="10" fontWeight="bold">SOURCE R</text>
-
-              {/* Blue Auto Starting Line (White line ~75% field) */}
-              <line x1="755" y1="20" x2="755" y2="542.5" stroke="#f8fafc" strokeWidth="3" strokeDasharray="8,6" />
-              <text x="758" y="40" fill="#94a3b8" fontSize="10" fontWeight="bold">BLUE AUTO LINE</text>
-
-              {/* BLUE REEF (Hexagonal scoring branches A-L) */}
-              <g transform="translate(770, 281.25)">
-                {/* Hexagon Structure */}
-                <polygon 
-                  points="0,-75 65,-37.5 65,37.5 0,75 -65,37.5 -65,-37.5" 
-                  fill="#1e1b4b" 
-                  fillOpacity="0.6" 
-                  stroke="#3b82f6" 
-                  strokeWidth="3" 
-                />
-                {/* Inner Reef core */}
-                <circle cx="0" cy="0" r="30" fill="#0f172a" stroke="#3b82f6" strokeWidth="2" />
-                <text x="0" y="4" fill="#3b82f6" fontSize="11" fontWeight="bold" textAnchor="middle">BLUE REEF</text>
-                
-                {/* Branch Indicators A-L */}
-                <circle cx="-50" cy="-55" r="7" fill="#3b82f6" />
-                <text x="-50" y="-52" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">E/F</text>
-
-                <circle cx="0" cy="-75" r="7" fill="#3b82f6" />
-                <text x="0" y="-72" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">C/D</text>
-
-                <circle cx="50" cy="-55" r="7" fill="#3b82f6" />
-                <text x="50" y="-52" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">A/B</text>
-
-                <circle cx="50" cy="55" r="7" fill="#3b82f6" />
-                <text x="50" y="58" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">K/L</text>
-
-                <circle cx="0" cy="75" r="7" fill="#3b82f6" />
-                <text x="0" y="78" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">I/J</text>
-
-                <circle cx="-50" cy="55" r="7" fill="#3b82f6" />
-                <text x="-50" y="58" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">G/H</text>
-              </g>
+            {/* Center Barge & Cage Towers */}
+            <g transform="translate(500, 250)">
+              <rect x="-40" y="-120" width="80" height="240" rx="10" fill="#334155" fillOpacity="0.4" stroke="#94a3b8" strokeWidth="2" strokeDasharray="4,4" />
+              <rect x="-25" y="-90" width="50" height="180" rx="6" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+              <text x="0" y="5" fill="#f8fafc" fontSize="12" fontWeight="900" textAnchor="middle">BARGE</text>
             </g>
           </svg>
         )}
 
-        {/* 1.5 DYNAMIC AUTO-UPDATING DRIVER STATION TEAM BADGES */}
+        {/* 1.5 DYNAMIC DRIVER STATION TEAM BADGES */}
         {/* RED ALLIANCE (Left Side: DS1, DS2, DS3) */}
         {redDS1 && (() => {
           const details = getTeamDetails(redDS1);
-          const isSelected = activeStation === (allianceColor === 'red' ? 'DS1' : 'OPP1');
+          const stationKey = allianceColor === 'red' ? 'DS1' : 'OPP1';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -645,11 +536,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-red-500/40 hover:border-red-400'
               }`}
               style={{ left: '6.4%', top: '16.5%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'red' ? 'DS1' : 'OPP1');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 1 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 1 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -671,7 +570,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
         {redDS2 && (() => {
           const details = getTeamDetails(redDS2);
-          const isSelected = activeStation === (allianceColor === 'red' ? 'DS2' : 'OPP2');
+          const stationKey = allianceColor === 'red' ? 'DS2' : 'OPP2';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -680,11 +580,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-red-500/40 hover:border-red-400'
               }`}
               style={{ left: '6.4%', top: '38.0%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'red' ? 'DS2' : 'OPP2');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 2 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 2 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -706,7 +614,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
         {redDS3 && (() => {
           const details = getTeamDetails(redDS3);
-          const isSelected = activeStation === (allianceColor === 'red' ? 'DS3' : 'OPP3');
+          const stationKey = allianceColor === 'red' ? 'DS3' : 'OPP3';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -715,11 +624,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-red-500/40 hover:border-red-400'
               }`}
               style={{ left: '6.4%', top: '70.0%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'red' ? 'DS3' : 'OPP3');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 3 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 3 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -742,7 +659,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
         {/* BLUE ALLIANCE (Right Side: DS3, DS2, DS1) */}
         {blueDS3 && (() => {
           const details = getTeamDetails(blueDS3);
-          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS3' : 'OPP3');
+          const stationKey = allianceColor === 'blue' ? 'DS3' : 'OPP3';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -751,11 +669,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
               style={{ left: '93.6%', top: '30.0%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'blue' ? 'DS3' : 'OPP3');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 3 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 3 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -777,7 +703,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
         {blueDS2 && (() => {
           const details = getTeamDetails(blueDS2);
-          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS2' : 'OPP2');
+          const stationKey = allianceColor === 'blue' ? 'DS2' : 'OPP2';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -786,11 +713,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
               style={{ left: '93.6%', top: '64.0%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'blue' ? 'DS2' : 'OPP2');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 2 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 2 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -812,7 +747,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
         {blueDS1 && (() => {
           const details = getTeamDetails(blueDS1);
-          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS1' : 'OPP1');
+          const stationKey = allianceColor === 'blue' ? 'DS1' : 'OPP1';
+          const isSelected = activeStation === stationKey;
           return (
             <div
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
@@ -821,11 +757,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
               style={{ left: '93.6%', top: '83.5%' }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(stationKey);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectStation?.(allianceColor === 'blue' ? 'DS1' : 'OPP1');
+                onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 1 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 1 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
                 teamNumber={details.teamNumber} 
@@ -851,16 +795,32 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           className="absolute inset-0 w-full h-full pointer-events-none z-10"
         />
 
-        {/* 3. Interactive Placed Waypoints Layer */}
+        {/* 3. Interactive Placed Waypoints Layer (Fully Draggable & Deletable) */}
         {visibleWaypoints.map((wp) => {
           const color = getStationColor(wp.robotStation);
           return (
             <div
               key={wp.id}
-              className="absolute z-20 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-pointer group"
+              className="absolute z-30 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-grab active:cursor-grabbing group touch-none"
               style={{
                 left: `${wp.x * 100}%`,
                 top: `${wp.y * 100}%`
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                if (activeTool === 'eraser') {
+                  onWaypointsChange(waypoints.filter(w => w.id !== wp.id));
+                } else {
+                  setDraggedWaypointId(wp.id);
+                }
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                if (activeTool === 'eraser') {
+                  onWaypointsChange(waypoints.filter(w => w.id !== wp.id));
+                } else {
+                  setDraggedWaypointId(wp.id);
+                }
               }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -870,7 +830,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
               }}
             >
               <div 
-                className="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shadow-lg border-2 border-white ring-2 ring-black/40 transition-transform hover:scale-125"
+                className="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs text-white shadow-lg border-2 border-white ring-2 ring-black/40 transition-transform group-hover:scale-125"
                 style={{ backgroundColor: color }}
               >
                 {wp.stepNumber}
@@ -884,13 +844,13 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           );
         })}
 
-        {/* 4. Interactive Placed Robot Tokens Layer */}
+        {/* 4. Interactive Placed Robot Tokens Layer (Fully Draggable) */}
         {visibleTokens.map((tok) => {
           const color = getStationColor(tok.robotStation);
           return (
             <div
               key={tok.id}
-              className="absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing group"
+              className="absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing group touch-none"
               style={{
                 left: `${tok.x * 100}%`,
                 top: `${tok.y * 100}%`
@@ -911,6 +871,12 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                   setDraggedTokenId(tok.id);
                 }
               }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (activeTool === 'eraser') {
+                  onTokensChange(tokens.filter(t => t.id !== tok.id));
+                }
+              }}
             >
               <div 
                 className="w-10 h-10 rounded-lg flex flex-col items-center justify-center font-black text-xs text-white shadow-xl border-2 border-white ring-4 ring-black/60 transition-transform group-hover:scale-110"
@@ -923,7 +889,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           );
         })}
 
-        {/* 5. Interactive Text Annotations Layer */}
+        {/* 5. Existing Text Annotations Display */}
         {visibleAnnotations.map((ann) => (
           <div
             key={ann.id}
@@ -945,52 +911,20 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           </div>
         ))}
 
-        {/* 6. Active Text Input Prompt Popover */}
-        {activeTextPrompt && (
-          <div 
-            className="absolute z-40 -translate-x-1/2 -translate-y-1/2 p-2 rounded-lg bg-slate-900 border border-amber-500/80 shadow-2xl flex items-center gap-1.5"
-            style={{
-              left: `${activeTextPrompt.x * 100}%`,
-              top: `${activeTextPrompt.y * 100}%`
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <input 
-              type="text"
-              value={tempText}
-              onChange={(e) => setTempText(e.target.value)}
-              placeholder="Enter strategy note..."
-              className="px-2 py-1 text-xs rounded bg-slate-950 border border-slate-700 text-white outline-none focus:border-amber-400 w-44"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAddAnnotation();
-                if (e.key === 'Escape') setActiveTextPrompt(null);
-              }}
-            />
-            <button 
-              onClick={handleAddAnnotation}
-              className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
-            >
-              Add
-            </button>
-            <button 
-              onClick={() => setActiveTextPrompt(null)}
-              className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs"
-            >
-              ✕
-            </button>
+      </div>
+
+      {/* Canvas Phase Watermark Badge (Hidden in Fullscreen mode) */}
+      {!isFullscreen && (
+        <div className="mt-2 flex items-center justify-between w-full px-1 text-xs text-[#68736D] dark:text-[#8B9892]">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="uppercase font-bold text-[#174A3A] dark:text-[#A8C7B8]">{phase} PHASE STRATEGY</span>
           </div>
-        )}
-
-      </div>
-
-      {/* Canvas Watermark Badge */}
-      <div className="absolute bottom-2 right-3 z-30 pointer-events-none flex items-center gap-2 bg-[#181D1B]/85 backdrop-blur px-2.5 py-1 rounded-md border border-[#29312E] text-[11px] text-[#A8C7B8] font-medium">
-        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-        <span className="font-bold">2026 REBUILT STRATEGY BOARD</span>
-        <span className="text-[#68736D]">|</span>
-        <span className="uppercase text-[#174A3A] dark:text-[#A8C7B8] font-extrabold">{phase} PHASE</span>
-      </div>
+          <div className="text-[11px] font-mono">
+            Drag waypoints & robots to reposition • Click eraser to delete
+          </div>
+        </div>
+      )}
 
     </div>
   );

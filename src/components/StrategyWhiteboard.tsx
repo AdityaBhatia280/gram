@@ -57,7 +57,15 @@ import {
   Minimize2,
   Info,
   HelpCircle,
-  FileText
+  FileText,
+  Sliders,
+  ChevronUp,
+  ChevronDown,
+  EyeOff,
+  Smartphone,
+  Tablet,
+  Monitor,
+  RefreshCw
 } from 'lucide-react';
 
 interface StrategyWhiteboardProps {
@@ -110,11 +118,63 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   const [activePhase, setActivePhase] = useState<StrategyPhase>('auto');
   const [activeStation, setActiveStation] = useState<RobotStationKey>('DS1');
 
-  // Fullscreen map mode for tablets and drive team review
+  // Fullscreen map mode for tablets, phones, and drive team review
   const [isFullscreenMap, setIsFullscreenMap] = useState<boolean>(false);
+  const [isFullscreenToolsVisible, setIsFullscreenToolsVisible] = useState<boolean>(false);
+  const [screenInfo, setScreenInfo] = useState<{
+    width: number;
+    height: number;
+    isPortrait: boolean;
+    deviceType: 'phone' | 'tablet' | 'desktop';
+  }>({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1200,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+    isPortrait: typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false,
+    deviceType: 'desktop'
+  });
+
+  // Automatically detect screen size and device profile for intelligent responsive field auto-fitting
+  useEffect(() => {
+    const handleScreenResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const isPortrait = h > w;
+      let deviceType: 'phone' | 'tablet' | 'desktop' = 'desktop';
+      if (w < 640 || (isPortrait && w < 768)) {
+        deviceType = 'phone';
+      } else if (w <= 1024) {
+        deviceType = 'tablet';
+      }
+      setScreenInfo({ width: w, height: h, isPortrait, deviceType });
+    };
+
+    handleScreenResize();
+    window.addEventListener('resize', handleScreenResize);
+    window.addEventListener('orientationchange', handleScreenResize);
+    return () => {
+      window.removeEventListener('resize', handleScreenResize);
+      window.removeEventListener('orientationchange', handleScreenResize);
+    };
+  }, []);
+
+  // Keyboard shortcut listener while in fullscreen: Esc to exit, T to toggle tools
+  useEffect(() => {
+    if (!isFullscreenMap) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreenMap(false);
+      } else if (e.key === 't' || e.key === 'T') {
+        if (!e.ctrlKey && !e.metaKey) {
+          setIsFullscreenToolsVisible(prev => !prev);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreenMap]);
 
   // 2. Whiteboard Drawing State
-  const [activeTool, setActiveTool] = useState<'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'text' | 'eraser'>('pen');
+  const [activeTool, setActiveTool] = useState<'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'eraser'>('pen');
   const [activeColor, setActiveColor] = useState<string>('#ef4444');
   const [strokeWidth, setStrokeWidth] = useState<number>(4);
   const [strokes, setStrokes] = useState<WhiteboardStroke[]>([]);
@@ -462,6 +522,85 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     setTimeout(() => setSaveStatus('idle'), 2500);
   };
 
+  // Auto-load matching board when match or savedBoards change if whiteboard is uninitialized
+  useEffect(() => {
+    if (!currentBoardId && savedBoards.length > 0) {
+      const matchBoard = savedBoards.find(b => b.match_number.toLowerCase().trim() === selectedMatch.toLowerCase().trim());
+      if (matchBoard) {
+        handleLoadBoard(matchBoard);
+      }
+    }
+  }, [selectedMatch, savedBoards, currentBoardId]);
+
+  // Debounced Auto-Save for Playbooks (Realtime Cloud & Local Storage sync)
+  const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitialLoad = useRef<boolean>(true);
+
+  useEffect(() => {
+    // Skip on initial mount
+    if (isInitialLoad.current) {
+      isInitialLoad.current = false;
+      return;
+    }
+
+    // Only auto-save if user has edit rights and there is strategy content
+    if (!canEdit) return;
+    const hasContent = strokes.length > 0 || waypoints.length > 0 || tokens.length > 0 || annotations.length > 0 || customNotes.trim().length > 0;
+    if (!hasContent) return;
+
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+    }
+
+    setSaveStatus('saving');
+
+    autoSaveTimeoutRef.current = setTimeout(async () => {
+      try {
+        const title = boardTitle.trim() || `${selectedMatch} Strategy Plan (${ourStations.map(s => s.team_number).join('/')})`;
+        const teamsInvolved = [
+          ...ourStations.map(s => s.team_number),
+          ...opposingStations.map(s => s.team_number)
+        ];
+
+        const boardDoc: StrategyBoardDoc = {
+          id: currentBoardId || `strat_${activeEventKey}_${selectedMatch.toLowerCase().replace(/\s+/g, '_')}`,
+          event_key: activeEventKey,
+          match_number: selectedMatch,
+          title,
+          phase: activePhase,
+          alliance_color: allianceColor,
+          our_driver_stations: ourStations,
+          opposing_driver_stations: opposingStations,
+          strokes,
+          waypoints,
+          tokens,
+          annotations,
+          custom_notes: customNotes,
+          ai_analysis: aiAnalysis,
+          teams_involved: teamsInvolved,
+          updated_at: Date.now(),
+          updated_by: currentUser?.uid || 'offline_coach',
+          updated_by_name: currentUser?.displayName || currentUser?.email || 'Strategy Coach'
+        };
+
+        const savedId = await saveStrategyBoard(boardDoc);
+        setCurrentBoardId(savedId);
+        setBoardTitle(title);
+        setSaveStatus('saved');
+        setTimeout(() => setSaveStatus('idle'), 2500);
+      } catch (err) {
+        console.warn('Auto-save playbook error:', err);
+        setSaveStatus('idle');
+      }
+    }, 1000);
+
+    return () => {
+      if (autoSaveTimeoutRef.current) {
+        clearTimeout(autoSaveTimeoutRef.current);
+      }
+    };
+  }, [strokes, waypoints, tokens, annotations, customNotes, activePhase, allianceColor, ourStations, opposingStations, selectedMatch, canEdit]);
+
   // Load Saved Board from Archive
   const handleLoadBoard = (board: StrategyBoardDoc) => {
     setCurrentBoardId(board.id);
@@ -491,15 +630,11 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     }
   };
 
-  // Common Toolbar JSX for both normal & fullscreen mode
-  const renderToolbar = (isFull: boolean = false) => (
-    <div className={`flex flex-wrap items-center justify-between gap-3 ${
-      isFull 
-        ? 'bg-white/95 dark:bg-[#181D1B]/95 backdrop-blur-md p-2.5 rounded-xl border border-[#E3E4DF] dark:border-[#29312E] shadow-lg'
-        : 'bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-xl p-3 shadow-xs'
-    }`}>
+  // Common Toolbar JSX for normal board view
+  const renderToolbar = () => (
+    <div className="bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
       
-      {/* 1. Clean Phase Tabs (Auto, Teleop, Endgame, Full Match) */}
+      {/* 1. Clean Phase Tabs (Auto, Teleop, End Game, Full Match) */}
       <div className="flex items-center rounded-lg bg-[#F7F6F2] dark:bg-[#141816] p-1 border border-[#E3E4DF] dark:border-[#29312E]">
         <button
           onClick={() => setActivePhase('auto')}
@@ -531,7 +666,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
               : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
           }`}
         >
-          Endgame
+          End Game
         </button>
 
         <button
@@ -620,20 +755,6 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             <span className="hidden sm:inline">Robot</span>
           </button>
 
-          {/* Text Tool */}
-          <button
-            onClick={() => setActiveTool('text')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-              activeTool === 'text'
-                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
-                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
-            }`}
-            title="Add Strategy Text Note"
-          >
-            <Type className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Text</span>
-          </button>
-
           {/* Eraser Tool */}
           <button
             onClick={() => setActiveTool('eraser')}
@@ -669,34 +790,26 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          {/* Clear Canvas */}
+          {/* Delete / Clear Canvas */}
           <button
             onClick={handleClearCanvas}
-            className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-            title="Clear all whiteboard items"
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer text-xs font-bold"
+            title="Delete all whiteboard drawings"
           >
             <Trash2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Delete</span>
           </button>
 
           <div className="w-[1px] h-6 bg-[#E3E4DF] dark:bg-[#29312E] mx-1" />
 
-          {/* Fullscreen Toggle Button */}
+          {/* View Full Screen Toggle Button */}
           <button
-            onClick={() => setIsFullscreenMap(!isFullscreenMap)}
+            onClick={() => setIsFullscreenMap(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/30 text-xs font-bold hover:bg-[#174A3A] hover:text-white transition cursor-pointer shadow-xs"
-            title={isFullscreenMap ? "Exit Full Screen" : "Open Full Screen Map for tablet whiteboard drawing"}
+            title="View Full Screen for tablet whiteboard drawing"
           >
-            {isFullscreenMap ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5" />
-                <span>Exit Full Screen</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Full Screen Map</span>
-              </>
-            )}
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>View Full Screen</span>
           </button>
 
         </div>
@@ -706,21 +819,12 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             Playbook Viewer (Read-Only)
           </span>
           <button
-            onClick={() => setIsFullscreenMap(!isFullscreenMap)}
+            onClick={() => setIsFullscreenMap(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/30 text-xs font-bold hover:bg-[#174A3A] hover:text-white transition cursor-pointer shadow-xs"
-            title={isFullscreenMap ? "Exit Full Screen" : "Open Full Screen Map"}
+            title="View Full Screen"
           >
-            {isFullscreenMap ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5" />
-                <span>Exit Full Screen</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Full Screen Map</span>
-              </>
-            )}
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>View Full Screen</span>
           </button>
         </div>
       )}
@@ -750,6 +854,20 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         {/* Action Buttons: Save & Archive */}
         <div className="flex items-center gap-2 flex-wrap">
           
+          {/* Live Auto-save status feedback */}
+          {saveStatus === 'saving' && (
+            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-xs font-semibold animate-pulse">
+              <RefreshCw className="w-3 h-3 animate-spin" />
+              <span>Auto-saving...</span>
+            </span>
+          )}
+          {saveStatus === 'saved' && (
+            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+              <Check className="w-3 h-3" />
+              <span>Auto-saved</span>
+            </span>
+          )}
+
           {/* Saved Playbooks Archive Modal Trigger */}
           <button
             onClick={() => setIsArchiveModalOpen(true)}
@@ -809,7 +927,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
       />
 
       {/* 3. Phase Selector & Interactive Drawing Toolbar Strip */}
-      {renderToolbar(false)}
+      {renderToolbar()}
 
       {/* 4. The Interactive 2026 REBUILT Field Whiteboard */}
       <div className="relative">
@@ -940,71 +1058,308 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         onDeleteBoard={handleDeleteBoard}
       />
 
-      {/* 7. FULLSCREEN TABLET DRAWING OVERLAY (Full Viewport Coverage) */}
+      {/* 7. FULLSCREEN TABLET & PHONE DRAWING OVERLAY (Auto-Fit Screen Engine with Collapsible Floating Controls) */}
       {isFullscreenMap && (
-        <div className="fixed inset-0 z-50 bg-[#0C0F0E] text-[#E7ECE9] flex flex-col p-1 sm:p-2 w-screen h-screen overflow-hidden animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 bg-[#070908] text-[#E7ECE9] flex flex-col w-screen h-screen overflow-hidden select-none animate-in fade-in duration-150">
           
-          {/* Top Floating Control Strip */}
-          <div className="flex flex-col gap-1.5 mb-1 bg-[#181D1B] border border-[#29312E] p-2 rounded-xl shrink-0 shadow-lg">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded text-xs font-black bg-[#1A2E26] text-[#A8C7B8] border border-[#174A3A]/40">
-                  {selectedMatch}
-                </span>
-                <span className="text-xs font-bold text-[#E7ECE9]">
-                  {allianceColor === 'red' ? 'Red Alliance' : 'Blue Alliance'} Strategy Whiteboard
-                </span>
-                <span className="text-[11px] text-[#8B9892] hidden md:inline">
-                  (Press ESC or click Exit Fullscreen to return)
-                </span>
-              </div>
-
-              {/* Station Pen Selector in Fullscreen */}
-              <div className="flex items-center gap-1.5">
-                {ourStations.map((st, idx) => (
-                  <button
-                    key={st.station}
-                    onClick={() => handleSelectStation(st.station)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 cursor-pointer transition ${
-                      activeStation === st.station
-                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
-                        : 'bg-[#141816] border-[#29312E] text-[#E7ECE9] hover:border-[#174A3A]'
-                    }`}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: st.color }} />
-                    <span>DS{idx + 1} ({st.team_number})</span>
-                  </button>
-                ))}
-              </div>
+          {/* Top Subtle Info Overlay (Station / Auto-Fit Status) */}
+          <div className="absolute top-2 left-3 right-3 z-30 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-2 pointer-events-auto bg-[#111614]/80 backdrop-blur-md border border-[#29312E] px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#8D9891] shadow-lg">
+              {screenInfo.deviceType === 'phone' ? (
+                <Smartphone className="w-3.5 h-3.5 text-[#48C78E]" />
+              ) : screenInfo.deviceType === 'tablet' ? (
+                <Tablet className="w-3.5 h-3.5 text-[#48C78E]" />
+              ) : (
+                <Monitor className="w-3.5 h-3.5 text-[#48C78E]" />
+              )}
+              <span className="text-[#E7ECE9] capitalize">{screenInfo.deviceType} Auto-Fit</span>
+              <span className="text-[#55605B]">•</span>
+              <span className="uppercase text-[#48C78E]">{activePhase} Phase</span>
+              {saveStatus === 'saving' && (
+                <>
+                  <span className="text-[#55605B]">•</span>
+                  <span className="flex items-center gap-1 text-amber-400 font-semibold animate-pulse">
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                    <span>Saving...</span>
+                  </span>
+                </>
+              )}
+              {saveStatus === 'saved' && (
+                <>
+                  <span className="text-[#55605B]">•</span>
+                  <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+                    <Check className="w-2.5 h-2.5" />
+                    <span>Auto-saved</span>
+                  </span>
+                </>
+              )}
             </div>
 
-            {renderToolbar(true)}
+            {/* Quick Exit Floating Icon in Top Corner */}
+            <button
+              onClick={() => setIsFullscreenMap(false)}
+              className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111614]/90 hover:bg-rose-950/60 border border-[#29312E] hover:border-rose-500/50 text-[#E7ECE9] hover:text-rose-300 text-xs font-bold backdrop-blur-md shadow-lg transition cursor-pointer"
+              title="Exit Full Screen (Esc)"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Exit Full Screen</span>
+            </button>
           </div>
 
-          {/* Full Height Canvas taking over the entire viewport */}
-          <div className="flex-1 w-full relative rounded-xl overflow-hidden shadow-2xl border border-[#29312E] bg-black">
-            <FieldCanvas
-              phase={activePhase}
-              activeStation={activeStation}
-              activeColor={activeColor}
-              activeTool={activeTool}
-              strokeWidth={strokeWidth}
-              strokes={strokes}
-              waypoints={waypoints}
-              tokens={tokens}
-              annotations={annotations}
-              ourStations={ourStations}
-              opposingStations={opposingStations}
-              allianceColor={allianceColor}
-              tbaTeams={tbaTeams}
-              canEdit={canEdit}
-              onStrokesChange={handleStrokesChange}
-              onWaypointsChange={handleWaypointsChange}
-              onTokensChange={handleTokensChange}
-              onAnnotationsChange={handleAnnotationsChange}
-              onSelectStation={handleSelectStation}
-            />
+          {/* Maximized Field Canvas auto-adjusting to 100% of the screen */}
+          <div 
+            className="flex-1 w-full h-full relative overflow-hidden flex items-center justify-center p-1 sm:p-3 bg-[#070908]"
+            onClick={() => {
+              // Clicking empty background or field can keep toolbar clean
+            }}
+          >
+            <div className="w-full h-full flex items-center justify-center">
+              <FieldCanvas
+                phase={activePhase}
+                activeStation={activeStation}
+                activeColor={activeColor}
+                activeTool={activeTool}
+                strokeWidth={strokeWidth}
+                strokes={strokes}
+                waypoints={waypoints}
+                tokens={tokens}
+                annotations={annotations}
+                ourStations={ourStations}
+                opposingStations={opposingStations}
+                allianceColor={allianceColor}
+                tbaTeams={tbaTeams}
+                canEdit={canEdit}
+                isFullscreen={true}
+                onStrokesChange={handleStrokesChange}
+                onWaypointsChange={handleWaypointsChange}
+                onTokensChange={handleTokensChange}
+                onAnnotationsChange={handleAnnotationsChange}
+                onSelectStation={handleSelectStation}
+              />
+            </div>
           </div>
+
+          {/* Collapsed Minimal Floating Trigger (When Buttons are Hidden) */}
+          {!isFullscreenToolsVisible && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
+              <button
+                onClick={() => setIsFullscreenToolsVisible(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#111614]/90 hover:bg-[#181E1B] text-[#E7ECE9] border border-[#29312E] hover:border-[#174A3A] shadow-2xl backdrop-blur-md cursor-pointer transition hover:scale-105 active:scale-95 group"
+                title="Show Tools Bar (Press T)"
+              >
+                <Sliders className="w-4 h-4 text-[#48C78E] group-hover:rotate-45 transition-transform" />
+                <span className="text-xs font-bold">
+                  Tools ({activePhase.toUpperCase()} • {activeTool.toUpperCase()})
+                </span>
+                <ChevronUp className="w-4 h-4 text-[#8D9891]" />
+              </button>
+
+              <button
+                onClick={() => setIsFullscreenMap(false)}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#111614]/90 hover:bg-rose-950/60 text-[#8D9891] hover:text-rose-300 border border-[#29312E] hover:border-rose-500/50 shadow-2xl backdrop-blur-md cursor-pointer transition text-xs font-bold"
+                title="Exit Full Screen"
+              >
+                <Minimize2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Clean Sliding Bottom Toolbar (Visible when toggled on) */}
+          {isFullscreenToolsVisible && (
+            <div className="shrink-0 w-full bg-[#111614]/95 border-t border-[#29312E] py-2.5 px-3 sm:px-6 flex items-center justify-center gap-2 sm:gap-4 flex-wrap z-30 backdrop-blur-md shadow-2xl animate-in slide-in-from-bottom-3 duration-150">
+              
+              {/* 1. Phase Selector Buttons: Auto, Teleop, End Game, Full Match */}
+              <div className="flex items-center rounded-lg bg-[#0A0D0C] p-1 border border-[#29312E]">
+                <button
+                  onClick={() => setActivePhase('auto')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    activePhase === 'auto'
+                      ? 'bg-[#174A3A] text-white shadow-xs'
+                      : 'text-[#8D9891] hover:text-[#E7ECE9]'
+                  }`}
+                >
+                  Auto
+                </button>
+
+                <button
+                  onClick={() => setActivePhase('teleop')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    activePhase === 'teleop'
+                      ? 'bg-[#174A3A] text-white shadow-xs'
+                      : 'text-[#8D9891] hover:text-[#E7ECE9]'
+                  }`}
+                >
+                  Teleop
+                </button>
+
+                <button
+                  onClick={() => setActivePhase('endgame')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    activePhase === 'endgame'
+                      ? 'bg-[#174A3A] text-white shadow-xs'
+                      : 'text-[#8D9891] hover:text-[#E7ECE9]'
+                  }`}
+                >
+                  End Game
+                </button>
+
+                <button
+                  onClick={() => setActivePhase('all')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    activePhase === 'all'
+                      ? 'bg-[#174A3A] text-white shadow-xs'
+                      : 'text-[#8D9891] hover:text-[#E7ECE9]'
+                  }`}
+                >
+                  Full Match
+                </button>
+              </div>
+
+              <div className="w-[1px] h-6 bg-[#29312E] hidden md:block" />
+
+              {/* 2. Drawing Tools: Route, Arrow, Dotted, Waypoint, Robot, Eraser */}
+              {canEdit && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={() => setActiveTool('pen')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'pen'
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Route Drawing"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Route</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTool('arrow')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'arrow'
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Straight Arrow"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Arrow</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTool('dotted')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'dotted'
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Dotted Line"
+                  >
+                    <MoreHorizontal className="w-3.5 h-3.5" />
+                    <span>Dotted</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTool('waypoint')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'waypoint'
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Waypoint Marker"
+                  >
+                    <CircleDot className="w-3.5 h-3.5" />
+                    <span>Waypoint</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTool('token')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'token'
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Robot Marker"
+                  >
+                    <Bot className="w-3.5 h-3.5" />
+                    <span>Robot</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTool('eraser')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      activeTool === 'eraser'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : 'bg-[#0A0D0C] text-[#E7ECE9] border-[#29312E] hover:border-[#174A3A]'
+                    }`}
+                    title="Eraser"
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                    <span>Eraser</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="w-[1px] h-6 bg-[#29312E] hidden md:block" />
+
+              {/* 3. Action Buttons: Undo, Redo, Delete, Hide Buttons, Exit Full Screen */}
+              <div className="flex items-center gap-1.5">
+                {canEdit && (
+                  <>
+                    <button
+                      onClick={handleUndo}
+                      disabled={history.length === 0}
+                      className="p-1.5 rounded-lg bg-[#0A0D0C] border border-[#29312E] text-[#8D9891] hover:text-[#E7ECE9] disabled:opacity-30 transition cursor-pointer"
+                      title="Undo"
+                    >
+                      <Undo2 className="w-4 h-4" />
+                      <span className="sr-only">Undo</span>
+                    </button>
+
+                    <button
+                      onClick={handleRedo}
+                      disabled={futureHistory.length === 0}
+                      className="p-1.5 rounded-lg bg-[#0A0D0C] border border-[#29312E] text-[#8D9891] hover:text-[#E7ECE9] disabled:opacity-30 transition cursor-pointer"
+                      title="Redo"
+                    >
+                      <Redo2 className="w-4 h-4" />
+                      <span className="sr-only">Redo</span>
+                    </button>
+
+                    <button
+                      onClick={handleClearCanvas}
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0A0D0C] border border-[#29312E] text-[#8D9891] hover:text-rose-400 hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer"
+                      title="Delete all drawings"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </>
+                )}
+
+                {/* Hide Buttons (Collapse Toolbar) */}
+                <button
+                  onClick={() => setIsFullscreenToolsVisible(false)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0A0D0C] hover:bg-[#181E1B] text-[#8D9891] hover:text-[#E7ECE9] border border-[#29312E] text-xs font-bold transition cursor-pointer"
+                  title="Hide Buttons (Press T to show)"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Hide Buttons</span>
+                </button>
+
+                {/* Exit Full Screen */}
+                <button
+                  onClick={() => setIsFullscreenMap(false)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-bold border border-[#174A3A] transition cursor-pointer shadow-xs ml-1"
+                  title="Exit Full Screen (Esc)"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Exit Full Screen</span>
+                </button>
+              </div>
+
+            </div>
+          )}
 
         </div>
       )}

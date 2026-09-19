@@ -13,7 +13,7 @@ export const MOVEMENT_OPTIONS: {
   { id: 'didnt_move', level: 5, label: "Didn't move", desc: 'Remained completely stationary' }
 ];
 
-export type RobotArchetype = 'turret' | 'big_drum' | 'small_drum' | 'single_shooter';
+export type RobotArchetype = 'turret' | 'big_drum' | 'small_drum' | 'single_shooter' | 'drive_base';
 
 export const ROBOT_ARCHETYPES: {
   id: RobotArchetype;
@@ -23,7 +23,8 @@ export const ROBOT_ARCHETYPES: {
   { id: 'turret', label: 'Turret', detail: 'Rotational turret shooter' },
   { id: 'big_drum', label: 'Big Drum', detail: '3+ ball width shooter' },
   { id: 'small_drum', label: 'Small Drum', detail: '<3 ball width shooter' },
-  { id: 'single_shooter', label: 'Single Shooter', detail: 'Single channel shooter' }
+  { id: 'single_shooter', label: 'Single Shooter', detail: 'Single channel shooter' },
+  { id: 'drive_base', label: 'Drive Base', detail: 'Drive base only' }
 ];
 
 export interface ScoutAssignment {

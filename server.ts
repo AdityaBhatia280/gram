@@ -55,32 +55,88 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
   return res.status(result.status || 500).json({ error: result.error || 'Failed to fetch team events from TBA', events: [] });
 });
 
-// Team Avatar / Media endpoint from TBA (returns base64 avatar image)
-app.get('/api/tba/team/:teamKey/avatar', async (req, res) => {
-  const rawKey = req.params.teamKey || '7503';
-  const cleanKey = rawKey.startsWith('frc') ? rawKey : `frc${rawKey}`;
-  
-  // Try 2026 first, then 2025, then 2024
-  for (const year of ['2026', '2025', '2024']) {
-    const result = await fetchFromTBA(`/team/${cleanKey}/media/${year}`);
-    if (result.data && Array.isArray(result.data)) {
-      const avatarItem = result.data.find((m: any) => m.type === 'avatar');
-      if (avatarItem?.details?.base64Image) {
-        return res.json({ 
-          avatar: `data:image/png;base64,${avatarItem.details.base64Image}`,
-          year
-        });
+// In-memory cache for TBA team avatars/logos
+const teamAvatarCache = new Map<string, { avatar: string | null; year?: string }>();
+
+// Helper function to resolve a team's official avatar from The Blue Alliance API
+async function resolveTeamAvatar(cleanNum: string): Promise<{ avatar: string | null; year?: string }> {
+  if (cleanNum === '7503') {
+    return { avatar: '/radicubs-logo.png', year: '2026' };
+  }
+
+  if (teamAvatarCache.has(cleanNum)) {
+    return teamAvatarCache.get(cleanNum)!;
+  }
+
+  const cleanKey = `frc${cleanNum}`;
+  const searchYears = ['2026', '2025', '2024', '2023', '2022', '2020', '2019', '2018'];
+
+  for (const year of searchYears) {
+    try {
+      const result = await fetchFromTBA(`/team/${cleanKey}/media/${year}`);
+      if (result.data && Array.isArray(result.data)) {
+        const avatarItem = result.data.find((m: any) => m.type === 'avatar');
+        if (avatarItem?.details?.base64Image) {
+          const entry = {
+            avatar: `data:image/png;base64,${avatarItem.details.base64Image}`,
+            year
+          };
+          teamAvatarCache.set(cleanNum, entry);
+          return entry;
+        }
+        if (avatarItem?.direct_url) {
+          const entry = {
+            avatar: avatarItem.direct_url,
+            year
+          };
+          teamAvatarCache.set(cleanNum, entry);
+          return entry;
+        }
       }
-      if (avatarItem?.direct_url) {
-        return res.json({ 
-          avatar: avatarItem.direct_url,
-          year
-        });
-      }
+    } catch {
+      // Continue searching prior seasons
     }
   }
+
+  const emptyEntry = { avatar: null };
+  teamAvatarCache.set(cleanNum, emptyEntry);
+  return emptyEntry;
+}
+
+// Team Avatar / Media endpoint from TBA
+app.get('/api/tba/team/:teamKey/avatar', async (req, res) => {
+  const rawKey = req.params.teamKey || '7503';
+  const cleanNum = rawKey.replace(/\D/g, '');
+
+  if (!cleanNum) {
+    return res.json({ avatar: null });
+  }
+
+  const result = await resolveTeamAvatar(cleanNum);
+  return res.json(result);
+});
+
+// Batch Team Avatars for an entire event
+app.get('/api/tba/event/:eventKey/avatars', async (req, res) => {
+  const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
+  const teamsResult = await fetchFromTBA(`/event/${eventKey}/teams`);
   
-  return res.json({ avatar: null });
+  if (!teamsResult.data || !Array.isArray(teamsResult.data)) {
+    return res.json({ avatars: {} });
+  }
+
+  const avatars: Record<string, string | null> = {};
+  await Promise.all(
+    teamsResult.data.map(async (t: any) => {
+      const num = String(t.team_number || '').replace(/\D/g, '');
+      if (num) {
+        const resObj = await resolveTeamAvatar(num);
+        avatars[num] = resObj.avatar;
+      }
+    })
+  );
+
+  return res.json({ avatars });
 });
 
 // Check TBA configuration status
@@ -202,7 +258,7 @@ app.get('/api/gemini/status', (req, res) => {
   const hasKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
   res.json({
     hasKey,
-    model: 'gemini-3.8-flash',
+    model: 'gemini-3.6-flash',
     status: hasKey ? 'ready' : 'missing_api_key'
   });
 });
@@ -353,7 +409,7 @@ WHITEBOARD STRATEGY ELEMENTS:
     }
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-3.6-flash',
       contents: contents,
       config: {
         responseMimeType: 'application/json'
@@ -374,7 +430,7 @@ WHITEBOARD STRATEGY ELEMENTS:
       success: true,
       analysis: parsedJson,
       analyzedAt: Date.now(),
-      model: 'gemini-3.8-flash'
+      model: 'gemini-3.6-flash'
     });
   } catch (err: any) {
     console.error('Gemini analyze strategy error:', err);
@@ -409,7 +465,7 @@ User Question: "${question}"
 Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC 2026 REBUILT game knowledge.`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-3.6-flash',
       contents: prompt
     });
 

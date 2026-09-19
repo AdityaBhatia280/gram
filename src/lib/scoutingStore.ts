@@ -442,7 +442,7 @@ export function aggregateTeamStats(
     let bumpOnlyCount = 0;
 
     const playstyles: Record<string, number> = { Cycles: 0, Feeds: 0, Defense: 0 };
-    const archetypes: Record<RobotArchetype, number> = { turret: 0, big_drum: 0, small_drum: 0, single_shooter: 0 };
+    const archetypes: Record<RobotArchetype, number> = { turret: 0, big_drum: 0, small_drum: 0, single_shooter: 0, drive_base: 0 };
 
     teamRecords.forEach((r) => {
       const overall = r.overall_rating ?? calculateOverallRating(r);
