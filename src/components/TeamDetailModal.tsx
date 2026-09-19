@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, ExternalLink, Activity, AlertTriangle } from 'lucide-react';
 import { TeamAggregatedStats } from '../types';
+import { TeamAvatar } from './strategy/TeamAvatar';
 
 interface TeamDetailModalProps {
   team: TeamAggregatedStats | null;
@@ -28,11 +29,16 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
         {/* Modal Header */}
         <div className="p-5 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between bg-[#F7F6F2] dark:bg-[#1E2422]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] flex items-center justify-center font-mono font-semibold text-sm">
-              {team.team_number}
-            </div>
+            <TeamAvatar
+              teamNumber={team.team_number}
+              teamName={team.team_name}
+              size={40}
+            />
             <div>
               <div className="flex items-center gap-2">
+                <span className="text-base font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                  #{team.team_number}
+                </span>
                 <h3 className="text-base font-semibold text-[#1F2522] dark:text-[#E7ECE9]">{team.team_name}</h3>
                 {team.city && (
                   <span className="text-xs text-[#68736D] dark:text-[#8B9892]">

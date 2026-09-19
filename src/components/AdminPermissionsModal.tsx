@@ -801,13 +801,13 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                                 disabled={isProcessing}
                                 onClick={() => handleTogglePickList(u)}
                                 className={`px-2 py-1 rounded-lg text-xs border font-medium transition-colors cursor-pointer ${
-                                  u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'viewer'
+                                  u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'strategist' || u.role === 'viewer'
                                     ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8]'
                                     : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]'
                                 }`}
                                 title="Toggle picklist visibility for this user"
                               >
-                                {u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'viewer' ? 'Picklist: ON' : 'Picklist: OFF'}
+                                {u.canViewPickList || u.role === 'admin' || u.role === 'captain' || u.role === 'strategist' || u.role === 'viewer' ? 'Picklist: ON' : 'Picklist: OFF'}
                               </button>
 
                               {!isTargetSuperAdmin && !isSelf && (

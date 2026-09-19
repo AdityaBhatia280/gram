@@ -55,6 +55,34 @@ app.get('/api/tba/team/:teamKey/events', async (req, res) => {
   return res.status(result.status || 500).json({ error: result.error || 'Failed to fetch team events from TBA', events: [] });
 });
 
+// Team Avatar / Media endpoint from TBA (returns base64 avatar image)
+app.get('/api/tba/team/:teamKey/avatar', async (req, res) => {
+  const rawKey = req.params.teamKey || '7503';
+  const cleanKey = rawKey.startsWith('frc') ? rawKey : `frc${rawKey}`;
+  
+  // Try 2026 first, then 2025, then 2024
+  for (const year of ['2026', '2025', '2024']) {
+    const result = await fetchFromTBA(`/team/${cleanKey}/media/${year}`);
+    if (result.data && Array.isArray(result.data)) {
+      const avatarItem = result.data.find((m: any) => m.type === 'avatar');
+      if (avatarItem?.details?.base64Image) {
+        return res.json({ 
+          avatar: `data:image/png;base64,${avatarItem.details.base64Image}`,
+          year
+        });
+      }
+      if (avatarItem?.direct_url) {
+        return res.json({ 
+          avatar: avatarItem.direct_url,
+          year
+        });
+      }
+    }
+  }
+  
+  return res.json({ avatar: null });
+});
+
 // Check TBA configuration status
 app.get('/api/tba/status', (req, res) => {
   const hasKey = Boolean(process.env.TBA_AUTH_KEY && process.env.TBA_AUTH_KEY.trim().length > 0);
@@ -207,14 +235,14 @@ app.post('/api/gemini/analyze-strategy', async (req, res) => {
 
     const ai = getGeminiClient();
 
-    const systemPrompt = `You are the Lead FRC Strategy Analyst & Drive Coach for Team 7503 Radicubs in the 2025/2026 REEFSCAPE season.
+    const systemPrompt = `You are the Lead FRC Strategy Analyst & Drive Coach for Team 7503 Radicubs in the 2026 REBUILT season.
 Your job is to analyze alliance match strategy whiteboard drawings, driver station assignments, autonomous path plans, and team telemetry to provide an actionable, high-precision tactical playbook.
 
-Key REEFSCAPE rules & features to keep in mind:
-- Auto (0:00-0:20): Leave starting line (3 pts), Coral scoring (L1=3, L2=4, L3=6, L4=7), Algae removal/net (4 pts), Barge cage park/pre-position.
-- Teleop (0:20-2:15): Coral cycling on Reef branches A-L (L1=2, L2=3, L3=4, L4=5), Algae to Processor (6 pts) & Net (4 pts), Human Player coral feeding lanes.
-- Endgame (2:15-2:30): Deep Cage (12 pts), Shallow Cage (6 pts), Park (2 pts).
-- Critical issues: Autonomous path cross-overs causing robot collisions, driver station blind spots, Reef branch queuing bottlenecks, and opponent counter-defense.
+Key 2026 REBUILT rules & features to keep in mind:
+- Auto (0:00-0:20): Leave starting zone, autonomous scoring sequences, center game piece pickup and routing.
+- Teleop (0:20-2:15): High-speed game piece cycling, zone defense, human player loading station coordination, and midfield control.
+- Endgame (2:15-2:30): Endgame structure activation, barge/climb sequencing, and parking.
+- Critical issues: Autonomous path cross-overs causing robot collisions, driver station blind spots, scoring zone queuing bottlenecks, and opponent counter-defense.
 
 You will receive:
 - Match #${matchNumber || 'N/A'} at event ${eventKey || '2026'}
@@ -378,7 +406,7 @@ ${JSON.stringify(strategyContext || {}, null, 2)}
 
 User Question: "${question}"
 
-Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC REEFSCAPE game knowledge.`;
+Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC 2026 REBUILT game knowledge.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',

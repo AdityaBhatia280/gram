@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { TeamAggregatedStats, StatboticsMatch } from '../types';
 import { getActiveHomeTeam } from '../lib/scoutingStore';
+import { TeamAvatar } from './strategy/TeamAvatar';
+import { TeamBadge } from './ui/TeamBadge';
 
 interface StrategyDashboardProps {
   teamsData: TeamAggregatedStats[];
@@ -391,13 +393,20 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                   </span>
                 )}
               </div>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-lg font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                  #{leaderEPA.team_number}
-                </span>
-                <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
-                  {leaderEPA.team_name}
-                </span>
+              <div className="flex items-center gap-2 mt-1.5">
+                <TeamAvatar
+                  teamNumber={leaderEPA.team_number}
+                  teamName={leaderEPA.team_name}
+                  size={24}
+                />
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    #{leaderEPA.team_number}
+                  </span>
+                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                    {leaderEPA.team_name}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="text-right">
@@ -419,13 +428,20 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
                 Highest TBA OPR
               </span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-lg font-mono font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
-                  #{leaderOPR.team_number}
-                </span>
-                <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
-                  {leaderOPR.team_name}
-                </span>
+              <div className="flex items-center gap-2 mt-1.5">
+                <TeamAvatar
+                  teamNumber={leaderOPR.team_number}
+                  teamName={leaderOPR.team_name}
+                  size={24}
+                />
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                    #{leaderOPR.team_number}
+                  </span>
+                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                    {leaderOPR.team_name}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="text-right">
@@ -443,13 +459,20 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
                 Top Driver Rating
               </span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-lg font-mono font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
-                  #{leaderDriver.team_number}
-                </span>
-                <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
-                  {leaderDriver.team_name}
-                </span>
+              <div className="flex items-center gap-2 mt-1.5">
+                <TeamAvatar
+                  teamNumber={leaderDriver.team_number}
+                  teamName={leaderDriver.team_name}
+                  size={24}
+                />
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                    #{leaderDriver.team_number}
+                  </span>
+                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                    {leaderDriver.team_name}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="text-right">
@@ -824,25 +847,32 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
 
                     {/* Team Info */}
                     <td className="py-2.5 px-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-sm text-[#174A3A] dark:text-[#A8C7B8]">
-                          {team.team_number}
-                        </span>
-                        <div className="flex flex-col">
-                          <span className="text-[#1F2522] dark:text-[#E7ECE9] font-medium text-xs truncate max-w-[130px] sm:max-w-[180px]">
+                      <div className="flex items-center gap-2.5">
+                        <TeamAvatar
+                          teamNumber={team.team_number}
+                          teamName={team.team_name}
+                          size={28}
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-sm text-[#174A3A] dark:text-[#A8C7B8]">
+                              {team.team_number}
+                            </span>
+                            {team.team_number === getActiveHomeTeam() && (
+                              <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[9px] font-mono font-bold tracking-wider">
+                                RADICUBS!
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[#1F2522] dark:text-[#E7ECE9] font-medium text-xs truncate max-w-[140px] sm:max-w-[200px]">
                             {team.team_name}
                           </span>
                           {(team.city || team.state_prov) && (
-                            <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] truncate max-w-[130px]">
+                            <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] truncate max-w-[140px]">
                               {[team.city, team.state_prov].filter(Boolean).join(', ')}
                             </span>
                           )}
                         </div>
-                        {team.team_number === getActiveHomeTeam() && (
-                          <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
-                            RADICUBS!
-                          </span>
-                        )}
                       </div>
                     </td>
 

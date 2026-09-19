@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   AppUser, 
   TeamAggregatedStats, 
   TBAMatch, 
+  TBATeam,
   StatboticsEventPayload, 
   DriverStationInfo, 
   RobotStationKey, 
@@ -12,7 +13,8 @@ import {
   PlacedRobotToken, 
   StrategyAnnotation, 
   StrategyBoardDoc, 
-  AIStrategyAnalysis 
+  AIStrategyAnalysis,
+  SUPER_ADMIN_EMAIL 
 } from '../types';
 import { 
   FieldCanvas 
@@ -23,6 +25,9 @@ import {
 import { 
   AIStrategyPanel 
 } from './strategy/AIStrategyPanel';
+import { 
+  OpposingTeamInsights 
+} from './strategy/OpposingTeamInsights';
 import { 
   PlaybookArchiveModal 
 } from './strategy/PlaybookArchiveModal';
@@ -44,12 +49,15 @@ import {
   Trash2, 
   Save, 
   FolderArchive, 
-  Download, 
-  Sparkles, 
   Check, 
   Layers,
+  Mic,
+  MicOff,
+  Maximize2,
+  Minimize2,
+  Info,
   HelpCircle,
-  Share2
+  FileText
 } from 'lucide-react';
 
 interface StrategyWhiteboardProps {
@@ -57,6 +65,7 @@ interface StrategyWhiteboardProps {
   activeEventKey: string;
   matches: TBAMatch[];
   teamsData: TeamAggregatedStats[];
+  tbaTeams?: TBATeam[];
   statboticsData?: StatboticsEventPayload | null;
 }
 
@@ -65,13 +74,44 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   activeEventKey,
   matches,
   teamsData,
+  tbaTeams = [],
   statboticsData
 }) => {
   // 1. Match & Alliance Context
-  const [selectedMatch, setSelectedMatch] = useState<string>('Qual 1');
+  // Filter matches to find Team 7503 qualification matches first
+  const team7503Matches = useMemo(() => {
+    if (!matches || matches.length === 0) return [];
+    return matches.filter(m => {
+      const redKeys = m.alliances?.red?.team_keys || [];
+      const blueKeys = m.alliances?.blue?.team_keys || [];
+      return redKeys.some(k => k.includes('7503')) || blueKeys.some(k => k.includes('7503'));
+    }).sort((a, b) => {
+      if (a.comp_level === 'qm' && b.comp_level === 'qm') {
+        return a.match_number - b.match_number;
+      }
+      return (a.time || 0) - (b.time || 0);
+    });
+  }, [matches]);
+
+  const defaultMatchLabel = useMemo(() => {
+    if (team7503Matches.length > 0) {
+      const first = team7503Matches[0];
+      return first.comp_level === 'qm' 
+        ? `Qual ${first.match_number}` 
+        : first.comp_level === 'sf' 
+        ? `Semi-Final ${first.set_number}-${first.match_number}` 
+        : `Playoff ${first.match_number}`;
+    }
+    return 'Qual 1';
+  }, [team7503Matches]);
+
+  const [selectedMatch, setSelectedMatch] = useState<string>(defaultMatchLabel);
   const [allianceColor, setAllianceColor] = useState<'red' | 'blue'>('red');
   const [activePhase, setActivePhase] = useState<StrategyPhase>('auto');
   const [activeStation, setActiveStation] = useState<RobotStationKey>('DS1');
+
+  // Fullscreen map mode for tablets and drive team review
+  const [isFullscreenMap, setIsFullscreenMap] = useState<boolean>(false);
 
   // 2. Whiteboard Drawing State
   const [activeTool, setActiveTool] = useState<'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'text' | 'eraser'>('pen');
@@ -85,6 +125,23 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   const [boardTitle, setBoardTitle] = useState<string>('');
   const [currentBoardId, setCurrentBoardId] = useState<string | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<AIStrategyAnalysis | undefined>(undefined);
+
+  // Authority check for editing strategy board
+  const canEdit = useMemo(() => {
+    if (!currentUser) return false;
+    const email = (currentUser.email || '').toLowerCase().trim();
+    return (
+      email === SUPER_ADMIN_EMAIL.toLowerCase().trim() ||
+      currentUser.role === 'captain' ||
+      currentUser.role === 'admin' ||
+      currentUser.role === 'strategist'
+    );
+  }, [currentUser]);
+
+  // Voice-to-Text State
+  const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
+  const [voiceSupported, setVoiceSupported] = useState<boolean>(true);
+  const recognitionRef = useRef<any>(null);
 
   // Undo / Redo history stacks
   const [history, setHistory] = useState<Array<{
@@ -105,6 +162,70 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
+  // Setup Web Speech API for voice dictation
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoiceSupported(false);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+
+      recognition.onresult = (event: any) => {
+        const current = event.resultIndex;
+        const transcript = event.results[current][0].transcript;
+        if (transcript) {
+          setCustomNotes(prev => prev ? `${prev.trim()} ${transcript.trim()}` : transcript.trim());
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn('Speech recognition error:', event.error);
+        setIsRecordingVoice(false);
+      };
+
+      recognition.onend = () => {
+        setIsRecordingVoice(false);
+      };
+
+      recognitionRef.current = recognition;
+    } catch (e) {
+      console.warn('Speech recognition setup error:', e);
+      setVoiceSupported(false);
+    }
+  }, []);
+
+  const toggleVoiceRecording = () => {
+    if (!recognitionRef.current) return;
+    if (isRecordingVoice) {
+      recognitionRef.current.stop();
+      setIsRecordingVoice(false);
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsRecordingVoice(true);
+      } catch (err) {
+        console.warn('Could not start speech recognition:', err);
+      }
+    }
+  };
+
+  // Keyboard shortcut: ESC exits full screen
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreenMap) {
+        setIsFullscreenMap(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreenMap]);
+
   // Subscribe to real-time strategy boards in Firestore
   useEffect(() => {
     const unsub = subscribeToEventStrategyBoards(activeEventKey, (boards) => {
@@ -113,7 +234,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     return () => unsub();
   }, [activeEventKey]);
 
-  // Derive active match teams from TBA matches
+  // Derive active match from TBA matches
   const currentTBAMatch = useMemo(() => {
     if (!matches || matches.length === 0) return null;
     const cleanMatch = selectedMatch.toLowerCase().trim();
@@ -125,11 +246,11 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     });
   }, [matches, selectedMatch]);
 
-  // Auto-detect if 7503 is in the match and set alliance color accordingly
+  // Auto-detect whether Team 7503 is Red or Blue alliance in this match and lock alliance
   useEffect(() => {
     if (currentTBAMatch) {
-      const redKeys = currentTBAMatch.alliances.red.team_keys || [];
-      const blueKeys = currentTBAMatch.alliances.blue.team_keys || [];
+      const redKeys = currentTBAMatch.alliances?.red?.team_keys || [];
+      const blueKeys = currentTBAMatch.alliances?.blue?.team_keys || [];
       if (redKeys.some(k => k.includes('7503'))) {
         setAllianceColor('red');
       } else if (blueKeys.some(k => k.includes('7503'))) {
@@ -156,11 +277,11 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   useEffect(() => {
     if (currentTBAMatch) {
       const ourKeys = allianceColor === 'red' 
-        ? currentTBAMatch.alliances.red.team_keys 
-        : currentTBAMatch.alliances.blue.team_keys;
+        ? (currentTBAMatch.alliances?.red?.team_keys || [])
+        : (currentTBAMatch.alliances?.blue?.team_keys || []);
       const oppKeys = allianceColor === 'red' 
-        ? currentTBAMatch.alliances.blue.team_keys 
-        : currentTBAMatch.alliances.red.team_keys;
+        ? (currentTBAMatch.alliances?.blue?.team_keys || [])
+        : (currentTBAMatch.alliances?.red?.team_keys || []);
 
       const colors = allianceColor === 'red'
         ? ['#ef4444', '#f59e0b', '#a855f7']
@@ -174,11 +295,13 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         const teamNum = key.replace('frc', '');
         const scouted = teamsData?.find(t => t.team_number === teamNum);
         const epaData = statboticsData?.teamEvents?.find(te => te.team.toString() === teamNum);
+        const tbaInfo = tbaTeams?.find(t => String(t.team_number) === teamNum || t.key === `frc${teamNum}`);
 
         return {
           station: `DS${idx + 1}` as any,
           team_number: teamNum,
-          nickname: epaData?.team_name || scouted?.scouting_data?.[0]?.comments || `Team ${teamNum}`,
+          nickname: tbaInfo?.nickname || epaData?.team_name || (teamNum === '7503' ? 'Radicubs' : `Team ${teamNum}`),
+          name: tbaInfo?.name || tbaInfo?.nickname || epaData?.team_name || `Team ${teamNum}`,
           color: colors[idx] || '#ef4444',
           epa_total: epaData?.epa?.total_points?.mean ?? scouted?.stats?.avg_overall_rating ?? undefined,
           epa_auto: epaData?.epa?.breakdown?.auto_points ?? undefined,
@@ -192,11 +315,13 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         const teamNum = key.replace('frc', '');
         const scouted = teamsData?.find(t => t.team_number === teamNum);
         const epaData = statboticsData?.teamEvents?.find(te => te.team.toString() === teamNum);
+        const tbaInfo = tbaTeams?.find(t => String(t.team_number) === teamNum || t.key === `frc${teamNum}`);
 
         return {
           station: `DS${idx + 1}` as any,
           team_number: teamNum,
-          nickname: epaData?.team_name || `Team ${teamNum}`,
+          nickname: tbaInfo?.nickname || epaData?.team_name || `Team ${teamNum}`,
+          name: tbaInfo?.name || tbaInfo?.nickname || epaData?.team_name || `Team ${teamNum}`,
           color: oppColors[idx] || '#38bdf8',
           epa_total: epaData?.epa?.total_points?.mean ?? scouted?.stats?.avg_overall_rating ?? undefined,
           epa_auto: epaData?.epa?.breakdown?.auto_points ?? undefined,
@@ -208,7 +333,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
       setOurStations(newOurStations);
       setOpposingStations(newOppStations);
     }
-  }, [currentTBAMatch, allianceColor, teamsData, statboticsData]);
+  }, [currentTBAMatch, allianceColor, teamsData, statboticsData, tbaTeams]);
 
   // Update active color when active station changes
   const handleSelectStation = (station: RobotStationKey) => {
@@ -222,7 +347,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     else setActiveColor('#fbbf24');
   };
 
-  // Swap Stations (e.g. DS1 <-> DS2)
+  // Swap Stations (e.g. DS1 <-> DS2 within our alliance)
   const handleSwapStations = (stationA: 'DS1' | 'DS2' | 'DS3', stationB: 'DS1' | 'DS2' | 'DS3') => {
     const idxA = parseInt(stationA.replace('DS', '')) - 1;
     const idxB = parseInt(stationB.replace('DS', '')) - 1;
@@ -239,7 +364,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   // Save current whiteboard state to history for Undo
   const saveStateToHistory = () => {
     setHistory(prev => [
-      ...prev.slice(-20), // Max 20 history states
+      ...prev.slice(-20),
       { strokes, waypoints, tokens, annotations }
     ]);
     setFutureHistory([]);
@@ -290,7 +415,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
 
   // Clear Canvas
   const handleClearCanvas = () => {
-    if (window.confirm('Clear all drawings, waypoints, and tokens from this board?')) {
+    if (window.confirm('Clear all drawings, waypoints, and tokens from this whiteboard?')) {
       saveStateToHistory();
       setStrokes([]);
       setWaypoints([]);
@@ -303,7 +428,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   // Save Strategy Playbook to Firestore
   const handleSavePlaybook = async () => {
     setSaveStatus('saving');
-    const title = boardTitle.trim() || `${selectedMatch} - ${ourStations.map(s => s.team_number).join('/')} Playbook`;
+    const title = boardTitle.trim() || `${selectedMatch} Strategy Plan (${ourStations.map(s => s.team_number).join('/')})`;
     const teamsInvolved = [
       ...ourStations.map(s => s.team_number),
       ...opposingStations.map(s => s.team_number)
@@ -358,7 +483,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
 
   // Delete Board from Archive
   const handleDeleteBoard = async (boardId: string) => {
-    if (window.confirm('Are you sure you want to permanently delete this saved playbook?')) {
+    if (window.confirm('Are you sure you want to delete this saved playbook?')) {
       await deleteStrategyBoard(boardId, activeEventKey);
       if (currentBoardId === boardId) {
         setCurrentBoardId(null);
@@ -366,141 +491,72 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     }
   };
 
-  return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 pb-12">
+  // Common Toolbar JSX for both normal & fullscreen mode
+  const renderToolbar = (isFull: boolean = false) => (
+    <div className={`flex flex-wrap items-center justify-between gap-3 ${
+      isFull 
+        ? 'bg-white/95 dark:bg-[#181D1B]/95 backdrop-blur-md p-2.5 rounded-xl border border-[#E3E4DF] dark:border-[#29312E] shadow-lg'
+        : 'bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-xl p-3 shadow-xs'
+    }`}>
       
-      {/* 1. Header with Title & Action Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Layers className="w-5 h-5" />
-            </span>
-            <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
-              Match Strategy & Autonomous Playbook Board
-            </h1>
-          </div>
-          <p className="text-xs text-slate-400">
-            Interactive REEFSCAPE field whiteboard for pre-match alliance planning, driver station coordination, and AI routine analysis
-          </p>
-        </div>
+      {/* 1. Clean Phase Tabs (Auto, Teleop, Endgame, Full Match) */}
+      <div className="flex items-center rounded-lg bg-[#F7F6F2] dark:bg-[#141816] p-1 border border-[#E3E4DF] dark:border-[#29312E]">
+        <button
+          onClick={() => setActivePhase('auto')}
+          className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+            activePhase === 'auto'
+              ? 'bg-[#174A3A] text-white shadow-xs'
+              : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+          }`}
+        >
+          Auto
+        </button>
 
-        {/* Action Buttons: Save, Archive, Export */}
-        <div className="flex items-center gap-2 flex-wrap">
-          
-          {/* Saved Playbooks Archive Modal Trigger */}
-          <button
-            onClick={() => setIsArchiveModalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 shadow transition"
-          >
-            <FolderArchive className="w-4 h-4 text-amber-400" />
-            <span>Playbook Archive ({savedBoards.length})</span>
-          </button>
+        <button
+          onClick={() => setActivePhase('teleop')}
+          className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+            activePhase === 'teleop'
+              ? 'bg-[#174A3A] text-white shadow-xs'
+              : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+          }`}
+        >
+          Teleop
+        </button>
 
-          {/* Save Playbook Button */}
-          <button
-            onClick={handleSavePlaybook}
-            disabled={saveStatus === 'saving'}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-xs shadow-lg transition-all active:scale-95 ${
-              saveStatus === 'saved'
-                ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/20'
-                : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
-            }`}
-          >
-            {saveStatus === 'saved' ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span>Playbook Saved!</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Playbook'}</span>
-              </>
-            )}
-          </button>
+        <button
+          onClick={() => setActivePhase('endgame')}
+          className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+            activePhase === 'endgame'
+              ? 'bg-[#174A3A] text-white shadow-xs'
+              : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+          }`}
+        >
+          Endgame
+        </button>
 
-        </div>
+        <button
+          onClick={() => setActivePhase('all')}
+          className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+            activePhase === 'all'
+              ? 'bg-[#174A3A] text-white shadow-xs'
+              : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+          }`}
+        >
+          Full Match
+        </button>
       </div>
 
-      {/* 2. Driver Station Header Bar */}
-      <DriverStationHeader
-        eventKey={activeEventKey}
-        selectedMatch={selectedMatch}
-        matches={matches}
-        allianceColor={allianceColor}
-        ourStations={ourStations}
-        opposingStations={opposingStations}
-        activeStation={activeStation}
-        onMatchChange={(match) => {
-          setSelectedMatch(match);
-          setCurrentBoardId(null);
-        }}
-        onAllianceToggle={() => setAllianceColor(prev => prev === 'red' ? 'blue' : 'red')}
-        onSelectStation={handleSelectStation}
-        onSwapStations={handleSwapStations}
-      />
-
-      {/* 3. Phase Selector & Interactive Drawing Toolbar Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
-        
-        {/* Phase Tabs (Auto, Teleop, Endgame, All) */}
-        <div className="flex items-center rounded-xl bg-slate-950 p-1 border border-slate-800">
-          <button
-            onClick={() => setActivePhase('auto')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition ${
-              activePhase === 'auto'
-                ? 'bg-emerald-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>🚀 Auto (0:00-0:20)</span>
-          </button>
-
-          <button
-            onClick={() => setActivePhase('teleop')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition ${
-              activePhase === 'teleop'
-                ? 'bg-blue-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>⚙️ Teleop (0:20-2:15)</span>
-          </button>
-
-          <button
-            onClick={() => setActivePhase('endgame')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition ${
-              activePhase === 'endgame'
-                ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>🏆 Endgame (2:15-2:30)</span>
-          </button>
-
-          <button
-            onClick={() => setActivePhase('all')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition ${
-              activePhase === 'all'
-                ? 'bg-purple-500 text-white shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>🌐 Full Match</span>
-          </button>
-        </div>
-
-        {/* Drawing Tools Palette */}
+      {/* 2. Drawing Tools Palette or Viewer Mode Badge */}
+      {canEdit ? (
         <div className="flex items-center gap-1.5 flex-wrap">
           
-          {/* Pen Tool */}
+          {/* Pen / Route Tool */}
           <button
             onClick={() => setActiveTool('pen')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'pen'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Freehand Route Drawing"
           >
@@ -511,10 +567,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Arrow Tool */}
           <button
             onClick={() => setActiveTool('arrow')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'arrow'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Straight Arrow / Cycle Line"
           >
@@ -525,10 +581,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Dotted Tool */}
           <button
             onClick={() => setActiveTool('dotted')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'dotted'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Dotted Shooting / Passing Line"
           >
@@ -539,10 +595,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Waypoint Tool */}
           <button
             onClick={() => setActiveTool('waypoint')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'waypoint'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Numbered Step Waypoint (1, 2, 3)"
           >
@@ -553,10 +609,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Robot Token Tool */}
           <button
             onClick={() => setActiveTool('token')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'token'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Place Robot Position Marker"
           >
@@ -567,10 +623,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Text Tool */}
           <button
             onClick={() => setActiveTool('text')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'text'
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Add Strategy Text Note"
           >
@@ -581,10 +637,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Eraser Tool */}
           <button
             onClick={() => setActiveTool('eraser')}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
               activeTool === 'eraser'
-                ? 'bg-rose-500 text-slate-950 border-rose-400 shadow'
-                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#CBD0CC]'
             }`}
             title="Eraser (Click or drag over strokes/waypoints)"
           >
@@ -592,13 +648,13 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             <span className="hidden sm:inline">Eraser</span>
           </button>
 
-          <div className="w-[1px] h-6 bg-slate-800 mx-1" />
+          <div className="w-[1px] h-6 bg-[#E3E4DF] dark:bg-[#29312E] mx-1" />
 
           {/* Undo / Redo */}
           <button
             onClick={handleUndo}
             disabled={history.length === 0}
-            className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30 transition"
+            className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9] disabled:opacity-30 transition cursor-pointer"
             title="Undo stroke"
           >
             <Undo2 className="w-3.5 h-3.5" />
@@ -607,7 +663,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           <button
             onClick={handleRedo}
             disabled={futureHistory.length === 0}
-            className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-30 transition"
+            className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9] disabled:opacity-30 transition cursor-pointer"
             title="Redo stroke"
           >
             <Redo2 className="w-3.5 h-3.5" />
@@ -616,17 +672,146 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           {/* Clear Canvas */}
           <button
             onClick={handleClearCanvas}
-            className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-rose-400 transition"
+            className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
             title="Clear all whiteboard items"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
 
+          <div className="w-[1px] h-6 bg-[#E3E4DF] dark:bg-[#29312E] mx-1" />
+
+          {/* Fullscreen Toggle Button */}
+          <button
+            onClick={() => setIsFullscreenMap(!isFullscreenMap)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/30 text-xs font-bold hover:bg-[#174A3A] hover:text-white transition cursor-pointer shadow-xs"
+            title={isFullscreenMap ? "Exit Full Screen" : "Open Full Screen Map for tablet whiteboard drawing"}
+          >
+            {isFullscreenMap ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Exit Full Screen</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Full Screen Map</span>
+              </>
+            )}
+          </button>
+
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+            Playbook Viewer (Read-Only)
+          </span>
+          <button
+            onClick={() => setIsFullscreenMap(!isFullscreenMap)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/30 text-xs font-bold hover:bg-[#174A3A] hover:text-white transition cursor-pointer shadow-xs"
+            title={isFullscreenMap ? "Exit Full Screen" : "Open Full Screen Map"}
+          >
+            {isFullscreenMap ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Exit Full Screen</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Full Screen Map</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+    </div>
+  );
+
+  return (
+    <div className="w-full max-w-7xl mx-auto space-y-4 pb-12 text-[#1F2522] dark:text-[#E7ECE9]">
+      
+      {/* 1. Header with Title & Action Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-xl p-4 sm:p-5 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="p-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/20">
+              <Layers className="w-5 h-5" />
+            </span>
+            <h1 className="text-base sm:text-lg font-bold text-[#1F2522] dark:text-[#E7ECE9] tracking-tight">
+              Match Strategy & Autonomous Playbook Board
+            </h1>
+          </div>
+          <p className="text-xs text-[#68736D] dark:text-[#8D9891]">
+            Interactive 2026 REBUILT field whiteboard for Team 7503 pre-match alliance planning, driver station coordination, and AI strategy
+          </p>
         </div>
 
+        {/* Action Buttons: Save & Archive */}
+        <div className="flex items-center gap-2 flex-wrap">
+          
+          {/* Saved Playbooks Archive Modal Trigger */}
+          <button
+            onClick={() => setIsArchiveModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] hover:bg-[#EDECE6] dark:hover:bg-[#1E2422] text-[#1F2522] dark:text-[#E7ECE9] text-xs font-semibold border border-[#E3E4DF] dark:border-[#29312E] shadow-xs transition cursor-pointer"
+            title="Browse and load saved strategy playbooks from previous matches"
+          >
+            <FolderArchive className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+            <span>Playbook Archive ({savedBoards.length})</span>
+          </button>
+
+          {/* Save Playbook Button (Only for Roles with Edit Permission) */}
+          {canEdit && (
+            <button
+              onClick={handleSavePlaybook}
+              disabled={saveStatus === 'saving'}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer ${
+                saveStatus === 'saved'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[#174A3A] hover:bg-[#133E31] text-white'
+              }`}
+              title="Save this match's drawings, waypoints, robot tokens, and alliance notes to the cloud"
+            >
+              {saveStatus === 'saved' ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Playbook Saved!</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Playbook'}</span>
+                </>
+              )}
+            </button>
+          )}
+
+        </div>
       </div>
 
-      {/* 4. The Interactive 2025 REEFSCAPE Field Whiteboard */}
+      {/* 2. Driver Station Header Bar (Our Alliance Driver Stations) */}
+      <DriverStationHeader
+        eventKey={activeEventKey}
+        selectedMatch={selectedMatch}
+        matches={matches}
+        allianceColor={allianceColor}
+        ourStations={ourStations}
+        opposingStations={opposingStations}
+        activeStation={activeStation}
+        tbaTeams={tbaTeams}
+        teamsData={teamsData}
+        onMatchChange={(match) => {
+          setSelectedMatch(match);
+          setCurrentBoardId(null);
+        }}
+        onSelectStation={handleSelectStation}
+        onSwapStations={handleSwapStations}
+      />
+
+      {/* 3. Phase Selector & Interactive Drawing Toolbar Strip */}
+      {renderToolbar(false)}
+
+      {/* 4. The Interactive 2026 REBUILT Field Whiteboard */}
       <div className="relative">
         <FieldCanvas
           phase={activePhase}
@@ -641,6 +826,8 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           ourStations={ourStations}
           opposingStations={opposingStations}
           allianceColor={allianceColor}
+          tbaTeams={tbaTeams}
+          canEdit={canEdit}
           onStrokesChange={handleStrokesChange}
           onWaypointsChange={handleWaypointsChange}
           onTokensChange={handleTokensChange}
@@ -649,43 +836,101 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         />
       </div>
 
-      {/* 5. Pre-Match Alliance Discussion & Coach Scratchpad */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-            <span>Alliance Meeting Notes & Coach Scratchpad</span>
-          </label>
-          <span className="text-[11px] text-slate-500">
-            Notes will be fed to Gemini AI for collision & synergy analysis
-          </span>
-        </div>
-
-        <textarea
-          value={customNotes}
-          onChange={(e) => setCustomNotes(e.target.value)}
-          placeholder="Enter notes from alliance partner discussion (e.g. 'Team 9182 starts left, runs 4-coral auto to Branch A/B. Team 6369 will play center defense and climb Deep Cage. Team 7503 focuses on L4 scoring.')"
-          className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 outline-none focus:border-amber-500 min-h-[70px] resize-y"
-        />
-      </div>
-
-      {/* 6. Gemini AI Strategy & Pathing Analyzer Panel */}
-      <AIStrategyPanel
-        matchNumber={selectedMatch}
-        eventKey={activeEventKey}
-        allianceColor={allianceColor}
-        phase={activePhase}
-        ourStations={ourStations}
+      {/* 5. Opposing Alliance Insights (Positioned Below the Field Canvas) */}
+      <OpposingTeamInsights
         opposingStations={opposingStations}
-        strokes={strokes}
-        waypoints={waypoints}
-        tokens={tokens}
-        annotations={annotations}
-        customNotes={customNotes}
-        savedAnalysis={aiAnalysis}
-        onAnalysisGenerated={(analysis) => setAiAnalysis(analysis)}
+        allianceColor={allianceColor}
+        teamsData={teamsData}
+        tbaTeams={tbaTeams}
       />
 
-      {/* 7. Saved Playbook Archive Modal */}
+      {/* 6. SIDE-BY-SIDE LAYOUT: Alliance Strategy Notes & Voice Dictation (Left) + AI Strategy Analyzer (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        
+        {/* Left Column: Alliance Notes with Voice Dictation */}
+        <div className="space-y-4">
+          
+          {/* Alliance Meeting Notes & Voice Scratchpad Card */}
+          <div className="bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-xl p-4 shadow-xs flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-[#E3E4DF] dark:border-[#29312E] pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] border border-[#174A3A]/20">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase tracking-wide">
+                    Alliance Meeting Notes & Voice Scratchpad
+                  </h3>
+                  <p className="text-[11px] text-[#68736D] dark:text-[#8D9891]">
+                    Pre-match partner coordination & notes for AI routine analysis
+                  </p>
+                </div>
+              </div>
+
+              {/* Voice-to-Text Dictation Button */}
+              {voiceSupported && canEdit && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceRecording}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer shadow-xs ${
+                    isRecordingVoice
+                      ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                      : 'bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A]'
+                  }`}
+                  title={isRecordingVoice ? "Stop voice dictation" : "Click to dictate notes with your microphone"}
+                >
+                  {isRecordingVoice ? (
+                    <>
+                      <MicOff className="w-3.5 h-3.5" />
+                      <span>Listening...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      <span>Voice Notes</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            <textarea
+              value={customNotes}
+              onChange={(e) => setCustomNotes(e.target.value)}
+              readOnly={!canEdit}
+              placeholder={
+                canEdit 
+                  ? "Dictate or type notes from alliance discussions (e.g. 'Team 9182 starts left, runs 4-coral auto to Branch A/B. Team 6369 plays center defense and climbs Deep Cage. Team 7503 focuses on L4 scoring.')"
+                  : "Strategy playbook notes are read-only for Strategy & Picklist Viewers."
+              }
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F7F6F2] dark:bg-[#141816] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] placeholder-[#68736D] outline-none focus:border-[#174A3A] min-h-[140px] resize-y disabled:opacity-75"
+            />
+          </div>
+
+        </div>
+
+        {/* Right Column: Gemini AI Match Strategy & Pathing Analyzer Panel */}
+        <div>
+          <AIStrategyPanel
+            matchNumber={selectedMatch}
+            eventKey={activeEventKey}
+            allianceColor={allianceColor}
+            phase={activePhase}
+            ourStations={ourStations}
+            opposingStations={opposingStations}
+            strokes={strokes}
+            waypoints={waypoints}
+            tokens={tokens}
+            annotations={annotations}
+            customNotes={customNotes}
+            savedAnalysis={aiAnalysis}
+            onAnalysisGenerated={(analysis) => setAiAnalysis(analysis)}
+          />
+        </div>
+
+      </div>
+
+      {/* 6. Saved Playbook Archive Modal */}
       <PlaybookArchiveModal
         isOpen={isArchiveModalOpen}
         eventKey={activeEventKey}
@@ -694,6 +939,75 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         onLoadBoard={handleLoadBoard}
         onDeleteBoard={handleDeleteBoard}
       />
+
+      {/* 7. FULLSCREEN TABLET DRAWING OVERLAY (Full Viewport Coverage) */}
+      {isFullscreenMap && (
+        <div className="fixed inset-0 z-50 bg-[#0C0F0E] text-[#E7ECE9] flex flex-col p-1 sm:p-2 w-screen h-screen overflow-hidden animate-in fade-in duration-150">
+          
+          {/* Top Floating Control Strip */}
+          <div className="flex flex-col gap-1.5 mb-1 bg-[#181D1B] border border-[#29312E] p-2 rounded-xl shrink-0 shadow-lg">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-xs font-black bg-[#1A2E26] text-[#A8C7B8] border border-[#174A3A]/40">
+                  {selectedMatch}
+                </span>
+                <span className="text-xs font-bold text-[#E7ECE9]">
+                  {allianceColor === 'red' ? 'Red Alliance' : 'Blue Alliance'} Strategy Whiteboard
+                </span>
+                <span className="text-[11px] text-[#8B9892] hidden md:inline">
+                  (Press ESC or click Exit Fullscreen to return)
+                </span>
+              </div>
+
+              {/* Station Pen Selector in Fullscreen */}
+              <div className="flex items-center gap-1.5">
+                {ourStations.map((st, idx) => (
+                  <button
+                    key={st.station}
+                    onClick={() => handleSelectStation(st.station)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 cursor-pointer transition ${
+                      activeStation === st.station
+                        ? 'bg-[#174A3A] text-white border-[#174A3A] shadow-xs'
+                        : 'bg-[#141816] border-[#29312E] text-[#E7ECE9] hover:border-[#174A3A]'
+                    }`}
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: st.color }} />
+                    <span>DS{idx + 1} ({st.team_number})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {renderToolbar(true)}
+          </div>
+
+          {/* Full Height Canvas taking over the entire viewport */}
+          <div className="flex-1 w-full relative rounded-xl overflow-hidden shadow-2xl border border-[#29312E] bg-black">
+            <FieldCanvas
+              phase={activePhase}
+              activeStation={activeStation}
+              activeColor={activeColor}
+              activeTool={activeTool}
+              strokeWidth={strokeWidth}
+              strokes={strokes}
+              waypoints={waypoints}
+              tokens={tokens}
+              annotations={annotations}
+              ourStations={ourStations}
+              opposingStations={opposingStations}
+              allianceColor={allianceColor}
+              tbaTeams={tbaTeams}
+              canEdit={canEdit}
+              onStrokesChange={handleStrokesChange}
+              onWaypointsChange={handleWaypointsChange}
+              onTokensChange={handleTokensChange}
+              onAnnotationsChange={handleAnnotationsChange}
+              onSelectStation={handleSelectStation}
+            />
+          </div>
+
+        </div>
+      )}
 
     </div>
   );

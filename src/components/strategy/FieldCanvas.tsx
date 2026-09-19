@@ -6,7 +6,8 @@ import {
   StrategyAnnotation, 
   RobotStationKey, 
   StrategyPhase,
-  DriverStationInfo
+  DriverStationInfo,
+  TBATeam
 } from '../../types';
 import { 
   Move, 
@@ -19,6 +20,7 @@ import {
   Layers,
   Info
 } from 'lucide-react';
+import { TeamAvatar } from './TeamAvatar';
 
 interface FieldCanvasProps {
   phase: StrategyPhase;
@@ -33,6 +35,8 @@ interface FieldCanvasProps {
   ourStations: DriverStationInfo[];
   opposingStations: DriverStationInfo[];
   allianceColor: 'red' | 'blue';
+  tbaTeams?: TBATeam[];
+  canEdit?: boolean;
   onStrokesChange: (strokes: WhiteboardStroke[]) => void;
   onWaypointsChange: (waypoints: StrategyWaypoint[]) => void;
   onTokensChange: (tokens: PlacedRobotToken[]) => void;
@@ -53,6 +57,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   ourStations,
   opposingStations,
   allianceColor,
+  tbaTeams = [],
+  canEdit = true,
   onStrokesChange,
   onWaypointsChange,
   onTokensChange,
@@ -66,10 +72,10 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   const [draggedTokenId, setDraggedTokenId] = useState<string | null>(null);
   const [activeTextPrompt, setActiveTextPrompt] = useState<{ x: number; y: number } | null>(null);
   const [tempText, setTempText] = useState('');
-  const [customFieldImage, setCustomFieldImage] = useState<string | null>(null);
+  const [customFieldImage, setCustomFieldImage] = useState<string | null>('/field.png');
   const [showCoordinates, setShowCoordinates] = useState(false);
 
-  // Check if a user uploaded custom field exists in public folder
+  // Check if user uploaded field exists or needs fallback
   useEffect(() => {
     const testImg = new Image();
     testImg.src = '/field.png';
@@ -239,6 +245,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
   // Mouse / Touch Start
   const handlePointerDown = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    if (!canEdit) return;
     const pos = getNormalizedCoordinates(e);
 
     // Text tool
@@ -416,8 +423,36 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     return '#f59e0b';
   };
 
+  // Map Driver Stations based on active alliance color
+  // R1, R2, R3 (Red Driver Stations on Left)
+  const redDS1 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS1') : opposingStations.find(s => s.station === 'DS1');
+  const redDS2 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS2') : opposingStations.find(s => s.station === 'DS2');
+  const redDS3 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS3') : opposingStations.find(s => s.station === 'DS3');
+
+  // B3, B2, B1 (Blue Driver Stations on Right)
+  const blueDS3 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS3') : opposingStations.find(s => s.station === 'DS3');
+  const blueDS2 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS2') : opposingStations.find(s => s.station === 'DS2');
+  const blueDS1 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS1') : opposingStations.find(s => s.station === 'DS1');
+
+  // Helper to extract official team names & details from TBA
+  const getTeamDetails = (ds: DriverStationInfo | undefined) => {
+    if (!ds) return { teamNumber: '', displayName: '', fullName: '' };
+    const cleanNum = ds.team_number;
+    const tba = tbaTeams.find(t => String(t.team_number) === cleanNum || t.key === `frc${cleanNum}`);
+    const displayName = tba?.nickname || ds.nickname || (cleanNum === '7503' ? 'Radicubs' : `Team ${cleanNum}`);
+    const fullName = tba?.name || ds.name || displayName;
+    return {
+      teamNumber: cleanNum,
+      displayName,
+      fullName
+    };
+  };
+
   return (
-    <div className="relative w-full aspect-[16/9] max-h-[620px] rounded-xl overflow-hidden border border-slate-700 bg-slate-950 shadow-2xl select-none">
+    <div 
+      className="relative w-full rounded-xl overflow-hidden border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#141816] shadow-xl select-none"
+      style={{ aspectRatio: '7992 / 3240' }}
+    >
       
       {/* 1. Base Field Graphic Layer (Vector SVG or Custom Image) */}
       <div 
@@ -433,12 +468,12 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
         {customFieldImage ? (
           <img 
             src={customFieldImage} 
-            alt="2025 REEFSCAPE Competition Field" 
-            className="w-full h-full object-contain pointer-events-none opacity-90"
+            alt="2026 REBUILT Competition Field" 
+            className="w-full h-full object-fill pointer-events-none"
             referrerPolicy="no-referrer"
           />
         ) : (
-          /* High-Fidelity 2025 REEFSCAPE Vector Field */
+          /* High-Fidelity 2026 REBUILT Vector Field */
           <svg 
             className="w-full h-full pointer-events-none" 
             viewBox="0 0 1000 562.5" 
@@ -597,6 +632,219 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           </svg>
         )}
 
+        {/* 1.5 DYNAMIC AUTO-UPDATING DRIVER STATION TEAM BADGES */}
+        {/* RED ALLIANCE (Left Side: DS1, DS2, DS3) */}
+        {redDS1 && (() => {
+          const details = getTeamDetails(redDS1);
+          const isSelected = activeStation === (allianceColor === 'red' ? 'DS1' : 'OPP1');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
+                  : 'border-red-500/40 hover:border-red-400'
+              }`}
+              style={{ left: '6.4%', top: '16.5%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'red' ? 'DS1' : 'OPP1');
+              }}
+              title={`Driver Station 1 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#dc2626" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-red-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {redDS2 && (() => {
+          const details = getTeamDetails(redDS2);
+          const isSelected = activeStation === (allianceColor === 'red' ? 'DS2' : 'OPP2');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
+                  : 'border-red-500/40 hover:border-red-400'
+              }`}
+              style={{ left: '6.4%', top: '38.0%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'red' ? 'DS2' : 'OPP2');
+              }}
+              title={`Driver Station 2 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#dc2626" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-red-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {redDS3 && (() => {
+          const details = getTeamDetails(redDS3);
+          const isSelected = activeStation === (allianceColor === 'red' ? 'DS3' : 'OPP3');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
+                  : 'border-red-500/40 hover:border-red-400'
+              }`}
+              style={{ left: '6.4%', top: '70.0%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'red' ? 'DS3' : 'OPP3');
+              }}
+              title={`Driver Station 3 (Red Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#dc2626" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-red-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* BLUE ALLIANCE (Right Side: DS3, DS2, DS1) */}
+        {blueDS3 && (() => {
+          const details = getTeamDetails(blueDS3);
+          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS3' : 'OPP3');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
+                  : 'border-blue-500/40 hover:border-blue-400'
+              }`}
+              style={{ left: '93.6%', top: '30.0%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'blue' ? 'DS3' : 'OPP3');
+              }}
+              title={`Driver Station 3 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#2563eb" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-blue-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {blueDS2 && (() => {
+          const details = getTeamDetails(blueDS2);
+          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS2' : 'OPP2');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
+                  : 'border-blue-500/40 hover:border-blue-400'
+              }`}
+              style={{ left: '93.6%', top: '64.0%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'blue' ? 'DS2' : 'OPP2');
+              }}
+              title={`Driver Station 2 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#2563eb" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-blue-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {blueDS1 && (() => {
+          const details = getTeamDetails(blueDS1);
+          const isSelected = activeStation === (allianceColor === 'blue' ? 'DS1' : 'OPP1');
+          return (
+            <div
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
+                isSelected
+                  ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
+                  : 'border-blue-500/40 hover:border-blue-400'
+              }`}
+              style={{ left: '93.6%', top: '83.5%' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStation?.(allianceColor === 'blue' ? 'DS1' : 'OPP1');
+              }}
+              title={`Driver Station 1 (Blue Alliance): ${details.teamNumber} - ${details.fullName}`}
+            >
+              <TeamAvatar 
+                teamNumber={details.teamNumber} 
+                teamName={details.displayName} 
+                size={28} 
+                stationColor="#2563eb" 
+              />
+              <div className="flex flex-col text-left leading-none min-w-0">
+                <span className="text-[12px] font-black text-white tracking-tight">
+                  {details.teamNumber}
+                </span>
+                <span className="text-[9px] font-medium text-blue-200 max-w-[85px] truncate mt-0.5" title={details.fullName}>
+                  {details.displayName}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* 2. HTML5 Canvas Drawing Overlay */}
         <canvas 
           ref={canvasRef} 
@@ -737,11 +985,11 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
       </div>
 
       {/* Canvas Watermark Badge */}
-      <div className="absolute bottom-2 right-3 z-30 pointer-events-none flex items-center gap-2 bg-slate-950/80 backdrop-blur px-2.5 py-1 rounded-md border border-slate-800 text-[11px] text-slate-400 font-medium">
+      <div className="absolute bottom-2 right-3 z-30 pointer-events-none flex items-center gap-2 bg-[#181D1B]/85 backdrop-blur px-2.5 py-1 rounded-md border border-[#29312E] text-[11px] text-[#A8C7B8] font-medium">
         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-        <span>2025 REEFSCAPE STRATEGY BOARD</span>
-        <span className="text-slate-600">|</span>
-        <span className="uppercase text-amber-400 font-bold">{phase} PHASE</span>
+        <span className="font-bold">2026 REBUILT STRATEGY BOARD</span>
+        <span className="text-[#68736D]">|</span>
+        <span className="uppercase text-[#174A3A] dark:text-[#A8C7B8] font-extrabold">{phase} PHASE</span>
       </div>
 
     </div>

@@ -76,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   const roleConfig = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.scouter;
-  const canViewPickLists = user.role === 'admin' || user.role === 'captain' || user.role === 'strategist' || user.role === 'viewer' || user.canViewPickList;
+  const canViewPickLists = roleConfig.canAccessPickList || user.role === 'admin' || user.role === 'captain' || user.role === 'strategist' || user.role === 'viewer' || user.canViewPickList;
   const [activeEventKey, setActiveEventKey] = useState<string>(activeEventKeyProp || getActiveEventKey());
 
   useEffect(() => {
@@ -264,22 +264,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* AI Strategy Whiteboard */}
-          {(roleConfig.canAccessStrategyBoard ?? true) && (
+          {/* Strategy Whiteboard */}
+          {roleConfig.canAccessStrategyBoard && (
             <button
               id="nav-strategy-board-btn"
               onClick={() => onViewChange('strategy-board')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 currentView === 'strategy-board'
-                  ? 'bg-white dark:bg-[#181D1B] text-amber-500 dark:text-amber-400 font-bold shadow-xs'
+                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] font-bold shadow-xs'
                   : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
               }`}
             >
-              <Layers className="w-3.5 h-3.5 text-amber-500" />
+              <Layers className="w-3.5 h-3.5" />
               <span>Strategy Board</span>
-              <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-                AI
-              </span>
             </button>
           )}
 
@@ -437,16 +434,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             Analytics
           </button>
         )}
-        {(roleConfig.canAccessStrategyBoard ?? true) && (
+        {roleConfig.canAccessStrategyBoard && (
           <button
             onClick={() => onViewChange('strategy-board')}
             className={`flex-1 py-1.5 rounded-md text-xs font-bold text-center ${
               currentView === 'strategy-board'
-                ? 'bg-white dark:bg-[#181D1B] text-amber-500 dark:text-amber-400 shadow-xs'
+                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
                 : 'text-[#68736D] dark:text-[#8B9892]'
             }`}
           >
-            Board (AI)
+            Strategy Board
           </button>
         )}
         {canViewPickLists && (

@@ -379,7 +379,9 @@ export interface RolePermissionConfig {
   canAccessPit: boolean;
   canAccessStrategy: boolean;
   canAccessStrategyBoard: boolean;
+  canEditStrategyBoard: boolean;
   canAccessPickList: boolean;
+  canEditPickList: boolean;
   canManagePermissions: boolean;
   badgeLabel: string;
   missionDescription: string;
@@ -391,67 +393,81 @@ export const ROLE_PERMISSIONS: Record<UserRole, RolePermissionConfig> = {
     canAccessPit: true,
     canAccessStrategy: true,
     canAccessStrategyBoard: true,
+    canEditStrategyBoard: true,
     canAccessPickList: true,
+    canEditPickList: true,
     canManagePermissions: true,
     badgeLabel: 'Captain',
-    missionDescription: 'Team Captain: executive leadership over scouting, pit station, strategy analytics, whiteboard playbook, picklists, and team roster.'
+    missionDescription: 'Team Captain: full access to match scouting, pit monitor, strategy telemetry, strategy board editing, picklists, and team roster.'
   },
   admin: {
     canAccessScout: true,
     canAccessPit: true,
     canAccessStrategy: true,
     canAccessStrategyBoard: true,
+    canEditStrategyBoard: true,
     canAccessPickList: true,
+    canEditPickList: true,
     canManagePermissions: true,
     badgeLabel: 'Admin',
-    missionDescription: 'Full access: match scouting, pit monitor, telemetry, strategy whiteboard, picklist ranking, and team roster management.'
+    missionDescription: 'Administrator: full access to match scouting, pit monitor, strategy telemetry, strategy board editing, picklists, and team roster.'
   },
   strategist: {
-    canAccessScout: true,
-    canAccessPit: true,
+    canAccessScout: false,
+    canAccessPit: false,
     canAccessStrategy: true,
     canAccessStrategyBoard: true,
-    canAccessPickList: false, // Can be toggled on by admin/captain
+    canEditStrategyBoard: true,
+    canAccessPickList: true,
+    canEditPickList: true,
     canManagePermissions: false,
     badgeLabel: 'Strategist',
-    missionDescription: 'Analytics & Tactics: match scouting, pit monitor, team comparisons, strategy whiteboard, and playbook analyzer.'
+    missionDescription: 'Strategist: view strategy telemetry, edit and design the strategy board, and view & edit alliance pick lists.'
   },
   viewer: {
     canAccessScout: false,
-    canAccessPit: true,
+    canAccessPit: false,
     canAccessStrategy: true,
     canAccessStrategyBoard: true,
+    canEditStrategyBoard: false,
     canAccessPickList: true,
+    canEditPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Strategy & Picklist Viewer',
-    missionDescription: 'Strategy viewer: read-only access to strategy metrics, team matrix, whiteboard playbooks, and alliance pick lists.'
+    missionDescription: 'Strategy & Picklist Viewer: read-only access to strategy metrics, strategy whiteboard playbooks, and alliance pick lists.'
   },
   pit: {
     canAccessScout: false,
     canAccessPit: true,
     canAccessStrategy: false,
-    canAccessStrategyBoard: true,
+    canAccessStrategyBoard: false,
+    canEditStrategyBoard: false,
     canAccessPickList: false,
+    canEditPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Pit Monitor',
-    missionDescription: 'Pit Station: real-time event webcast, live leaderboard, match strategy board, and team schedule tracking.'
+    missionDescription: 'Pit Monitor: exclusive access to pit station webcast, match schedule, and live standings.'
   },
   scouter: {
     canAccessScout: true,
-    canAccessPit: false,
+    canAccessPit: true,
     canAccessStrategy: false,
-    canAccessStrategyBoard: true,
+    canAccessStrategyBoard: false,
+    canEditStrategyBoard: false,
     canAccessPickList: false,
+    canEditPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Scouter',
-    missionDescription: 'Stand Scouting Station: rapid match scouting, scoring entry, and match playbook view.'
+    missionDescription: 'Stand Scouter: access to match scouting data entry and pit monitor.'
   },
   pending: {
     canAccessScout: false,
     canAccessPit: false,
     canAccessStrategy: false,
     canAccessStrategyBoard: false,
+    canEditStrategyBoard: false,
     canAccessPickList: false,
+    canEditPickList: false,
     canManagePermissions: false,
     badgeLabel: 'Pending Approval',
     missionDescription: 'Waiting for admin to approve your account. Come back later.'
@@ -544,6 +560,7 @@ export interface DriverStationInfo {
   station: 'DS1' | 'DS2' | 'DS3';
   team_number: string;
   nickname?: string;
+  name?: string;
   color: string;
   epa_total?: number;
   epa_auto?: number;

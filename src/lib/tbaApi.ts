@@ -576,3 +576,32 @@ export async function getTBAStatus(): Promise<{ hasKey: boolean; eventKey: strin
   }
   return { hasKey: false, eventKey: getActiveEventKey(), source: 'missing_key' };
 }
+
+/**
+ * Returns direct CDN avatar URL from The Blue Alliance for a team
+ */
+export function getTBAAvatarUrl(teamNumber: string | number, year: number = 2026): string {
+  const num = String(teamNumber).replace(/\D/g, '');
+  return `https://www.thebluealliance.com/avatar/${year}/frc${num}.png`;
+}
+
+/**
+ * Fetches base64 avatar or avatar URL from TBA API proxy
+ */
+export async function fetchTeamAvatar(teamNumber: string | number): Promise<string | null> {
+  const num = String(teamNumber).replace(/\D/g, '');
+  if (!num) return null;
+  try {
+    const res = await fetch(`/api/tba/team/frc${num}/avatar`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.avatar) {
+        return data.avatar;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to fetch team avatar:', e);
+  }
+  return null;
+}
+

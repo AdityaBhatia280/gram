@@ -658,6 +658,7 @@ export default function App() {
             activeEventKey={activeEventKey}
             matches={tbaMatches}
             teamsData={teamsAggregated}
+            tbaTeams={tbaTeams}
             statboticsData={statboticsData}
           />
         )}

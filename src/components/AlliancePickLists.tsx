@@ -30,6 +30,8 @@ import {
   subscribeToEventPickLists, 
   saveEventPickLists 
 } from '../lib/scoutingStore';
+import { TeamAvatar } from './strategy/TeamAvatar';
+import { TeamBadge } from './ui/TeamBadge';
 
 interface AlliancePickListsProps {
   currentUser: AppUser | null;
@@ -458,7 +460,13 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
                       #{item.rank}
                     </div>
 
-                    <div className="space-y-0.5">
+                    <TeamAvatar
+                      teamNumber={item.team_number}
+                      teamName={item.team_name || teamNameLookup.get(item.team_number)}
+                      size={28}
+                    />
+
+                    <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
@@ -469,7 +477,7 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
                         >
                           #{item.team_number}
                         </button>
-                        <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9]">
+                        <span className="text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9]">
                           {item.team_name || teamNameLookup.get(item.team_number)}
                         </span>
 
