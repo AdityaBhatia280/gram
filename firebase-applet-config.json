@@ -1,12 +1,12 @@
 {
-  "projectId": "sdg-champions-hub",
-  "appId": "1:498978244105:web:4a04ac80008731436d1ad8",
-  "apiKey": "AIzaSyDGZquT3s33I56rCEXypn7HvbmCWHVtpPc",
-  "authDomain": "sdg-champions-hub.firebaseapp.com",
+  "projectId": "radicubsscouting",
+  "appId": "1:549613271909:web:b718fbf8098d952908bf8c",
+  "apiKey": "AIzaSyAgXCxY6t-MnZPof4GYZJK0Kr60rQgYQxY",
+  "authDomain": "radicubsscouting.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-frc7503radicubss-8a74aa49-3451-4316-aa47-514d87e6b4cd",
-  "storageBucket": "sdg-champions-hub.firebasestorage.app",
-  "messagingSenderId": "498978244105",
+  "storageBucket": "radicubsscouting.firebasestorage.app",
+  "messagingSenderId": "549613271909",
   "measurementId": "",
-  "oAuthClientId": "498978244105-m852mqc033pssi49iqoq4v9pqtvsk7q4.apps.googleusercontent.com",
+  "oAuthClientId": "549613271909-1ce5t714hhrkpvntdhmn2unal8n5hlm0.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
