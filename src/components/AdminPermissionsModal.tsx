@@ -96,7 +96,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
   // 1. Users state
   const [users, setUsers] = useState<AppUser[]>([]);
-  const [userFilter, setUserFilter] = useState<'all' | 'pending' | 'active'>('pending');
+  const [userFilter, setUserFilter] = useState<'all' | 'pending' | 'active' | 'declined'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [processingUid, setProcessingUid] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -167,6 +167,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
   // Authority checks
   const pendingCount = users.filter(u => u.status === 'pending').length;
+  const declinedCount = users.filter(u => u.status === 'rejected').length;
   const isSuperAdmin = currentUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
   const isCaptain = currentUser.role === 'captain';
   const isAdmin = currentUser.role === 'admin';
@@ -219,6 +220,24 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     } catch (err: any) {
       console.error('Error approving user:', err);
       showNotification(`Failed to approve: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setProcessingUid(null);
+    }
+  };
+
+  const handleDecline = async (targetUser: AppUser) => {
+    if (targetUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
+      alert('Cannot decline the primary administrator account.');
+      return;
+    }
+    if (!confirm(`Are you sure you want to decline the access request for ${targetUser.displayName}?`)) return;
+    setProcessingUid(targetUser.uid);
+    try {
+      await rejectUser(targetUser.uid, currentUser.email);
+      showNotification(`Declined access request for ${targetUser.displayName}`);
+    } catch (err: any) {
+      console.error('Error declining user:', err);
+      showNotification(`Failed to decline request: ${err?.message || 'Unknown error'}`);
     } finally {
       setProcessingUid(null);
     }
@@ -374,6 +393,8 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
       if (u.status !== 'pending') return false;
     } else if (userFilter === 'active') {
       if (u.status !== 'approved') return false;
+    } else if (userFilter === 'declined') {
+      if (u.status !== 'rejected') return false;
     }
 
     if (searchQuery.trim()) {
@@ -387,7 +408,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     return true;
   });
 
-  const renderRoleBadge = (targetRole: UserRole, isTargetSuperAdmin: boolean) => {
+  const renderRoleBadge = (u: AppUser, isTargetSuperAdmin: boolean) => {
     if (isTargetSuperAdmin) {
       return (
         <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30">
@@ -395,7 +416,21 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
         </span>
       );
     }
-    switch (targetRole) {
+    if (u.status === 'rejected') {
+      return (
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+          Declined
+        </span>
+      );
+    }
+    if (u.status === 'pending') {
+      return (
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+          Pending Approval
+        </span>
+      );
+    }
+    switch (u.role) {
       case 'captain':
         return (
           <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
@@ -604,6 +639,16 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                       Active Approved ({users.filter(u => u.status === 'approved').length})
                     </button>
                     <button
+                      onClick={() => setUserFilter('declined')}
+                      className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                        userFilter === 'declined'
+                          ? 'bg-white dark:bg-[#181D1B] text-rose-600 dark:text-rose-400 font-semibold shadow-xs'
+                          : 'text-[#68736D] hover:text-[#1F2522]'
+                      }`}
+                    >
+                      Declined ({declinedCount})
+                    </button>
+                    <button
                       onClick={() => setUserFilter('all')}
                       className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
                         userFilter === 'all'
@@ -668,7 +713,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                               <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
                                 {u.displayName}
                               </span>
-                              {renderRoleBadge(u.role, isTargetSuperAdmin)}
+                              {renderRoleBadge(u, isTargetSuperAdmin)}
                               {isSelf && (
                                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8]">
                                   You
@@ -690,11 +735,49 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                                   key={r}
                                   disabled={isProcessing}
                                   onClick={() => handleApprove(u, r)}
-                                  className="px-2.5 py-1 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#174A3A] hover:text-white transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#174A3A] hover:text-white transition-colors cursor-pointer shadow-xs"
                                 >
                                   Approve as {ROLE_PERMISSIONS[r].badgeLabel}
                                 </button>
                               ))}
+                              <button
+                                disabled={isProcessing}
+                                onClick={() => handleDecline(u)}
+                                className="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:bg-rose-600 hover:text-white transition-colors cursor-pointer flex items-center gap-1 shadow-xs"
+                                title="Decline this registration request"
+                              >
+                                <UserX className="w-3.5 h-3.5" />
+                                <span>Decline</span>
+                              </button>
+                              <button
+                                disabled={isProcessing}
+                                onClick={() => handleDelete(u)}
+                                className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-[#68736D] hover:text-rose-600 hover:border-rose-300 transition-colors cursor-pointer shadow-xs"
+                                title="Delete user record"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : canManage && u.status === 'rejected' ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {assignableRoles.map((r) => (
+                                <button
+                                  key={r}
+                                  disabled={isProcessing}
+                                  onClick={() => handleApprove(u, r)}
+                                  className="px-2.5 py-1 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#174A3A] hover:text-white transition-colors cursor-pointer shadow-xs"
+                                >
+                                  Re-Approve as {ROLE_PERMISSIONS[r].badgeLabel}
+                                </button>
+                              ))}
+                              <button
+                                disabled={isProcessing}
+                                onClick={() => handleDelete(u)}
+                                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer shadow-xs"
+                                title="Delete user record permanently"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           ) : canManage && isEditable ? (
                             <div className="flex items-center gap-2 flex-wrap">
@@ -731,15 +814,15 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                                 <>
                                   <button
                                     onClick={() => handleReject(u)}
-                                    title="Suspend User Access"
-                                    className="p-1 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                                    title="Decline / Suspend User Access"
+                                    className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
                                   >
                                     <UserX className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => handleDelete(u)}
                                     title="Delete User Record"
-                                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                    className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
