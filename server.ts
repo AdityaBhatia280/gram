@@ -69,7 +69,20 @@ async function resolveTeamAvatar(cleanNum: string): Promise<{ avatar: string | n
   }
 
   const cleanKey = `frc${cleanNum}`;
-  const searchYears = ['2026', '2025', '2024', '2023', '2022', '2020', '2019', '2018'];
+  const tbaKey = process.env.TBA_AUTH_KEY;
+
+  // If no TBA key configured on server, provide direct high-speed CDN URL immediately
+  if (!tbaKey) {
+    const fallbackEntry = {
+      avatar: `https://www.thebluealliance.com/avatar/2026/${cleanKey}.png`,
+      year: '2026'
+    };
+    teamAvatarCache.set(cleanNum, fallbackEntry);
+    return fallbackEntry;
+  }
+
+  // Fast check: current year 2026, then 2025, then 2024
+  const searchYears = ['2026', '2025', '2024'];
 
   for (const year of searchYears) {
     try {
@@ -94,13 +107,17 @@ async function resolveTeamAvatar(cleanNum: string): Promise<{ avatar: string | n
         }
       }
     } catch {
-      // Continue searching prior seasons
+      // Continue searching next year
     }
   }
 
-  const emptyEntry = { avatar: null };
-  teamAvatarCache.set(cleanNum, emptyEntry);
-  return emptyEntry;
+  // Fallback to direct CDN avatar if no custom base64 media was registered in TBA
+  const cdnEntry = {
+    avatar: `https://www.thebluealliance.com/avatar/2026/${cleanKey}.png`,
+    year: '2026'
+  };
+  teamAvatarCache.set(cleanNum, cdnEntry);
+  return cdnEntry;
 }
 
 // Team Avatar / Media endpoint from TBA
@@ -116,6 +133,65 @@ app.get('/api/tba/team/:teamKey/avatar', async (req, res) => {
   return res.json(result);
 });
 
+// Direct Image Proxy for Team Avatar PNG: Loads image with standard browser headers and edge cache
+app.get('/api/tba/avatar/:teamKey.png', async (req, res) => {
+  const rawKey = req.params.teamKey || '';
+  const cleanNum = rawKey.replace(/\D/g, '');
+
+  if (!cleanNum) {
+    return res.status(400).send('Invalid team number');
+  }
+
+  if (cleanNum === '7503') {
+    const localLogo = path.join(process.cwd(), 'public', 'radicubs-logo.png');
+    return res.sendFile(localLogo);
+  }
+
+  // Check if we have base64 in cache
+  const cached = teamAvatarCache.get(cleanNum);
+  if (cached?.avatar && cached.avatar.startsWith('data:image/png;base64,')) {
+    const base64Data = cached.avatar.replace(/^data:image\/png;base64,/, '');
+    const imgBuffer = Buffer.from(base64Data, 'base64');
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    return res.send(imgBuffer);
+  }
+
+  // Try fetching from TBA CDN (2026, 2025, 2024, 2023)
+  const years = ['2026', '2025', '2024', '2023'];
+  for (const yr of years) {
+    try {
+      const cdnUrl = `https://www.thebluealliance.com/avatar/${yr}/frc${cleanNum}.png`;
+      const cdnRes = await fetch(cdnUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        }
+      });
+      if (cdnRes.ok) {
+        const arrayBuf = await cdnRes.arrayBuffer();
+        const buffer = Buffer.from(arrayBuf);
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        return res.send(buffer);
+      }
+    } catch {
+      // Try next year
+    }
+  }
+
+  // If TBA API key is available, check media API
+  const resolved = await resolveTeamAvatar(cleanNum);
+  if (resolved?.avatar && resolved.avatar.startsWith('data:image/png;base64,')) {
+    const base64Data = resolved.avatar.replace(/^data:image\/png;base64,/, '');
+    const imgBuffer = Buffer.from(base64Data, 'base64');
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    return res.send(imgBuffer);
+  }
+
+  return res.status(404).send('Team avatar not available');
+});
+
 // Batch Team Avatars for an entire event
 app.get('/api/tba/event/:eventKey/avatars', async (req, res) => {
   const eventKey = (req.params.eventKey || DEFAULT_EVENT_KEY).toLowerCase().trim();
@@ -126,15 +202,21 @@ app.get('/api/tba/event/:eventKey/avatars', async (req, res) => {
   }
 
   const avatars: Record<string, string | null> = {};
-  await Promise.all(
-    teamsResult.data.map(async (t: any) => {
-      const num = String(t.team_number || '').replace(/\D/g, '');
-      if (num) {
-        const resObj = await resolveTeamAvatar(num);
-        avatars[num] = resObj.avatar;
-      }
-    })
-  );
+  // Process in small batches of 6 teams to avoid saturating TBA connection limits
+  const teams = teamsResult.data;
+  const batchSize = 6;
+  for (let i = 0; i < teams.length; i += batchSize) {
+    const batch = teams.slice(i, i + batchSize);
+    await Promise.all(
+      batch.map(async (t: any) => {
+        const num = String(t.team_number || '').replace(/\D/g, '');
+        if (num) {
+          const resObj = await resolveTeamAvatar(num);
+          avatars[num] = resObj.avatar;
+        }
+      })
+    );
+  }
 
   return res.json({ avatars });
 });
@@ -484,8 +566,13 @@ Provide a concise, tactically sharp answer (2-4 bullet points or short paragraph
 });
 
 async function startServer() {
+  const isProduction =
+    process.env.NODE_ENV === 'production' ||
+    (typeof __filename !== 'undefined' && __filename.endsWith('.cjs')) ||
+    Boolean(process.argv[1]?.endsWith('.cjs') || process.argv[1]?.includes('dist'));
+
   // Vite middleware for development
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProduction) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -495,12 +582,15 @@ async function startServer() {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API endpoint not found' });
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Radicubs FRC 7503 server running on http://0.0.0.0:${PORT}`);
+    console.log(`Radicubs FRC 7503 server running on http://0.0.0.0:${PORT} (mode: ${isProduction ? 'production' : 'development'})`);
   });
 }
 

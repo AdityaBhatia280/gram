@@ -10,6 +10,20 @@ import {
   TBATeam
 } from '../../types';
 import { TeamAvatar } from './TeamAvatar';
+import { Palette, Check, ArrowRight, Pencil, X } from 'lucide-react';
+
+export const STRATEGY_COLOR_PALETTE = [
+  { label: 'Red (DS1 / Offense)', value: '#ef4444' },
+  { label: 'Amber (DS2 / Support)', value: '#f59e0b' },
+  { label: 'Yellow (L4 Reef / Scoring)', value: '#eab308' },
+  { label: 'Emerald (DS3 / Defense)', value: '#10b981' },
+  { label: 'Cyan (Algae / Cycling)', value: '#06b6d4' },
+  { label: 'Sky Blue (Opp 1)', value: '#38bdf8' },
+  { label: 'Royal Blue (Alliance Blue)', value: '#3b82f6' },
+  { label: 'Purple (Endgame / Barge)', value: '#a855f7' },
+  { label: 'Rose Pink', value: '#f43f5e' },
+  { label: 'White (High Vis)', value: '#ffffff' },
+];
 
 interface FieldCanvasProps {
   phase: StrategyPhase;
@@ -32,6 +46,9 @@ interface FieldCanvasProps {
   onTokensChange: (tokens: PlacedRobotToken[]) => void;
   onAnnotationsChange: (annotations: StrategyAnnotation[]) => void;
   onSelectStation?: (station: RobotStationKey) => void;
+  onChangeActiveColor?: (color: string) => void;
+  onUpdateStationColor?: (station: RobotStationKey, color: string) => void;
+  onSelectTool?: (tool: 'pen' | 'arrow' | 'dotted' | 'waypoint' | 'token' | 'eraser') => void;
 }
 
 export const FieldCanvas: React.FC<FieldCanvasProps> = ({
@@ -54,7 +71,10 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   onWaypointsChange,
   onTokensChange,
   onAnnotationsChange,
-  onSelectStation
+  onSelectStation,
+  onChangeActiveColor,
+  onUpdateStationColor,
+  onSelectTool
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -62,6 +82,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   const [currentPoints, setCurrentPoints] = useState<{ x: number; y: number }[]>([]);
   const [draggedTokenId, setDraggedTokenId] = useState<string | null>(null);
   const [draggedWaypointId, setDraggedWaypointId] = useState<string | null>(null);
+  const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
+  const dragStartPosRef = useRef<{ x: number; y: number; moved: boolean }>({ x: 0, y: 0, moved: false });
   const [customFieldImage, setCustomFieldImage] = useState<string | null>('/field.png');
 
   // Check if user uploaded field exists or needs fallback
@@ -256,6 +278,11 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
     if (!canEdit) return;
     const pos = getNormalizedCoordinates(e);
 
+    // If color picker on robot was open, clicking empty canvas closes it
+    if (selectedTokenId) {
+      setSelectedTokenId(null);
+    }
+
     // Waypoint tool
     if (activeTool === 'waypoint') {
       const stationWaypoints = waypoints.filter(w => w.robotStation === activeStation && (phase === 'all' || w.phase === phase));
@@ -284,7 +311,8 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
         team_number: teamNum,
         x: pos.x,
         y: pos.y,
-        phase: phase === 'all' ? 'auto' : phase
+        phase: phase === 'all' ? 'auto' : phase,
+        color: activeColor
       };
       onTokensChange([...tokens, newToken]);
       return;
@@ -308,6 +336,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
 
     // If dragging a placed robot token
     if (draggedTokenId) {
+      dragStartPosRef.current.moved = true;
       onTokensChange(
         tokens.map(t => t.id === draggedTokenId ? { ...t, x: pos.x, y: pos.y } : t)
       );
@@ -341,7 +370,20 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   // Mouse / Touch End
   const handlePointerUp = () => {
     if (draggedTokenId) {
+      const moved = dragStartPosRef.current.moved;
+      const tokId = draggedTokenId;
       setDraggedTokenId(null);
+
+      // If user tapped/clicked the robot (did not drag it across the field)
+      if (!moved) {
+        const clickedToken = tokens.find(t => t.id === tokId);
+        if (clickedToken) {
+          const tokColor = clickedToken.color || getStationColor(clickedToken.robotStation);
+          onSelectStation?.(clickedToken.robotStation);
+          onChangeActiveColor?.(tokColor);
+          setSelectedTokenId(prev => prev === tokId ? null : tokId);
+        }
+      }
       return;
     }
 
@@ -428,15 +470,15 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
   };
 
   // Map Driver Stations based on active alliance color
-  // R1, R2, R3 (Red Driver Stations on Left)
+  // R1, R2, R3 (Red Driver Stations on Left, top to bottom: DS1, DS2, DS3)
   const redDS1 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS1') : opposingStations.find(s => s.station === 'DS1');
   const redDS2 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS2') : opposingStations.find(s => s.station === 'DS2');
   const redDS3 = allianceColor === 'red' ? ourStations.find(s => s.station === 'DS3') : opposingStations.find(s => s.station === 'DS3');
 
-  // B3, B2, B1 (Blue Driver Stations on Right)
-  const blueDS3 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS3') : opposingStations.find(s => s.station === 'DS3');
-  const blueDS2 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS2') : opposingStations.find(s => s.station === 'DS2');
+  // B1, B2, B3 (Blue Driver Stations on Right, top to bottom: DS1, DS2, DS3)
   const blueDS1 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS1') : opposingStations.find(s => s.station === 'DS1');
+  const blueDS2 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS2') : opposingStations.find(s => s.station === 'DS2');
+  const blueDS3 = allianceColor === 'blue' ? ourStations.find(s => s.station === 'DS3') : opposingStations.find(s => s.station === 'DS3');
 
   // Helper to extract official team names & details from TBA
   const getTeamDetails = (ds: DriverStationInfo | undefined) => {
@@ -530,12 +572,13 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`red_ds1_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
                   : 'border-red-500/40 hover:border-red-400'
               }`}
-              style={{ left: '6.4%', top: '16.5%' }}
+              style={{ left: '6.4%', top: '18.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -551,6 +594,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
               title={`Driver Station 1 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`red_avatar_ds1_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -574,12 +618,13 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`red_ds2_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
                   : 'border-red-500/40 hover:border-red-400'
               }`}
-              style={{ left: '6.4%', top: '38.0%' }}
+              style={{ left: '6.4%', top: '48.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -595,6 +640,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
               title={`Driver Station 2 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`red_avatar_ds2_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -618,12 +664,13 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`red_ds3_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-red-500 ring-2 ring-red-500/70 shadow-red-950/50'
                   : 'border-red-500/40 hover:border-red-400'
               }`}
-              style={{ left: '6.4%', top: '70.0%' }}
+              style={{ left: '6.4%', top: '78.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -639,6 +686,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
               title={`Driver Station 3 (Red): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`red_avatar_ds3_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -656,19 +704,20 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           );
         })()}
 
-        {/* BLUE ALLIANCE (Right Side: DS3, DS2, DS1) */}
-        {blueDS3 && (() => {
-          const details = getTeamDetails(blueDS3);
-          const stationKey = allianceColor === 'blue' ? 'DS3' : 'OPP3';
+        {/* BLUE ALLIANCE (Right Side: DS1, DS2, DS3) */}
+        {blueDS1 && (() => {
+          const details = getTeamDetails(blueDS1);
+          const stationKey = allianceColor === 'blue' ? 'DS1' : 'OPP1';
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`blue_ds1_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
-              style={{ left: '93.6%', top: '30.0%' }}
+              style={{ left: '93.6%', top: '18.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -681,9 +730,10 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 3 (Blue): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 1 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`blue_avatar_ds1_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -707,12 +757,13 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`blue_ds2_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
-              style={{ left: '93.6%', top: '64.0%' }}
+              style={{ left: '93.6%', top: '48.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -728,6 +779,7 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
               title={`Driver Station 2 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`blue_avatar_ds2_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -745,18 +797,19 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           );
         })()}
 
-        {blueDS1 && (() => {
-          const details = getTeamDetails(blueDS1);
-          const stationKey = allianceColor === 'blue' ? 'DS1' : 'OPP1';
+        {blueDS3 && (() => {
+          const details = getTeamDetails(blueDS3);
+          const stationKey = allianceColor === 'blue' ? 'DS3' : 'OPP3';
           const isSelected = activeStation === stationKey;
           return (
             <div
+              key={`blue_ds3_${details.teamNumber}`}
               className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer transition-all hover:scale-105 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#181D1B]/95 text-white border shadow-xl backdrop-blur-xs ${
                 isSelected
                   ? 'border-blue-500 ring-2 ring-blue-500/70 shadow-blue-950/50'
                   : 'border-blue-500/40 hover:border-blue-400'
               }`}
-              style={{ left: '93.6%', top: '83.5%' }}
+              style={{ left: '93.6%', top: '78.0%' }}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
@@ -769,9 +822,10 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                 e.stopPropagation();
                 onSelectStation?.(stationKey);
               }}
-              title={`Driver Station 1 (Blue): ${details.teamNumber} - ${details.fullName}`}
+              title={`Driver Station 3 (Blue): ${details.teamNumber} - ${details.fullName}`}
             >
               <TeamAvatar 
+                key={`blue_avatar_ds3_${details.teamNumber}`}
                 teamNumber={details.teamNumber} 
                 teamName={details.displayName} 
                 size={28} 
@@ -844,13 +898,16 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
           );
         })}
 
-        {/* 4. Interactive Placed Robot Tokens Layer (Fully Draggable) */}
+        {/* 4. Interactive Placed Robot Tokens Layer (Fully Draggable & Click to Change Color) */}
         {visibleTokens.map((tok) => {
-          const color = getStationColor(tok.robotStation);
+          const color = tok.color || getStationColor(tok.robotStation);
+          const isSelected = selectedTokenId === tok.id;
           return (
             <div
               key={tok.id}
-              className="absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing group touch-none"
+              className={`absolute z-30 -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing group touch-none select-none ${
+                isSelected ? 'z-40' : ''
+              }`}
               style={{
                 left: `${tok.x * 100}%`,
                 top: `${tok.y * 100}%`
@@ -859,7 +916,9 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                 e.stopPropagation();
                 if (activeTool === 'eraser') {
                   onTokensChange(tokens.filter(t => t.id !== tok.id));
+                  if (selectedTokenId === tok.id) setSelectedTokenId(null);
                 } else {
+                  dragStartPosRef.current = { x: e.clientX, y: e.clientY, moved: false };
                   setDraggedTokenId(tok.id);
                 }
               }}
@@ -867,7 +926,10 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                 e.stopPropagation();
                 if (activeTool === 'eraser') {
                   onTokensChange(tokens.filter(t => t.id !== tok.id));
+                  if (selectedTokenId === tok.id) setSelectedTokenId(null);
                 } else {
+                  const touch = e.touches[0];
+                  dragStartPosRef.current = { x: touch.clientX, y: touch.clientY, moved: false };
                   setDraggedTokenId(tok.id);
                 }
               }}
@@ -875,16 +937,45 @@ export const FieldCanvas: React.FC<FieldCanvasProps> = ({
                 e.stopPropagation();
                 if (activeTool === 'eraser') {
                   onTokensChange(tokens.filter(t => t.id !== tok.id));
+                  if (selectedTokenId === tok.id) setSelectedTokenId(null);
+                } else {
+                  // Select robot station and activate its route/arrow drawing color
+                  const tokColor = tok.color || getStationColor(tok.robotStation);
+                  onSelectStation?.(tok.robotStation);
+                  onChangeActiveColor?.(tokColor);
+                  setSelectedTokenId(prev => prev === tok.id ? null : tok.id);
                 }
               }}
+              title={`Robot ${tok.team_number} (${tok.robotStation}) • Drag to position on field • Click to select for path drawing`}
             >
+              {/* Robot Token Box with Official Team Logo */}
               <div 
-                className="w-10 h-10 rounded-lg flex flex-col items-center justify-center font-black text-xs text-white shadow-xl border-2 border-white ring-4 ring-black/60 transition-transform group-hover:scale-110"
+                className={`px-2 py-1.5 rounded-xl flex items-center gap-1.5 font-black text-xs text-white shadow-2xl border-2 border-white transition-all select-none ${
+                  isSelected 
+                    ? 'ring-4 ring-amber-400 ring-offset-2 ring-offset-black scale-110 shadow-amber-500/50' 
+                    : 'ring-2 ring-black/70 hover:scale-105'
+                }`}
                 style={{ backgroundColor: color }}
               >
-                <span className="text-[9px] uppercase tracking-tighter opacity-90">{tok.robotStation}</span>
-                <span className="text-xs leading-none font-extrabold">{tok.team_number}</span>
+                <TeamAvatar 
+                  key={`tok_avatar_${tok.team_number}`}
+                  teamNumber={tok.team_number} 
+                  size={20} 
+                  stationColor={color} 
+                />
+                <div className="flex flex-col leading-none">
+                  <span className="text-[9px] uppercase tracking-wider font-extrabold opacity-90">{tok.robotStation}</span>
+                  <span className="text-[12px] font-black tracking-tight">{tok.team_number}</span>
+                </div>
               </div>
+
+              {/* Active Robot Indicator Badge */}
+              {isSelected && (
+                <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/90 border border-amber-400 text-[9px] font-extrabold text-amber-300 whitespace-nowrap shadow-xl flex items-center gap-1 pointer-events-none">
+                  <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: color }} />
+                  <span>Station Active</span>
+                </div>
+              )}
             </div>
           );
         })}

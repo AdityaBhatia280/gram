@@ -9,7 +9,7 @@ import {
   orderBy,
   getDocs
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, sanitizeForFirestore } from './firebase';
 import { StrategyBoardDoc, AIStrategyAnalysis } from '../types';
 
 const STRATEGY_COLLECTION = 'strategy_boards_2026';
@@ -88,7 +88,8 @@ export async function saveStrategyBoard(board: StrategyBoardDoc): Promise<string
   // 2. Persist to Firestore
   try {
     const docRef = doc(db, STRATEGY_COLLECTION, boardId);
-    await setDoc(docRef, docPayload, { merge: true });
+    const sanitizedPayload = sanitizeForFirestore(docPayload);
+    await setDoc(docRef, sanitizedPayload, { merge: true });
   } catch (err) {
     console.error('Firestore save strategy board error:', err);
   }

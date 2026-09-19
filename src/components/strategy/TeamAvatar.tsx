@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { fetchTeamAvatar } from '../../lib/tbaApi';
 
 interface TeamAvatarProps {
@@ -10,25 +10,55 @@ interface TeamAvatarProps {
   logoUrl?: string;
 }
 
-// Global in-memory cache for fetched team avatars/logos to prevent duplicate network calls
+// Global in-memory cache for fetched team avatars/logos
 const clientAvatarCache: Record<string, string | null> = {
   '7503': '/radicubs-logo.png',
 };
 
-// Global in-flight request tracker
-const pendingAvatarFetches: Record<string, Promise<string | null>> = {};
+// Global cross-component notification listeners
+const avatarListeners: Record<string, Set<(url: string | null) => void>> = {};
+
+function notifyListeners(teamNum: string, url: string | null) {
+  if (avatarListeners[teamNum]) {
+    avatarListeners[teamNum].forEach((cb) => {
+      try {
+        cb(url);
+      } catch {}
+    });
+  }
+}
 
 export function setCachedTeamAvatar(teamNumber: string | number, avatar: string | null): void {
   const clean = String(teamNumber || '').replace(/\D/g, '');
-  if (clean && clean !== '7503') {
-    clientAvatarCache[clean] = avatar;
+  if (!clean || clean === '7503') return;
+  clientAvatarCache[clean] = avatar;
+  if (typeof window !== 'undefined') {
+    try {
+      if (avatar) {
+        sessionStorage.setItem(`frc_avatar_${clean}`, avatar);
+      }
+      window.dispatchEvent(new CustomEvent('frc-avatar-updated', { detail: { teamNumber: clean, avatar } }));
+    } catch {}
   }
+  notifyListeners(clean, avatar);
 }
 
 export function getCachedTeamAvatar(teamNumber: string | number): string | null | undefined {
   const clean = String(teamNumber || '').replace(/\D/g, '');
   if (clean === '7503') return '/radicubs-logo.png';
-  return clientAvatarCache[clean];
+  if (clientAvatarCache[clean] !== undefined) {
+    return clientAvatarCache[clean];
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = sessionStorage.getItem(`frc_avatar_${clean}`);
+      if (stored) {
+        clientAvatarCache[clean] = stored;
+        return stored;
+      }
+    } catch {}
+  }
+  return undefined;
 }
 
 export const TeamAvatar: React.FC<TeamAvatarProps> = ({
@@ -42,27 +72,65 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
   const cleanNum = String(teamNumber || '').replace(/\D/g, '');
   const isRadicubs = cleanNum === '7503';
 
-  // Determine initial logo source: explicit prop -> 7503 logo -> client cache -> null
-  const getInitialSrc = (): string | null => {
+  const getSource = (): string | null => {
     if (logoUrl) return logoUrl;
     if (isRadicubs) return '/radicubs-logo.png';
-    if (cleanNum && clientAvatarCache[cleanNum] !== undefined) {
-      return clientAvatarCache[cleanNum];
-    }
-    return null;
+    if (!cleanNum) return null;
+    const cached = getCachedTeamAvatar(cleanNum);
+    if (cached !== undefined) return cached;
+    // Primary URL is our backend proxy which avoids browser 403 Cloudflare blocks
+    return `/api/tba/avatar/${cleanNum}.png`;
   };
 
-  const [imageSrc, setImageSrc] = useState<string | null>(getInitialSrc);
+  const [imageSrc, setImageSrc] = useState<string | null>(getSource);
   const [imageFailed, setImageFailed] = useState<boolean>(() => {
-    if (logoUrl) return false;
-    if (isRadicubs) return false;
-    if (cleanNum && clientAvatarCache[cleanNum] === null) return true;
-    return false;
+    if (logoUrl || isRadicubs) return false;
+    if (!cleanNum) return true;
+    const cached = getCachedTeamAvatar(cleanNum);
+    return cached === null;
   });
 
+  const triedFallbackRef = useRef(false);
+
+  // Synchronize across components when avatar is cached or updated
   useEffect(() => {
+    if (!cleanNum || isRadicubs) return;
+
+    const listener = (url: string | null) => {
+      if (url) {
+        setImageSrc(url);
+        setImageFailed(false);
+      } else if (url === null) {
+        setImageFailed(true);
+      }
+    };
+
+    if (!avatarListeners[cleanNum]) {
+      avatarListeners[cleanNum] = new Set();
+    }
+    avatarListeners[cleanNum].add(listener);
+
+    const handleCustomEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ teamNumber: string; avatar: string | null }>;
+      if (customEvent.detail?.teamNumber === cleanNum) {
+        listener(customEvent.detail.avatar);
+      }
+    };
+
+    window.addEventListener('frc-avatar-updated', handleCustomEvent);
+
+    return () => {
+      avatarListeners[cleanNum]?.delete(listener);
+      window.removeEventListener('frc-avatar-updated', handleCustomEvent);
+    };
+  }, [cleanNum, isRadicubs]);
+
+  // Handle props change (e.g. teamNumber or logoUrl changed)
+  useEffect(() => {
+    triedFallbackRef.current = false;
     if (!cleanNum) {
       setImageFailed(true);
+      setImageSrc(null);
       return;
     }
 
@@ -78,62 +146,56 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
       return;
     }
 
-    // Check if already cached
-    if (clientAvatarCache[cleanNum] !== undefined) {
-      const cached = clientAvatarCache[cleanNum];
-      if (cached) {
-        setImageSrc(cached);
-        setImageFailed(false);
-      } else {
-        setImageSrc(null);
-        setImageFailed(true);
-      }
+    const currentCached = getCachedTeamAvatar(cleanNum);
+    if (currentCached) {
+      setImageSrc(currentCached);
+      setImageFailed(false);
+      return;
+    }
+    if (currentCached === null) {
+      setImageFailed(true);
       return;
     }
 
-    // Fetch official avatar from TBA via authenticated backend endpoint
-    let isSubscribed = true;
-
-    if (!pendingAvatarFetches[cleanNum]) {
-      pendingAvatarFetches[cleanNum] = fetchTeamAvatar(cleanNum);
-    }
-
-    pendingAvatarFetches[cleanNum]
-      .then((avatar) => {
-        clientAvatarCache[cleanNum] = avatar;
-        if (isSubscribed) {
-          if (avatar) {
-            setImageSrc(avatar);
-            setImageFailed(false);
-          } else {
-            setImageSrc(null);
-            setImageFailed(true);
-          }
-        }
-      })
-      .catch(() => {
-        clientAvatarCache[cleanNum] = null;
-        if (isSubscribed) {
-          setImageSrc(null);
-          setImageFailed(true);
-        }
-      })
-      .finally(() => {
-        delete pendingAvatarFetches[cleanNum];
-      });
-
-    return () => {
-      isSubscribed = false;
-    };
+    setImageSrc(`/api/tba/avatar/${cleanNum}.png`);
+    setImageFailed(false);
   }, [cleanNum, logoUrl, isRadicubs]);
 
-  const handleImageError = () => {
-    // Under no circumstance use an external fallback image
-    if (cleanNum) {
-      clientAvatarCache[cleanNum] = null;
+  const handleImageLoad = () => {
+    if (imageSrc && cleanNum && !isRadicubs) {
+      setCachedTeamAvatar(cleanNum, imageSrc);
     }
-    setImageSrc(null);
-    setImageFailed(true);
+    setImageFailed(false);
+  };
+
+  const handleImageError = () => {
+    if (!cleanNum || isRadicubs || logoUrl) {
+      setImageFailed(true);
+      return;
+    }
+
+    if (!triedFallbackRef.current) {
+      triedFallbackRef.current = true;
+      // Try direct TBA media API base64 payload as fallback
+      fetchTeamAvatar(cleanNum)
+        .then((apiAvatar) => {
+          if (apiAvatar) {
+            setImageSrc(apiAvatar);
+            setImageFailed(false);
+            setCachedTeamAvatar(cleanNum, apiAvatar);
+          } else {
+            setCachedTeamAvatar(cleanNum, null);
+            setImageFailed(true);
+          }
+        })
+        .catch(() => {
+          setCachedTeamAvatar(cleanNum, null);
+          setImageFailed(true);
+        });
+    } else {
+      setCachedTeamAvatar(cleanNum, null);
+      setImageFailed(true);
+    }
   };
 
   // If no image available or image load failed, render the clean, sharp FRC Team Monogram Badge
@@ -168,9 +230,10 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
         alt={`Team ${cleanNum}${isRadicubs ? ' Radicubs' : ''}`}
         className="w-full h-full object-contain select-none"
         referrerPolicy="no-referrer"
+        onLoad={handleImageLoad}
         onError={handleImageError}
+        loading="lazy"
       />
     </div>
   );
 };
-

@@ -17,8 +17,49 @@ import {
   SUPER_ADMIN_EMAIL 
 } from '../types';
 import { 
-  FieldCanvas 
+  FieldCanvas,
+  STRATEGY_COLOR_PALETTE
 } from './strategy/FieldCanvas';
+
+// Helper to default place 3 alliance robots in front of driver stations 1, 2, and 3
+export const createDefaultAllianceTokens = (
+  alliance: 'red' | 'blue',
+  stations: DriverStationInfo[]
+): PlacedRobotToken[] => {
+  const isRed = alliance === 'red';
+  return [
+    {
+      id: 'tok_ds1',
+      robotStation: 'DS1',
+      team_number: stations[0]?.team_number || '7503',
+      // In front of Driver Station 1 (top on red, bottom on blue)
+      x: isRed ? 0.16 : 0.84,
+      y: isRed ? 0.22 : 0.78,
+      phase: 'all',
+      color: stations[0]?.color || (isRed ? '#ef4444' : '#38bdf8')
+    },
+    {
+      id: 'tok_ds2',
+      robotStation: 'DS2',
+      team_number: stations[1]?.team_number || '9182',
+      // In front of Driver Station 2 (center)
+      x: isRed ? 0.16 : 0.84,
+      y: isRed ? 0.42 : 0.55,
+      phase: 'all',
+      color: stations[1]?.color || (isRed ? '#f59e0b' : '#6366f1')
+    },
+    {
+      id: 'tok_ds3',
+      robotStation: 'DS3',
+      team_number: stations[2]?.team_number || '6369',
+      // In front of Driver Station 3 (bottom on red, top on blue)
+      x: isRed ? 0.16 : 0.84,
+      y: isRed ? 0.68 : 0.32,
+      phase: 'all',
+      color: stations[2]?.color || (isRed ? '#a855f7' : '#10b981')
+    }
+  ];
+};
 import { 
   DriverStationHeader 
 } from './strategy/DriverStationHeader';
@@ -179,7 +220,13 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   const [strokeWidth, setStrokeWidth] = useState<number>(4);
   const [strokes, setStrokes] = useState<WhiteboardStroke[]>([]);
   const [waypoints, setWaypoints] = useState<StrategyWaypoint[]>([]);
-  const [tokens, setTokens] = useState<PlacedRobotToken[]>([]);
+  const [tokens, setTokens] = useState<PlacedRobotToken[]>(() =>
+    createDefaultAllianceTokens('red', [
+      { station: 'DS1', team_number: '7503', nickname: 'Radicubs', color: '#ef4444' },
+      { station: 'DS2', team_number: '9182', nickname: 'Alliance 2', color: '#f59e0b' },
+      { station: 'DS3', team_number: '6369', nickname: 'Alliance 3', color: '#a855f7' }
+    ])
+  );
   const [annotations, setAnnotations] = useState<StrategyAnnotation[]>([]);
   const [customNotes, setCustomNotes] = useState<string>('');
   const [boardTitle, setBoardTitle] = useState<string>('');
@@ -392,6 +439,30 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
 
       setOurStations(newOurStations);
       setOpposingStations(newOppStations);
+
+      // Keep default placed robots synced with updated driver stations and alliance
+      setTokens(prev => {
+        if (prev.length === 0) {
+          return createDefaultAllianceTokens(allianceColor, newOurStations);
+        }
+        // If tokens are the standard 3 default station robots, reposition and recolor for this alliance
+        const isDefaultTokens = prev.length === 3 && prev.every(t => t.id.startsWith('tok_ds'));
+        if (isDefaultTokens) {
+          return createDefaultAllianceTokens(allianceColor, newOurStations);
+        }
+        // Otherwise update team numbers and colors on matching stations
+        return prev.map(t => {
+          const matchStation = newOurStations.find(s => s.station === t.robotStation);
+          if (matchStation) {
+            return {
+              ...t,
+              team_number: matchStation.team_number,
+              color: t.color || matchStation.color
+            };
+          }
+          return t;
+        });
+      });
     }
   }, [currentTBAMatch, allianceColor, teamsData, statboticsData, tbaTeams]);
 
@@ -405,6 +476,18 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     else if (station === 'OPP2') setActiveColor('#6366f1');
     else if (station === 'OPP3') setActiveColor('#10b981');
     else setActiveColor('#fbbf24');
+  };
+
+  // Update a driver station's color and whiteboard arrow color when robot token color changes
+  const handleUpdateStationColor = (station: RobotStationKey, newColor: string) => {
+    setOurStations(prev => prev.map(s => s.station === station ? { ...s, color: newColor } : s));
+    setActiveColor(newColor);
+  };
+
+  // Reset 3 alliance robots in front of their stations
+  const handleResetAllianceRobots = () => {
+    saveStateToHistory();
+    setTokens(createDefaultAllianceTokens(allianceColor, ourStations));
   };
 
   // Swap Stations (e.g. DS1 <-> DS2 within our alliance)
@@ -475,11 +558,11 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
 
   // Clear Canvas
   const handleClearCanvas = () => {
-    if (window.confirm('Clear all drawings, waypoints, and tokens from this whiteboard?')) {
+    if (window.confirm('Clear all drawings, waypoints, and reset 3 alliance robots to driver stations?')) {
       saveStateToHistory();
       setStrokes([]);
       setWaypoints([]);
-      setTokens([]);
+      setTokens(createDefaultAllianceTokens(allianceColor, ourStations));
       setAnnotations([]);
       setAiAnalysis(undefined);
     }
@@ -612,7 +695,10 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     if (board.opposing_driver_stations) setOpposingStations(board.opposing_driver_stations);
     setStrokes(board.strokes || []);
     setWaypoints(board.waypoints || []);
-    setTokens(board.tokens || []);
+    const loadedTokens = (board.tokens && board.tokens.length > 0)
+      ? board.tokens
+      : createDefaultAllianceTokens(board.alliance_color, board.our_driver_stations || ourStations);
+    setTokens(loadedTokens);
     setAnnotations(board.annotations || []);
     setCustomNotes(board.custom_notes || '');
     setAiAnalysis(board.ai_analysis);
@@ -755,6 +841,17 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             <span className="hidden sm:inline">Robot</span>
           </button>
 
+          {/* Default Place / Reset 3 Alliance Robots */}
+          <button
+            type="button"
+            onClick={handleResetAllianceRobots}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#141816] text-[#1F2522] dark:text-[#E7ECE9] hover:border-[#174A3A] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] transition cursor-pointer"
+            title="Default place 3 alliance robots in front of their drive stations"
+          >
+            <RefreshCw className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+            <span className="hidden md:inline">Reset 3 Robots</span>
+          </button>
+
           {/* Eraser Tool */}
           <button
             onClick={() => setActiveTool('eraser')}
@@ -768,6 +865,35 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             <Eraser className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Eraser</span>
           </button>
+
+          <div className="w-[1px] h-6 bg-[#E3E4DF] dark:bg-[#29312E] mx-1" />
+
+          {/* Arrow / Line Color Palette */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-[#68736D] dark:text-[#8D9891] hidden lg:inline">
+              Arrow Color:
+            </span>
+            <div className="flex items-center gap-1 p-1 bg-[#F7F6F2] dark:bg-[#141816] rounded-lg border border-[#E3E4DF] dark:border-[#29312E]">
+              {STRATEGY_COLOR_PALETTE.slice(0, 8).map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setActiveColor(c.value)}
+                  className={`w-4 h-4 rounded-full transition-transform cursor-pointer flex items-center justify-center ${
+                    activeColor.toLowerCase() === c.value.toLowerCase()
+                      ? 'scale-125 ring-2 ring-black/70 dark:ring-white/80 shadow-xs'
+                      : 'hover:scale-110 opacity-75 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: c.value }}
+                  title={`${c.label} (${c.value})`}
+                >
+                  {activeColor.toLowerCase() === c.value.toLowerCase() && (
+                    <Check className="w-2 h-2 text-white stroke-[3]" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="w-[1px] h-6 bg-[#E3E4DF] dark:bg-[#29312E] mx-1" />
 
@@ -951,6 +1077,9 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           onTokensChange={handleTokensChange}
           onAnnotationsChange={handleAnnotationsChange}
           onSelectStation={handleSelectStation}
+          onChangeActiveColor={setActiveColor}
+          onUpdateStationColor={handleUpdateStationColor}
+          onSelectTool={setActiveTool}
         />
       </div>
 
@@ -1135,6 +1264,9 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
                 onTokensChange={handleTokensChange}
                 onAnnotationsChange={handleAnnotationsChange}
                 onSelectStation={handleSelectStation}
+                onChangeActiveColor={setActiveColor}
+                onUpdateStationColor={handleUpdateStationColor}
+                onSelectTool={setActiveTool}
               />
             </div>
           </div>
@@ -1285,6 +1417,17 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
                     <span>Robot</span>
                   </button>
 
+                  {/* Reset 3 Alliance Robots (Fullscreen) */}
+                  <button
+                    type="button"
+                    onClick={handleResetAllianceRobots}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-[#29312E] bg-[#0A0D0C] text-[#E7ECE9] hover:border-[#174A3A] hover:text-[#48C78E] transition cursor-pointer"
+                    title="Default place 3 alliance robots in front of their drive stations"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#48C78E]" />
+                    <span className="hidden lg:inline">Reset 3 Robots</span>
+                  </button>
+
                   <button
                     onClick={() => setActiveTool('eraser')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
@@ -1297,6 +1440,35 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
                     <Eraser className="w-3.5 h-3.5" />
                     <span>Eraser</span>
                   </button>
+
+                  <div className="w-[1px] h-6 bg-[#29312E] hidden md:block" />
+
+                  {/* Arrow / Line Color Quick Palette (Fullscreen) */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#8D9891] hidden xl:inline">
+                      Arrow Color:
+                    </span>
+                    <div className="flex items-center gap-1 p-1 bg-[#0A0D0C] rounded-lg border border-[#29312E]">
+                      {STRATEGY_COLOR_PALETTE.slice(0, 8).map((c) => (
+                        <button
+                          key={c.value}
+                          type="button"
+                          onClick={() => setActiveColor(c.value)}
+                          className={`w-4 h-4 rounded-full transition-transform cursor-pointer flex items-center justify-center ${
+                            activeColor.toLowerCase() === c.value.toLowerCase()
+                              ? 'scale-125 ring-2 ring-white shadow-xs'
+                              : 'hover:scale-110 opacity-75 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: c.value }}
+                          title={`${c.label} (${c.value})`}
+                        >
+                          {activeColor.toLowerCase() === c.value.toLowerCase() && (
+                            <Check className="w-2 h-2 text-white stroke-[3]" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 

@@ -584,31 +584,49 @@ export async function getTBAStatus(): Promise<{ hasKey: boolean; eventKey: strin
  */
 export function getTBAAvatarUrl(teamNumber: string | number, year: number = 2026): string {
   const num = String(teamNumber).replace(/\D/g, '');
+  if (num === '7503') return '/radicubs-logo.png';
   return `https://www.thebluealliance.com/avatar/${year}/frc${num}.png`;
 }
 
 /**
- * Fetches base64 avatar or avatar URL from TBA API proxy
+ * Fetches base64 avatar or avatar URL from TBA API proxy or direct CDN
  */
 export async function fetchTeamAvatar(teamNumber: string | number): Promise<string | null> {
   const num = String(teamNumber).replace(/\D/g, '');
   if (!num) return null;
+  if (num === '7503') return '/radicubs-logo.png';
+
+  // Check sessionStorage cache first
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = sessionStorage.getItem(`frc_avatar_${num}`);
+      if (cached) return cached;
+    } catch {}
+  }
+
+  // Try backend proxy endpoint first
   try {
     const res = await fetch(`/api/tba/team/frc${num}/avatar`);
     if (res.ok) {
       const data = await res.json();
       if (data?.avatar) {
+        try {
+          sessionStorage.setItem(`frc_avatar_${num}`, data.avatar);
+        } catch {}
         return data.avatar;
       }
     }
   } catch (e) {
-    console.warn('Failed to fetch team avatar:', e);
+    // Backend fetch failed, proceed to direct CDN URL
   }
-  return null;
+
+  // Direct CDN candidate fallback
+  const cdnCandidate = `https://www.thebluealliance.com/avatar/2026/frc${num}.png`;
+  return cdnCandidate;
 }
 
 /**
- * Prefetches all avatars for teams at an event
+ * Prefetches all avatars for teams at an event and caches them in session storage
  */
 export async function fetchEventAvatars(eventKey: string): Promise<Record<string, string | null>> {
   const cleanKey = eventKey.toLowerCase().trim();
@@ -618,6 +636,17 @@ export async function fetchEventAvatars(eventKey: string): Promise<Record<string
     if (res.ok) {
       const data = await res.json();
       if (data?.avatars) {
+        if (typeof window !== 'undefined') {
+          Object.entries(data.avatars).forEach(([teamNum, avatarUrl]) => {
+            if (avatarUrl && typeof avatarUrl === 'string') {
+              try {
+                const clean = teamNum.replace(/\D/g, '');
+                sessionStorage.setItem(`frc_avatar_${clean}`, avatarUrl);
+                window.dispatchEvent(new CustomEvent('frc-avatar-updated', { detail: { teamNumber: clean, avatar: avatarUrl } }));
+              } catch {}
+            }
+          });
+        }
         return data.avatars;
       }
     }

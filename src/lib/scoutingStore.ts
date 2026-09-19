@@ -13,7 +13,7 @@ import {
   where,
   writeBatch
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, sanitizeForFirestore } from './firebase';
 import { 
   ScoutingRecord, 
   MatchScoutingState, 
@@ -271,10 +271,10 @@ export async function submitScoutingData(
 
   // 1. Submit directly to Firestore
   try {
-    const docRef = await addDoc(collection(db, SCOUTING_COLLECTION), {
+    const docRef = await addDoc(collection(db, SCOUTING_COLLECTION), sanitizeForFirestore({
       ...record,
       created_at_server: serverTimestamp()
-    });
+    }));
     record.id = docRef.id;
   } catch (err) {
     console.error('Firestore submission error:', err);
@@ -604,7 +604,7 @@ export async function saveEventPickLists(
     updated_by: userEmail
   };
 
-  await setDoc(docRef, dataToSave, { merge: true });
+  await setDoc(docRef, sanitizeForFirestore(dataToSave), { merge: true });
 }
 
 // -------------------------------------------------------------
@@ -679,7 +679,7 @@ export async function saveScoutAssignment(assignment: Omit<ScoutAssignment, 'id'
   };
 
   try {
-    await setDoc(docRef, data, { merge: true });
+    await setDoc(docRef, sanitizeForFirestore(data), { merge: true });
   } catch (err) {
     console.warn('Could not save assignment to cloud, saving locally:', err);
   }

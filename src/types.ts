@@ -628,6 +628,7 @@ export interface PlacedRobotToken {
   y: number;
   rotation?: number;
   phase: StrategyPhase;
+  color?: string;
 }
 
 export interface StrategyAnnotation {

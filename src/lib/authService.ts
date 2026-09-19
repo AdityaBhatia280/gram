@@ -14,7 +14,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from 'firebase/firestore';
-import { auth, googleProvider, db } from './firebase';
+import { auth, googleProvider, db, sanitizeForFirestore } from './firebase';
 import { AppUser, SUPER_ADMIN_EMAIL, UserRole, UserStatus } from '../types';
 
 const USERS_COLLECTION = 'users_permissions_2026';
@@ -22,9 +22,16 @@ const USERS_COLLECTION = 'users_permissions_2026';
 /**
  * Sign in with Google Popup
  */
-export async function signInWithGoogle(): Promise<FirebaseUser> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+export async function signInWithGoogle(): Promise<FirebaseUser | null> {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (err: any) {
+    if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /**
@@ -32,19 +39,6 @@ export async function signInWithGoogle(): Promise<FirebaseUser> {
  */
 export async function logOut(): Promise<void> {
   await signOut(auth);
-}
-
-/**
- * Utility to strip undefined properties before sending payloads to Firestore
- */
-function cleanFirestoreData<T extends Record<string, any>>(obj: T): Partial<T> {
-  const clean: any = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) {
-      clean[key] = value;
-    }
-  }
-  return clean;
 }
 
 /**
@@ -80,7 +74,7 @@ export async function syncUserProfile(firebaseUser: FirebaseUser): Promise<AppUs
           : {})
       };
 
-      await setDoc(userRef, cleanFirestoreData(newUser));
+      await setDoc(userRef, sanitizeForFirestore(newUser));
       return newUser;
     } else {
       const data = snap.data() as AppUser;
@@ -104,7 +98,7 @@ export async function syncUserProfile(firebaseUser: FirebaseUser): Promise<AppUs
         updates.canViewPickList = true;
       }
 
-      const sanitizedUpdates = cleanFirestoreData(updates);
+      const sanitizedUpdates = sanitizeForFirestore(updates);
       if (Object.keys(sanitizedUpdates).length > 0) {
         await updateDoc(userRef, sanitizedUpdates);
       }
