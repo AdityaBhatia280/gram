@@ -355,19 +355,21 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
               let sourceLabel = 'Match 13';
 
               if (m13) {
-                const rProb = m13.red_win_prob ?? m13.pred?.red_win_prob ?? (m13.winner === 'red' ? (m13.win_prob ?? 0.5) : 1 - (m13.win_prob ?? 0.5));
-                const bProb = m13.blue_win_prob ?? m13.pred?.blue_win_prob ?? (1 - rProb);
-                isRedWin = (m13.winner ?? m13.pred?.winner) === 'red' || rProb >= bProb;
+                const m13Any = m13 as any;
+                const rProb = m13Any.red_win_prob ?? m13Any.pred?.red_win_prob ?? (m13Any.winner === 'red' ? (m13Any.win_prob ?? 0.5) : 1 - (m13Any.win_prob ?? 0.5));
+                const bProb = m13Any.blue_win_prob ?? m13Any.pred?.blue_win_prob ?? (1 - rProb);
+                isRedWin = (m13Any.winner ?? m13Any.pred?.winner) === 'red' || rProb >= bProb;
                 winProb = Math.round((isRedWin ? rProb : bProb) * 100);
-                redScore = m13.red_score_pred ?? m13.pred?.red_score ?? 0;
-                blueScore = m13.blue_score_pred ?? m13.pred?.blue_score ?? 0;
+                redScore = m13Any.red_score_pred ?? m13Any.pred?.red_score ?? m13Any.pred?.redScore ?? 0;
+                blueScore = m13Any.blue_score_pred ?? m13Any.pred?.blue_score ?? m13Any.pred?.blueScore ?? 0;
                 sourceLabel = 'Match 13';
               } else if (sb?.pred) {
-                isRedWin = sb.pred.winner === 'red';
-                winProb = Math.round(((isRedWin ? sb.pred.red_win_prob : sb.pred.blue_win_prob) || 0.5) * 100);
-                redScore = sb.pred.red_score ?? 0;
-                blueScore = sb.pred.blue_score ?? 0;
-                sourceLabel = 'EPA Pred';
+                const sbPred = sb.pred as any;
+                isRedWin = sbPred.winner === 'red';
+                winProb = Math.round(((isRedWin ? sbPred.red_win_prob : sbPred.blue_win_prob) || 0.5) * 100);
+                redScore = sbPred.red_score ?? sbPred.redScore ?? 0;
+                blueScore = sbPred.blue_score ?? sbPred.blueScore ?? 0;
+                sourceLabel = 'Match 13';
               }
 
               return (
@@ -407,19 +409,21 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         let predSource = 'Match 13';
 
         if (m13Match) {
-          const rProb = m13Match.red_win_prob ?? m13Match.pred?.red_win_prob ?? (m13Match.winner === 'red' ? (m13Match.win_prob ?? 0.5) : 1 - (m13Match.win_prob ?? 0.5));
-          const bProb = m13Match.blue_win_prob ?? m13Match.pred?.blue_win_prob ?? (1 - rProb);
+          const m13Any = m13Match as any;
+          const rProb = m13Any.red_win_prob ?? m13Any.pred?.red_win_prob ?? (m13Any.winner === 'red' ? (m13Any.win_prob ?? 0.5) : 1 - (m13Any.win_prob ?? 0.5));
+          const bProb = m13Any.blue_win_prob ?? m13Any.pred?.blue_win_prob ?? (1 - rProb);
           myProb = Math.round((isRed ? rProb : bProb) * 100);
-          const rScore = m13Match.red_score_pred ?? m13Match.pred?.red_score;
-          const bScore = m13Match.blue_score_pred ?? m13Match.pred?.blue_score;
+          const rScore = m13Any.red_score_pred ?? m13Any.pred?.red_score ?? m13Any.pred?.redScore;
+          const bScore = m13Any.blue_score_pred ?? m13Any.pred?.blue_score ?? m13Any.pred?.blueScore;
           if (rScore != null && bScore != null) {
-            projText = `Proj: ${rScore.toFixed(0)} - ${bScore.toFixed(0)}`;
+            projText = `Proj: ${Number(rScore).toFixed(0)} - ${Number(bScore).toFixed(0)}`;
           }
           predSource = 'Match 13';
         } else if (sbMatch?.pred) {
-          myProb = Math.round((isRed ? (sbMatch.pred.red_win_prob || 0.5) : (sbMatch.pred.blue_win_prob || 0.5)) * 100);
-          projText = `Proj: ${sbMatch.pred.red_score?.toFixed(0)} - ${sbMatch.pred.blue_score?.toFixed(0)}`;
-          predSource = 'EPA';
+          const sbPred = sbMatch.pred as any;
+          myProb = Math.round((isRed ? (sbPred.red_win_prob || 0.5) : (sbPred.blue_win_prob || 0.5)) * 100);
+          projText = `Proj: ${(sbPred.red_score ?? sbPred.redScore)?.toFixed(0) || 0} - ${(sbPred.blue_score ?? sbPred.blueScore)?.toFixed(0) || 0}`;
+          predSource = 'Match 13';
         }
 
         return (
@@ -510,7 +514,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
               {!isFeatureDisabled && (ourStats?.match13_xp != null || ourStats?.statbotics_epa != null) ? (
                 <span>xP: <strong className="text-emerald-700 dark:text-emerald-400">{(ourStats.match13_xp ?? ourStats.statbotics_epa)?.toFixed(1)}</strong></span>
               ) : (
-                <span>RPs: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamStatus?.qual?.ranking?.extra_stats?.[0] ?? '—'}</strong></span>
+                <span>RPs: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{(teamStatus?.qual?.ranking as any)?.extra_stats?.[0] ?? '—'}</strong></span>
               )}
             </div>
           </div>

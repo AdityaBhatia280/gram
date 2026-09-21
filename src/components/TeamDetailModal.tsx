@@ -167,7 +167,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <div className="p-2.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
                   <span className="text-emerald-800 dark:text-emerald-400 block text-[10px] font-mono uppercase font-semibold">Total xP</span>
                   <span className="text-lg font-bold font-mono text-emerald-900 dark:text-emerald-200">
-                    {xpTotal != null ? xpTotal.toFixed(1) : '—'}
+                    {xpTotal != null && !isNaN(Number(xpTotal)) ? Number(xpTotal).toFixed(1) : '—'}
                   </span>
                   <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block mt-0.5 font-mono">
                     {team.match13_sim_rank != null 
@@ -181,7 +181,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
                   <span className="text-[#68736D] block text-[10px] font-mono uppercase">Auto xP</span>
                   <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
-                    {xpAuto != null ? xpAuto.toFixed(1) : '—'}
+                    {xpAuto != null && !isNaN(Number(xpAuto)) ? Number(xpAuto).toFixed(1) : '—'}
                   </span>
                   <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">autonomous pts</span>
                 </div>
@@ -189,7 +189,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
                   <span className="text-[#68736D] block text-[10px] font-mono uppercase">Teleop xP</span>
                   <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
-                    {xpTele != null ? xpTele.toFixed(1) : '—'}
+                    {xpTele != null && !isNaN(Number(xpTele)) ? Number(xpTele).toFixed(1) : '—'}
                   </span>
                   <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">driver-controlled pts</span>
                 </div>
@@ -197,7 +197,7 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                 <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
                   <span className="text-[#68736D] block text-[10px] font-mono uppercase">Endgame xP</span>
                   <span className="text-lg font-semibold font-mono text-[#1F2522] dark:text-[#E7ECE9]">
-                    {xpEnd != null ? xpEnd.toFixed(1) : '—'}
+                    {xpEnd != null && !isNaN(Number(xpEnd)) ? Number(xpEnd).toFixed(1) : '—'}
                   </span>
                   <span className="text-[10px] text-[#68736D] block mt-0.5 font-mono">climb / park pts</span>
                 </div>
@@ -299,11 +299,11 @@ export const TeamDetailModal: React.FC<TeamDetailModalProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#68736D]">
-                      <span>Move: <strong className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">{rec.did_move || (rec.auto_moved ? 'YES' : 'NO')}</strong></span>
+                      <span>Move: <strong className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">{(rec as any).did_move || (rec.auto_moved ? 'YES' : 'NO')}</strong></span>
                       <span>•</span>
                       <span>Breakdown: <strong className={`font-mono font-medium ${
-                        (rec.did_break === 'YES' || rec.is_disabled) ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'
-                      }`}>{rec.did_break || (rec.is_disabled ? 'YES' : 'NO')}</strong></span>
+                        ((rec as any).did_break === 'YES' || (rec as any).did_break === true || rec.is_disabled) ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'
+                      }`}>{(rec as any).did_break != null ? String((rec as any).did_break) : (rec.is_disabled ? 'YES' : 'NO')}</strong></span>
                     </div>
 
                     {rec.comments && (

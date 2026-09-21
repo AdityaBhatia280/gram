@@ -42,7 +42,7 @@ export function getClientMatch13Key(): string {
  */
 export function setClientMatch13Key(key: string): void {
   if (typeof window === 'undefined') return;
-  const clean = key.trim().replace(/^Bearer\s+/i, '');
+  const clean = key.trim().replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
   try {
     if (clean) {
       localStorage.setItem(CLIENT_MATCH13_KEY_STORAGE, clean);
@@ -302,8 +302,12 @@ export function getMatch13TeamMap(
   if (!teams || !Array.isArray(teams)) return map;
 
   for (const t of teams) {
-    if (t && t.teamNumber != null) {
-      map[String(t.teamNumber)] = t;
+    if (!t) continue;
+    const num = t.teamNumber ?? (t as any).team_number ?? (t as any).team;
+    if (num != null) {
+      const cleanNum = String(num).replace('frc', '');
+      map[cleanNum] = t;
+      map[`frc${cleanNum}`] = t;
     }
   }
   return map;

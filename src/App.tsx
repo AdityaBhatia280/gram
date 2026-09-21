@@ -582,12 +582,13 @@ export default function App() {
 
       // Match 13 Advanced Analytics (xP, Auto xP, Teleop xP, Endgame xP)
       const m13 = !match13Disabled ? match13TeamMap[t.team_number] : undefined;
-      let m13Xp = m13?.xp?.total_points?.mean ?? m13?.xp?.breakdown?.total_points;
-      let m13Auto = m13?.xp?.breakdown?.auto_points;
-      let m13Teleop = m13?.xp?.breakdown?.teleop_points;
-      let m13Endgame = m13?.xp?.breakdown?.endgame_points;
-      let m13Rank = m13?.record?.qual?.rank;
-      let m13Winrate = m13?.record?.qual?.winrate;
+      const rawXp = m13?.xpMean ?? m13?.xpEnd ?? (m13 as any)?.xp ?? (m13 as any)?.xp?.total_points?.mean;
+      let m13Xp: number | undefined = rawXp != null && !isNaN(Number(rawXp)) ? Number(rawXp) : undefined;
+      let m13Auto: number | undefined = m13?.xAuto != null && !isNaN(Number(m13.xAuto)) ? Number(m13.xAuto) : ((m13 as any)?.xp?.breakdown?.auto_points != null ? Number((m13 as any)?.xp?.breakdown?.auto_points) : undefined);
+      let m13Teleop: number | undefined = m13?.xTele != null && !isNaN(Number(m13.xTele)) ? Number(m13.xTele) : ((m13 as any)?.xp?.breakdown?.teleop_points != null ? Number((m13 as any)?.xp?.breakdown?.teleop_points) : undefined);
+      let m13Endgame: number | undefined = m13?.xEnd != null && !isNaN(Number(m13.xEnd)) ? Number(m13.xEnd) : ((m13 as any)?.xp?.breakdown?.endgame_points != null ? Number((m13 as any)?.xp?.breakdown?.endgame_points) : undefined);
+      let m13Rank = (m13 as any)?.rank ?? (m13 as any)?.record?.qual?.rank;
+      let m13Winrate = (m13 as any)?.winrate ?? (m13 as any)?.record?.qual?.winrate;
       let m13Source: 'live' | 'opr' | 'archive' | 'scouted' | undefined = undefined;
 
       if (!match13Disabled) {

@@ -515,11 +515,11 @@ export const AlliancePickLists: React.FC<AlliancePickListsProps> = ({
                           </>
                         ) : null}
 
-                        {teamStats?.statbotics_epa != null ? (
+                        {(teamStats?.match13_xp ?? teamStats?.statbotics_epa) != null ? (
                           <>
                             <span>•</span>
                             <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                              {teamStats.statbotics_epa.toFixed(1)} EPA
+                              {((teamStats.match13_xp ?? teamStats.statbotics_epa) as number).toFixed(1)} xP
                             </span>
                           </>
                         ) : null}

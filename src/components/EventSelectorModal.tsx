@@ -28,7 +28,7 @@ import {
 } from '../lib/tbaApi';
 import { getActiveHomeTeam } from '../lib/scoutingStore';
 import { sortEventsByDateDesc, setGlobalActiveEvent } from '../lib/globalEventService';
-import { getClientMatch13Key, setClientMatch13Key } from '../lib/match13Api';
+import { getClientMatch13Key, setClientMatch13Key, testMatch13Ping } from '../lib/match13Api';
 
 interface EventSelectorModalProps {
   isOpen: boolean;
@@ -72,6 +72,8 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const [match13KeyInput, setMatch13KeyInput] = useState<string>(() => getClientMatch13Key());
   const [savedKeyMsg, setSavedKeyMsg] = useState<string | null>(null);
   const [savedMatch13KeyMsg, setSavedMatch13KeyMsg] = useState<string | null>(null);
+  const [isTestingMatch13, setIsTestingMatch13] = useState<boolean>(false);
+  const [match13TestResult, setMatch13TestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [permissionNotice, setPermissionNotice] = useState<string | null>(null);
 
   const handleSaveClientKey = (e: React.FormEvent) => {
@@ -86,7 +88,31 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     e.preventDefault();
     setClientMatch13Key(match13KeyInput);
     setSavedMatch13KeyMsg(match13KeyInput.trim() ? 'Match 13 Authorization Key applied!' : 'Match 13 key cleared. Using server default.');
+    setMatch13TestResult(null);
     setTimeout(() => setSavedMatch13KeyMsg(null), 3000);
+  };
+
+  const handleTestMatch13Key = async () => {
+    setIsTestingMatch13(true);
+    setMatch13TestResult(null);
+    try {
+      const targetEvent = activeKey || activeEventKey || '2026txirv';
+      const res = await testMatch13Ping(targetEvent, match13KeyInput);
+      setMatch13TestResult({
+        success: res.success,
+        message: res.message
+      });
+      if (res.success && match13KeyInput.trim()) {
+        setClientMatch13Key(match13KeyInput);
+      }
+    } catch (err: any) {
+      setMatch13TestResult({
+        success: false,
+        message: `Connection failed: ${err?.message || err}`
+      });
+    } finally {
+      setIsTestingMatch13(false);
+    }
   };
 
   useEffect(() => {
@@ -442,19 +468,30 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                   <div className="text-[11px] text-[#68736D]">
                     Enter your Match 13 Bearer / Authorization key to power team Expected Points (xP), telemetry breakdowns, and simulation win probabilities. Leave blank to default to server configuration.
                   </div>
-                  <form onSubmit={handleSaveMatch13Key} className="flex gap-1.5">
+                  <form onSubmit={handleSaveMatch13Key} className="flex gap-1.5 flex-wrap sm:flex-nowrap">
                     <input
                       type="password"
                       value={match13KeyInput}
-                      onChange={(e) => setMatch13KeyInput(e.target.value)}
+                      onChange={(e) => {
+                        setMatch13KeyInput(e.target.value);
+                        setMatch13TestResult(null);
+                      }}
                       placeholder="Paste Match 13 Authorization key..."
-                      className="flex-1 px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
+                      className="flex-1 min-w-[180px] px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
                     />
                     <button
                       type="submit"
-                      className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
+                      className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer shrink-0"
                     >
                       Save
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isTestingMatch13}
+                      onClick={handleTestMatch13Key}
+                      className="px-2.5 py-1 rounded border border-[#174A3A]/30 text-[#174A3A] dark:text-emerald-400 hover:bg-[#174A3A]/10 text-xs font-medium transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      {isTestingMatch13 ? 'Testing...' : 'Test Connection'}
                     </button>
                     {match13KeyInput && (
                       <button
@@ -462,10 +499,11 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                         onClick={() => {
                           setMatch13KeyInput('');
                           setClientMatch13Key('');
+                          setMatch13TestResult(null);
                           setSavedMatch13KeyMsg('Match 13 key removed. Using server configuration.');
                           setTimeout(() => setSavedMatch13KeyMsg(null), 3000);
                         }}
-                        className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 dark:hover:bg-[#2A332F] cursor-pointer"
+                        className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 dark:hover:bg-[#2A332F] cursor-pointer shrink-0"
                       >
                         Clear
                       </button>
@@ -474,6 +512,16 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                   {savedMatch13KeyMsg && (
                     <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
                       ✓ {savedMatch13KeyMsg}
+                    </div>
+                  )}
+                  {match13TestResult && (
+                    <div className={`p-2 rounded text-[11px] leading-tight font-medium ${
+                      match13TestResult.success 
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50' 
+                        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50'
+                    }`}>
+                      {match13TestResult.success ? '✓ ' : '✕ '}
+                      {match13TestResult.message}
                     </div>
                   )}
                 </div>

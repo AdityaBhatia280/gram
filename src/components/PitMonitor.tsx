@@ -417,18 +417,20 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     let label = 'Match 13';
 
                     if (m13) {
-                      const rProb = m13.red_win_prob ?? m13.pred?.red_win_prob ?? (m13.winner === 'red' ? (m13.win_prob ?? 0.5) : 1 - (m13.win_prob ?? 0.5));
-                      const bProb = m13.blue_win_prob ?? m13.pred?.blue_win_prob ?? (1 - rProb);
-                      isRed = (m13.winner ?? m13.pred?.winner) === 'red' || rProb >= bProb;
+                      const m13Any = m13 as any;
+                      const rProb = m13Any.red_win_prob ?? m13Any.pred?.red_win_prob ?? (m13Any.winner === 'red' ? (m13Any.win_prob ?? 0.5) : 1 - (m13Any.win_prob ?? 0.5));
+                      const bProb = m13Any.blue_win_prob ?? m13Any.pred?.blue_win_prob ?? (1 - rProb);
+                      isRed = (m13Any.winner ?? m13Any.pred?.winner) === 'red' || rProb >= bProb;
                       prob = Math.round((isRed ? rProb : bProb) * 100);
-                      rScore = m13.red_score_pred ?? m13.pred?.red_score ?? 0;
-                      bScore = m13.blue_score_pred ?? m13.pred?.blue_score ?? 0;
+                      rScore = m13Any.red_score_pred ?? m13Any.pred?.red_score ?? m13Any.pred?.redScore ?? 0;
+                      bScore = m13Any.blue_score_pred ?? m13Any.pred?.blue_score ?? m13Any.pred?.blueScore ?? 0;
                       label = 'Match 13';
                     } else if (sb?.pred) {
-                      isRed = sb.pred.winner === 'red';
-                      prob = Math.round(((isRed ? sb.pred.red_win_prob : sb.pred.blue_win_prob) || 0.5) * 100);
-                      rScore = sb.pred.red_score ?? 0;
-                      bScore = sb.pred.blue_score ?? 0;
+                      const sbPred = sb.pred as any;
+                      isRed = sbPred.winner === 'red';
+                      prob = Math.round(((isRed ? sbPred.red_win_prob : sbPred.blue_win_prob) || 0.5) * 100);
+                      rScore = sbPred.red_score ?? sbPred.redScore ?? 0;
+                      bScore = sbPred.blue_score ?? sbPred.blueScore ?? 0;
                       label = 'Pred';
                     }
 

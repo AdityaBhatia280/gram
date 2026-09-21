@@ -41,7 +41,7 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
   const totalOpponentAutoPoints = opposingStations.reduce((acc, s) => acc + (s.xp_auto ?? s.epa_auto ?? 0), 0);
   const totalOpponentTeleopPoints = opposingStations.reduce((acc, s) => acc + (s.xp_teleop ?? s.epa_teleop ?? 0), 0);
   const totalOpponentEndgamePoints = opposingStations.reduce((acc, s) => acc + (s.xp_endgame ?? s.epa_endgame ?? 0), 0);
-  const metricLabel = opposingStations.some(s => s.xp_total != null) ? 'xP' : 'EPA';
+  const metricLabel = 'xP';
 
   // Helper to resolve official TBA team info & real scouting description (no fabricated filler)
   const getTeamInfo = (station: DriverStationInfo) => {
@@ -53,14 +53,14 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
     const fullName = tba?.name || station.name || displayName;
 
     // Real scouting comments / description (strictly N/A if no data, never fabricated)
-    const rawComments = scouted?.scouting_data
-      ?.map(s => s.comments?.trim())
+    const rawComments = (scouted?.scouting_data || scouted?.records)
+      ?.map((s: any) => s.comments?.trim())
       ?.filter(Boolean)
       ?.join('; ');
     
     const description = rawComments && rawComments.length > 0
       ? rawComments
-      : (scouted?.stats?.playstyle_summary ? `Playstyle: ${scouted.stats.playstyle_summary}` : 'N/A');
+      : (scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary ? `Playstyle: ${scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary}` : 'N/A');
 
     const points = (station.xp_total ?? station.epa_total) || 0;
     const autoPoints = (station.xp_auto ?? station.epa_auto) || 0;
@@ -89,7 +89,7 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
       isPrimaryThreat,
       roleTag,
       roleColor,
-      playstyle: scouted?.stats?.playstyle_summary || 'N/A'
+      playstyle: scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary || 'N/A'
     };
   };
 
@@ -154,7 +154,7 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
                     <Zap className="w-3 h-3 text-amber-600" />
-                    <span>{pts != null ? `${pts.toFixed(1)} ${station.xp_total != null ? 'xP' : 'EPA'}` : 'N/A'}</span>
+                    <span>{pts != null ? `${pts.toFixed(1)} xP` : 'N/A'}</span>
                   </div>
                 </div>
               </div>
@@ -179,9 +179,9 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
 
               {/* Stats Breakdown Strip */}
               <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-[11px] text-[#68736D]">
-                <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{station.epa_auto ? `${station.epa_auto.toFixed(1)}` : '0'}</strong></span>
-                <span>Teleop: <strong className="text-sky-700 dark:text-sky-400 font-bold">{station.epa_teleop ? `${station.epa_teleop.toFixed(1)}` : '0'}</strong></span>
-                <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{station.epa_endgame ? `${station.epa_endgame.toFixed(1)}` : '0'}</strong></span>
+                <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{(station.xp_auto ?? station.epa_auto) ? `${(station.xp_auto ?? station.epa_auto)!.toFixed(1)}` : '0'}</strong></span>
+                <span>Teleop: <strong className="text-sky-700 dark:text-sky-400 font-bold">{(station.xp_teleop ?? station.epa_teleop) ? `${(station.xp_teleop ?? station.epa_teleop)!.toFixed(1)}` : '0'}</strong></span>
+                <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{(station.xp_endgame ?? station.epa_endgame) ? `${(station.xp_endgame ?? station.epa_endgame)!.toFixed(1)}` : '0'}</strong></span>
               </div>
 
               {/* View Details / Hide Details Toggle */}

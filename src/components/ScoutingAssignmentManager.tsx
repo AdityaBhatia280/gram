@@ -1036,7 +1036,9 @@ export const ScoutingAssignmentManager: React.FC<ScoutingAssignmentManagerProps>
                             </span>
                             <span>• Team #{item.team_number}</span>
                             {item.is_locked && (
-                              <Lock className="w-2.5 h-2.5 text-amber-500" title="Locked preference" />
+                              <span title="Locked preference">
+                                <Lock className="w-2.5 h-2.5 text-amber-500" />
+                              </span>
                             )}
                           </div>
                           {item.alliance_station && (
@@ -1081,7 +1083,9 @@ export const ScoutingAssignmentManager: React.FC<ScoutingAssignmentManagerProps>
                           <div className="flex items-center gap-1.5 truncate">
                             <span className="font-semibold truncate">{item.user_name}</span>
                             {item.is_locked && (
-                              <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" title="Locked preference" />
+                              <span title="Locked preference">
+                                <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                              </span>
                             )}
                           </div>
                           <span className="font-mono text-[10px] text-[#68736D] shrink-0">

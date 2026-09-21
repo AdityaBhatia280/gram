@@ -78,6 +78,7 @@ export interface MatchScoutingState {
   is_disabled: boolean; // Boolean flag for breakdown/damage
   breakdown_status?: 'none' | 'partial' | 'dead'; // 'none' = ran smoothly, 'partial' = mechanism broke / impaired, 'dead' = completely stopped
   comments: string;
+  scouter_name?: string;
 }
 
 export const initialMatchState: MatchScoutingState = {
@@ -125,6 +126,8 @@ export interface ScoutingRecord extends MatchScoutingState {
   alliance_station?: string; // e.g. "Red 1", "Blue 2"
   alliance_color?: 'red' | 'blue';
   synced_to_cloud?: boolean;
+  did_move?: boolean;
+  did_break?: boolean;
 }
 
 export function calculateOverallRating(state: MatchScoutingState): number {
@@ -363,6 +366,10 @@ export interface TeamAggregatedStats {
   dominant_archetype?: RobotArchetype;
   is_bump_only?: boolean;
   no_defense_matches_count?: number;
+  feed_rate?: number;
+  avg_fuel_scored?: number;
+  stats?: any;
+  scouting_data?: any;
 }
 
 export type UserRole = 'captain' | 'admin' | 'strategist' | 'viewer' | 'pit' | 'scouter' | 'pending';
@@ -400,6 +407,7 @@ export interface RolePermissionConfig {
   canEditStrategyBoard: boolean;
   canAccessPickList: boolean;
   canEditPickList: boolean;
+  canManagePickList?: boolean;
   canManagePermissions: boolean;
   badgeLabel: string;
   missionDescription: string;

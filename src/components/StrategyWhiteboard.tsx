@@ -408,60 +408,68 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
       const newOurStations: DriverStationInfo[] = ourKeys.map((key, idx) => {
         const teamNum = key.replace('frc', '');
         const scouted = teamsData?.find(t => t.team_number === teamNum);
-        const m13Team = !match13Disabled ? match13Data?.teams?.find(te => te.team.toString() === teamNum) : undefined;
-        const epaData = !statboticsDisabled ? statboticsData?.teamEvents?.find(te => te.team.toString() === teamNum) : undefined;
+        const m13Team = !match13Disabled 
+          ? match13Data?.teams?.find(te => String(te.teamNumber ?? (te as any).team_number ?? (te as any).team ?? '') === teamNum) 
+          : undefined;
+        const epaData = !statboticsDisabled 
+          ? statboticsData?.teamEvents?.find(te => String((te as any).team ?? (te as any).team_number ?? '') === teamNum) 
+          : undefined;
         const tbaInfo = tbaTeams?.find(t => String(t.team_number) === teamNum || t.key === `frc${teamNum}`);
 
-        const xpTotal = m13Team?.xp?.total_points?.mean ?? scouted?.match13_xp ?? undefined;
-        const xpAuto = m13Team?.xp?.breakdown?.auto_points ?? scouted?.match13_auto_xp ?? undefined;
-        const xpTele = m13Team?.xp?.breakdown?.teleop_points ?? scouted?.match13_teleop_xp ?? undefined;
-        const xpEnd = m13Team?.xp?.breakdown?.endgame_points ?? scouted?.match13_endgame_xp ?? undefined;
+        const xpTotal = m13Team?.xpMean ?? m13Team?.xpEnd ?? (m13Team as any)?.xp ?? (m13Team as any)?.xp?.total_points?.mean ?? scouted?.match13_xp ?? undefined;
+        const xpAuto = m13Team?.xAuto ?? (m13Team as any)?.xp?.breakdown?.auto_points ?? scouted?.match13_auto_xp ?? undefined;
+        const xpTele = m13Team?.xTele ?? (m13Team as any)?.xp?.breakdown?.teleop_points ?? scouted?.match13_teleop_xp ?? undefined;
+        const xpEnd = m13Team?.xEnd ?? (m13Team as any)?.xp?.breakdown?.endgame_points ?? scouted?.match13_endgame_xp ?? undefined;
 
         return {
           station: `DS${idx + 1}` as any,
           team_number: teamNum,
-          nickname: tbaInfo?.nickname || m13Team?.team_name || epaData?.team_name || (teamNum === '7503' ? 'Radicubs' : `Team ${teamNum}`),
-          name: tbaInfo?.name || tbaInfo?.nickname || m13Team?.team_name || epaData?.team_name || `Team ${teamNum}`,
+          nickname: tbaInfo?.nickname || (m13Team as any)?.team_name || epaData?.team_name || (teamNum === '7503' ? 'Radicubs' : `Team ${teamNum}`),
+          name: tbaInfo?.name || tbaInfo?.nickname || (m13Team as any)?.team_name || epaData?.team_name || `Team ${teamNum}`,
           color: colors[idx] || '#ef4444',
-          epa_total: epaData?.epa?.total_points?.mean ?? scouted?.stats?.avg_overall_rating ?? undefined,
+          epa_total: epaData?.epa?.total_points?.mean ?? scouted?.avg_overall_rating ?? (scouted as any)?.stats?.avg_overall_rating ?? undefined,
           epa_auto: epaData?.epa?.breakdown?.auto_points ?? undefined,
           epa_teleop: epaData?.epa?.breakdown?.teleop_points ?? undefined,
           epa_endgame: epaData?.epa?.breakdown?.endgame_points ?? undefined,
-          xp_total: xpTotal,
-          xp_auto: xpAuto,
-          xp_teleop: xpTele,
-          xp_endgame: xpEnd,
+          xp_total: xpTotal != null && !isNaN(Number(xpTotal)) ? Number(xpTotal) : undefined,
+          xp_auto: xpAuto != null && !isNaN(Number(xpAuto)) ? Number(xpAuto) : undefined,
+          xp_teleop: xpTele != null && !isNaN(Number(xpTele)) ? Number(xpTele) : undefined,
+          xp_endgame: xpEnd != null && !isNaN(Number(xpEnd)) ? Number(xpEnd) : undefined,
           xp_source: m13Team ? 'Match 13 API' : (scouted?.match13_xp ? 'Scouted / Cache' : undefined),
-          playstyle: scouted?.stats?.playstyle_summary ?? undefined
+          playstyle: scouted?.dominant_playstyle ?? (scouted as any)?.stats?.playstyle_summary ?? undefined
         };
       });
 
       const newOppStations: DriverStationInfo[] = oppKeys.map((key, idx) => {
         const teamNum = key.replace('frc', '');
         const scouted = teamsData?.find(t => t.team_number === teamNum);
-        const m13Team = !match13Disabled ? match13Data?.teams?.find(te => te.team.toString() === teamNum) : undefined;
-        const epaData = !statboticsDisabled ? statboticsData?.teamEvents?.find(te => te.team.toString() === teamNum) : undefined;
+        const m13Team = !match13Disabled 
+          ? match13Data?.teams?.find(te => String(te.teamNumber ?? (te as any).team_number ?? (te as any).team ?? '') === teamNum) 
+          : undefined;
+        const epaData = !statboticsDisabled 
+          ? statboticsData?.teamEvents?.find(te => String((te as any).team ?? (te as any).team_number ?? '') === teamNum) 
+          : undefined;
         const tbaInfo = tbaTeams?.find(t => String(t.team_number) === teamNum || t.key === `frc${teamNum}`);
 
-        const xpTotal = m13Team?.xp?.total_points?.mean ?? scouted?.match13_xp ?? undefined;
-        const xpAuto = m13Team?.xp?.breakdown?.auto_points ?? scouted?.match13_auto_xp ?? undefined;
-        const xpTele = m13Team?.xp?.breakdown?.teleop_points ?? scouted?.match13_teleop_xp ?? undefined;
-        const xpEnd = m13Team?.xp?.breakdown?.endgame_points ?? scouted?.match13_endgame_xp ?? undefined;
+        const xpTotal = m13Team?.xpMean ?? m13Team?.xpEnd ?? (m13Team as any)?.xp ?? (m13Team as any)?.xp?.total_points?.mean ?? scouted?.match13_xp ?? undefined;
+        const xpAuto = m13Team?.xAuto ?? (m13Team as any)?.xp?.breakdown?.auto_points ?? scouted?.match13_auto_xp ?? undefined;
+        const xpTele = m13Team?.xTele ?? (m13Team as any)?.xp?.breakdown?.teleop_points ?? scouted?.match13_teleop_xp ?? undefined;
+        const xpEnd = m13Team?.xEnd ?? (m13Team as any)?.xp?.breakdown?.endgame_points ?? scouted?.match13_endgame_xp ?? undefined;
 
         return {
           station: `DS${idx + 1}` as any,
           team_number: teamNum,
-          nickname: tbaInfo?.nickname || m13Team?.team_name || epaData?.team_name || `Team ${teamNum}`,
-          name: tbaInfo?.name || tbaInfo?.nickname || m13Team?.team_name || epaData?.team_name || `Team ${teamNum}`,
+          nickname: tbaInfo?.nickname || (m13Team as any)?.team_name || epaData?.team_name || `Team ${teamNum}`,
+          name: tbaInfo?.name || tbaInfo?.nickname || (m13Team as any)?.team_name || epaData?.team_name || `Team ${teamNum}`,
           color: oppColors[idx] || '#38bdf8',
-          epa_total: epaData?.epa?.total_points?.mean ?? scouted?.stats?.avg_overall_rating ?? undefined,
+          epa_total: epaData?.epa?.total_points?.mean ?? scouted?.avg_overall_rating ?? (scouted as any)?.stats?.avg_overall_rating ?? undefined,
           epa_auto: epaData?.epa?.breakdown?.auto_points ?? undefined,
           epa_teleop: epaData?.epa?.breakdown?.teleop_points ?? undefined,
           epa_endgame: epaData?.epa?.breakdown?.endgame_points ?? undefined,
-          xp_total: xpTotal,
-          xp_auto: xpAuto,
-          xp_teleop: xpTele,
-          xp_endgame: xpEnd,
+          xp_total: xpTotal != null && !isNaN(Number(xpTotal)) ? Number(xpTotal) : undefined,
+          xp_auto: xpAuto != null && !isNaN(Number(xpAuto)) ? Number(xpAuto) : undefined,
+          xp_teleop: xpTele != null && !isNaN(Number(xpTele)) ? Number(xpTele) : undefined,
+          xp_endgame: xpEnd != null && !isNaN(Number(xpEnd)) ? Number(xpEnd) : undefined,
           xp_source: m13Team ? 'Match 13 API' : (scouted?.match13_xp ? 'Scouted / Cache' : undefined)
         };
       });

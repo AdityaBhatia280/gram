@@ -351,18 +351,18 @@ function setMatch13Cached(key: string, data: any, ttlMs: number): void {
 function extractMatch13Key(req: express.Request): string | undefined {
   const custom = (req.headers['x-match13-auth-key'] || req.headers['x-match13-key']) as string | undefined;
   if (custom && custom.trim()) {
-    return custom.trim().replace(/^Bearer\s+/i, '');
+    return custom.trim().replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
   }
   const auth = req.headers['authorization'] as string | undefined;
   if (auth && auth.trim()) {
-    return auth.trim().replace(/^Bearer\s+/i, '');
+    return auth.trim().replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
   }
   return undefined;
 }
 
 async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{ data: any; status: number; error?: string }> {
   let apiKey = (clientKey || process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
-  apiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
+  apiKey = apiKey.replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
 
   if (!apiKey) {
     return { data: null, status: 500, error: 'MATCH13_API_KEY is not configured in server environment' };
@@ -386,15 +386,26 @@ async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{
     });
 
     if (res.status === 404) {
-      return { data: null, status: 404, error: 'Not found' };
+      return { data: null, status: 404, error: 'Event or resource not found on Match 13' };
     }
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      let errorMsg = `Match 13 API error HTTP ${res.status}: ${text}`;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed.detail) {
+          errorMsg = parsed.detail;
+        } else if (parsed.title) {
+          errorMsg = parsed.title;
+        } else if (parsed.message) {
+          errorMsg = parsed.message;
+        }
+      } catch {}
       return { 
         data: null, 
         status: res.status, 
-        error: `Match 13 API error HTTP ${res.status}: ${text}` 
+        error: errorMsg 
       };
     }
 
@@ -425,10 +436,33 @@ app.get('/api/match13/status', (req, res) => {
 app.get('/api/match13/test', async (req, res) => {
   const clientKey = extractMatch13Key(req);
   const eventKey = (req.query.eventKey as string || DEFAULT_EVENT_KEY).toLowerCase().trim();
-  const testRes = await fetchFromMatch13(`/v1/events/${eventKey}/teams`, clientKey);
+  
+  // Try querying the specified event
+  let testRes = await fetchFromMatch13(`/v1/events/${eventKey}/teams`, clientKey);
+
+  // If 404, the event might not exist yet in Match 13. Verify if the key works against a known archive event
+  if (testRes.status === 404) {
+    const archiveCheck = await fetchFromMatch13('/v1/events/2025casj/teams', clientKey);
+    if (archiveCheck.status === 200) {
+      return res.json({
+        status: 'ok',
+        message: `Match 13 Authorization key is VALID! Note: event "${eventKey}" is not published to Match 13 yet, but authentication is active.`,
+        teamsCount: 0,
+        eventKey
+      });
+    } else if (archiveCheck.status === 401 || archiveCheck.status === 403) {
+      return res.status(archiveCheck.status).json({
+        status: 'error',
+        message: archiveCheck.error || 'Match 13 rejected the Authorization key (Unauthorized).'
+      });
+    }
+  }
 
   if (testRes.status === 200 && testRes.data) {
-    const teamsCount = Array.isArray(testRes.data.teams) ? testRes.data.teams.length : 0;
+    const teamsList = Array.isArray(testRes.data.teams) 
+      ? testRes.data.teams 
+      : (Array.isArray(testRes.data) ? testRes.data : []);
+    const teamsCount = teamsList.length;
     return res.json({
       status: 'ok',
       message: `Match 13 Authorization verified! Retrieved ${teamsCount} teams for ${eventKey}.`,
@@ -467,16 +501,28 @@ app.get('/api/match13/event/:eventKey', async (req, res) => {
     let matches: any[] = [];
     let sim: any = null;
 
-    if (teamsRes.status === 'fulfilled' && teamsRes.value.data?.teams) {
-      teams = teamsRes.value.data.teams;
+    if (teamsRes.status === 'fulfilled' && teamsRes.value.data) {
+      if (Array.isArray(teamsRes.value.data.teams)) {
+        teams = teamsRes.value.data.teams;
+      } else if (Array.isArray(teamsRes.value.data)) {
+        teams = teamsRes.value.data;
+      }
     }
 
-    if (matchesRes.status === 'fulfilled' && matchesRes.value.data?.matches) {
-      matches = matchesRes.value.data.matches;
+    if (matchesRes.status === 'fulfilled' && matchesRes.value.data) {
+      if (Array.isArray(matchesRes.value.data.matches)) {
+        matches = matchesRes.value.data.matches;
+      } else if (Array.isArray(matchesRes.value.data)) {
+        matches = matchesRes.value.data;
+      }
     }
 
-    if (simRes.status === 'fulfilled' && simRes.value.data?.teams) {
-      sim = simRes.value.data;
+    if (simRes.status === 'fulfilled' && simRes.value.data) {
+      if (Array.isArray(simRes.value.data.teams)) {
+        sim = simRes.value.data;
+      } else if (Array.isArray(simRes.value.data)) {
+        sim = { eventKey, iterations: 1000, simmedAt: Date.now(), teams: simRes.value.data };
+      }
     }
 
     const payload = {

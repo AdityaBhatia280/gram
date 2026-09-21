@@ -296,15 +296,15 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               </span>
             </>
           )}
-          {!statboticsDisabled && (
+          {!isFeatureDisabled && (
             <>
               <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
               <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                <span className={`w-2 h-2 rounded-full shrink-0 ${isStatboticsOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+                <span className={`w-2 h-2 rounded-full shrink-0 ${isFeatureOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
                 <span className="text-[#68736D] dark:text-[#8B9892]">
-                  Statbotics EPA:{' '}
-                  <strong className={isStatboticsOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
-                    {isStatboticsOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
+                  Match 13 xP:{' '}
+                  <strong className={isFeatureOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
+                    {isFeatureOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
                   </strong>
                 </span>
               </div>
@@ -919,7 +919,10 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                           >
                             <div className="flex items-center gap-1">
                               <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
-                                {((team.match13_xp ?? team.statbotics_epa) as number).toFixed(1)}
+                                {(() => {
+                                  const val = team.match13_xp ?? team.statbotics_epa;
+                                  return val != null && !isNaN(Number(val)) ? Number(val).toFixed(1) : '—';
+                                })()}
                               </span>
                               {(team.match13_source ?? team.statbotics_source) && (team.match13_source ?? team.statbotics_source) !== 'live' && (
                                 <span className="text-[9px] uppercase px-1 py-0.2 rounded font-sans font-medium text-[#68736D] dark:text-[#8B9892] bg-[#E3E4DF]/60 dark:bg-[#29312E]">
@@ -929,7 +932,13 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                             </div>
                             {((team.match13_auto_xp ?? team.statbotics_auto_epa) != null || (team.match13_teleop_xp ?? team.statbotics_teleop_epa) != null) && (
                               <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] mt-0.5">
-                                A:{(team.match13_auto_xp ?? team.statbotics_auto_epa)?.toFixed(0) || 0} T:{(team.match13_teleop_xp ?? team.statbotics_teleop_epa)?.toFixed(0) || 0}
+                                A:{(() => {
+                                  const a = team.match13_auto_xp ?? team.statbotics_auto_epa;
+                                  return a != null && !isNaN(Number(a)) ? Number(a).toFixed(0) : 0;
+                                })()} T:{(() => {
+                                  const t = team.match13_teleop_xp ?? team.statbotics_teleop_epa;
+                                  return t != null && !isNaN(Number(t)) ? Number(t).toFixed(0) : 0;
+                                })()}
                               </span>
                             )}
                           </div>

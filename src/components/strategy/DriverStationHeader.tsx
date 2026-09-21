@@ -94,7 +94,7 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
   const totalAutoPoints = ourStations.reduce((acc, s) => acc + (s.xp_auto ?? s.epa_auto ?? 0), 0);
   const totalTeleopPoints = ourStations.reduce((acc, s) => acc + (s.xp_teleop ?? s.epa_teleop ?? 0), 0);
   const totalEndgamePoints = ourStations.reduce((acc, s) => acc + (s.xp_endgame ?? s.epa_endgame ?? 0), 0);
-  const metricLabel = ourStations.some(s => s.xp_total != null) ? 'xP' : 'EPA';
+  const metricLabel = 'xP';
 
   // Helper to resolve official TBA team info & description from scouting notes
   const getTeamInfo = (station: DriverStationInfo) => {
@@ -106,14 +106,14 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
     const fullName = tba?.name || station.name || displayName;
 
     // Real scouting comments / description (or N/A if none)
-    const rawComments = scouted?.scouting_data
-      ?.map(s => s.comments?.trim())
+    const rawComments = (scouted?.scouting_data || scouted?.records)
+      ?.map((s: any) => s.comments?.trim())
       ?.filter(Boolean)
       ?.join('; ');
     
     const description = rawComments && rawComments.length > 0
       ? rawComments
-      : (scouted?.stats?.playstyle_summary ? `Playstyle: ${scouted.stats.playstyle_summary}` : 'N/A');
+      : (scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary ? `Playstyle: ${scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary}` : 'N/A');
 
     return {
       cleanNum,
@@ -121,7 +121,7 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
       fullName,
       scouted,
       description,
-      playstyle: scouted?.stats?.playstyle_summary || 'N/A'
+      playstyle: scouted?.dominant_playstyle || (scouted as any)?.stats?.playstyle_summary || 'N/A'
     };
   };
 
@@ -379,7 +379,7 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
                       <Zap className="w-3.5 h-3.5" />
                       <span>
                         {(station.xp_total ?? station.epa_total) != null 
-                          ? `${(station.xp_total ?? station.epa_total)!.toFixed(1)} ${station.xp_total != null ? 'xP' : 'EPA'}` 
+                          ? `${(station.xp_total ?? station.epa_total)!.toFixed(1)} xP` 
                           : 'N/A'}
                       </span>
                     </div>
