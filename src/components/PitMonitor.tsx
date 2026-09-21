@@ -10,7 +10,7 @@ import {
   Settings, 
   Timer
 } from 'lucide-react';
-import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch, StatboticsMatch } from '../types';
+import { TeamAggregatedStats, TBATeamStatus, TBATeam, TBAMatch, StatboticsMatch, Match13Match } from '../types';
 import { getTeamEventStatus, getActiveEventKey } from '../lib/tbaApi';
 import { getActiveHomeTeam, getActiveHomeTeamName, isImpersonating } from '../lib/scoutingStore';
 import { PitInfoSquares } from './PitInfoSquares';
@@ -24,6 +24,8 @@ interface PitMonitorProps {
   activeEventKey?: string;
   statboticsMatches?: Record<string, StatboticsMatch>;
   statboticsDisabled?: boolean;
+  match13Matches?: Record<string, Match13Match>;
+  match13Disabled?: boolean;
 }
 
 export const PitMonitor: React.FC<PitMonitorProps> = ({
@@ -33,8 +35,11 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   onOpenEventSelector,
   activeEventKey,
   statboticsMatches,
-  statboticsDisabled = false
+  statboticsDisabled = false,
+  match13Matches,
+  match13Disabled
 }) => {
+  const isFeatureDisabled = match13Disabled !== undefined ? match13Disabled : statboticsDisabled;
   const currentEventKey = activeEventKey || getActiveEventKey();
   const homeTeam = getActiveHomeTeam();
   const homeTeamName = getActiveHomeTeamName();
@@ -400,13 +405,36 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
                 <div className="flex items-center gap-2">
                   {(() => {
+                    if (isFeatureDisabled) return null;
+                    const m13 = match13Matches?.[activeUpcomingMatch.key];
                     const sb = statboticsMatches?.[activeUpcomingMatch.key];
-                    if (!sb?.pred) return null;
-                    const isRed = sb.pred.winner === 'red';
-                    const prob = Math.round(((isRed ? sb.pred.red_win_prob : sb.pred.blue_win_prob) || 0.5) * 100);
+                    if (!m13 && !sb?.pred) return null;
+
+                    let isRed = false;
+                    let prob = 50;
+                    let rScore = 0;
+                    let bScore = 0;
+                    let label = 'Match 13';
+
+                    if (m13) {
+                      const rProb = m13.red_win_prob ?? m13.pred?.red_win_prob ?? (m13.winner === 'red' ? (m13.win_prob ?? 0.5) : 1 - (m13.win_prob ?? 0.5));
+                      const bProb = m13.blue_win_prob ?? m13.pred?.blue_win_prob ?? (1 - rProb);
+                      isRed = (m13.winner ?? m13.pred?.winner) === 'red' || rProb >= bProb;
+                      prob = Math.round((isRed ? rProb : bProb) * 100);
+                      rScore = m13.red_score_pred ?? m13.pred?.red_score ?? 0;
+                      bScore = m13.blue_score_pred ?? m13.pred?.blue_score ?? 0;
+                      label = 'Match 13';
+                    } else if (sb?.pred) {
+                      isRed = sb.pred.winner === 'red';
+                      prob = Math.round(((isRed ? sb.pred.red_win_prob : sb.pred.blue_win_prob) || 0.5) * 100);
+                      rScore = sb.pred.red_score ?? 0;
+                      bScore = sb.pred.blue_score ?? 0;
+                      label = 'Pred';
+                    }
+
                     return (
                       <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold border border-emerald-500/20">
-                        Pred: {isRed ? 'RED' : 'BLUE'} {prob}% ({sb.pred.red_score?.toFixed(0)}-{sb.pred.blue_score?.toFixed(0)})
+                        {label}: {isRed ? 'RED' : 'BLUE'} {prob}% {rScore > 0 || bScore > 0 ? `(${rScore.toFixed(0)}-${bScore.toFixed(0)})` : ''}
                       </span>
                     );
                   })()}
@@ -440,6 +468,9 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             onSelectTeam={onSelectTeam}
             nowTimestamp={nowTimestamp}
             statboticsMatches={statboticsDisabled ? {} : statboticsMatches}
+            match13Matches={isFeatureDisabled ? {} : match13Matches}
+            match13Disabled={match13Disabled}
+            statboticsDisabled={statboticsDisabled}
           />
         </div>
 

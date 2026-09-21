@@ -319,6 +319,182 @@ app.get('/api/tba/event/:eventKey', async (req, res) => {
 });
 
 // ==========================================
+// MATCH 13 LIVE API PROXY & CACHING LAYER
+// ==========================================
+const MATCH13_BASE_URL = 'https://actions.match13.com';
+const MATCH13_DEFAULT_KEY = 'm13_live_KQ2EdmRyRGXlVDDT44q7TxZJL2MDfav3wdsBeG3hGE8';
+
+// In-memory cache for Match 13 responses to strictly adhere to rate limits (60/min, 1000/hr)
+interface Match13CacheEntry {
+  data: any;
+  expiresAt: number;
+}
+const match13Cache = new Map<string, Match13CacheEntry>();
+
+function getMatch13Cached(key: string): any | null {
+  const entry = match13Cache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    match13Cache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setMatch13Cached(key: string, data: any, ttlMs: number): void {
+  match13Cache.set(key, {
+    data,
+    expiresAt: Date.now() + ttlMs
+  });
+}
+
+async function fetchFromMatch13(endpoint: string): Promise<{ data: any; status: number; error?: string }> {
+  const apiKey = (process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
+  if (!apiKey) {
+    return { data: null, status: 500, error: 'MATCH13_API_KEY is not configured in server environment' };
+  }
+
+  const cacheKey = `m13_${endpoint}`;
+  const cached = getMatch13Cached(cacheKey);
+  if (cached) {
+    return { data: cached, status: 200 };
+  }
+
+  try {
+    const url = `${MATCH13_BASE_URL}${endpoint}`;
+    const res = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Accept': 'application/json',
+        'User-Agent': 'Radicubs-Scouting-7503/1.0'
+      }
+    });
+
+    if (res.status === 404) {
+      return { data: null, status: 404, error: 'Not found' };
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { 
+        data: null, 
+        status: res.status, 
+        error: `Match 13 API error HTTP ${res.status}: ${text}` 
+      };
+    }
+
+    const json = await res.json();
+    // Cache successful requests for 60 seconds (or 10 minutes for yearly team snapshots)
+    const ttl = endpoint.includes('/years/') ? 600_000 : 90_000;
+    setMatch13Cached(cacheKey, json, ttl);
+    return { data: json, status: 200 };
+  } catch (err: any) {
+    console.error(`Match 13 fetch failed for ${endpoint}:`, err);
+    return { data: null, status: 502, error: `Failed to connect to Match 13 API: ${err?.message || err}` };
+  }
+}
+
+// Match 13 Status / Health check
+app.get('/api/match13/status', (req, res) => {
+  const apiKey = (process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
+  res.json({
+    status: 'ok',
+    configured: Boolean(apiKey),
+    cachedEntries: match13Cache.size
+  });
+});
+
+// Event Combined Endpoint: fetches teams ratings, match predictions, and simulations in parallel
+app.get('/api/match13/event/:eventKey', async (req, res) => {
+  const rawKey = req.params.eventKey || DEFAULT_EVENT_KEY;
+  const eventKey = rawKey.toLowerCase().trim();
+
+  const combinedCacheKey = `m13_event_bundle_${eventKey}`;
+  const cachedBundle = getMatch13Cached(combinedCacheKey);
+  if (cachedBundle) {
+    return res.json(cachedBundle);
+  }
+
+  try {
+    const [teamsRes, matchesRes, simRes] = await Promise.allSettled([
+      fetchFromMatch13(`/v1/events/${eventKey}/teams`),
+      fetchFromMatch13(`/v1/events/${eventKey}/matches`),
+      fetchFromMatch13(`/v1/events/${eventKey}/sim`)
+    ]);
+
+    let teams: any[] = [];
+    let matches: any[] = [];
+    let sim: any = null;
+
+    if (teamsRes.status === 'fulfilled' && teamsRes.value.data?.teams) {
+      teams = teamsRes.value.data.teams;
+    }
+
+    if (matchesRes.status === 'fulfilled' && matchesRes.value.data?.matches) {
+      matches = matchesRes.value.data.matches;
+    }
+
+    if (simRes.status === 'fulfilled' && simRes.value.data?.teams) {
+      sim = simRes.value.data;
+    }
+
+    const payload = {
+      eventKey,
+      teams,
+      matches,
+      sim,
+      fetchedAt: Date.now()
+    };
+
+    if (teams.length > 0 || matches.length > 0) {
+      setMatch13Cached(combinedCacheKey, payload, 90_000); // 90 second TTL
+    }
+
+    return res.json(payload);
+  } catch (err: any) {
+    console.error('Error assembling Match 13 event bundle:', err);
+    return res.status(500).json({
+      error: `Failed to load Match 13 event bundle: ${err?.message || err}`,
+      teams: [],
+      matches: [],
+      sim: null
+    });
+  }
+});
+
+// Team Season Rating endpoint
+app.get('/api/match13/team/:teamNumber/year/:year', async (req, res) => {
+  const teamNum = req.params.teamNumber.replace(/\D/g, '');
+  const year = req.params.year || '2026';
+  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}`);
+  if (result.status === 200) {
+    return res.json(result.data);
+  }
+  return res.status(result.status).json({ error: result.error || 'Team not found on Match 13' });
+});
+
+// Team Events endpoint
+app.get('/api/match13/team/:teamNumber/year/:year/events', async (req, res) => {
+  const teamNum = req.params.teamNumber.replace(/\D/g, '');
+  const year = req.params.year || '2026';
+  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}/events`);
+  if (result.status === 200) {
+    return res.json(result.data);
+  }
+  return res.status(result.status).json({ error: result.error || 'Team events not found on Match 13' });
+});
+
+// Match Prediction endpoint
+app.get('/api/match13/match/:matchKey', async (req, res) => {
+  const matchKey = req.params.matchKey.trim();
+  const result = await fetchFromMatch13(`/v1/matches/${matchKey}`);
+  if (result.status === 200) {
+    return res.json(result.data);
+  }
+  return res.status(result.status).json({ error: result.error || 'Match prediction not found on Match 13' });
+});
+
+// ==========================================
 // GEMINI AI STRATEGY & AUTO PLAYBOOK ENGINE
 // ==========================================
 import { GoogleGenAI } from '@google/genai';

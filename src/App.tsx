@@ -29,7 +29,8 @@ import {
   SUPER_ADMIN_EMAIL,
   TBAEventRankings,
   TBAEventOPRs,
-  StatboticsEventPayload
+  StatboticsEventPayload,
+  Match13EventPayload
 } from './types';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { 
@@ -57,6 +58,15 @@ import {
   isStatboticsDisabled,
   subscribeToStatboticsDisabled
 } from './lib/statboticsApi';
+import {
+  fetchMatch13EventData,
+  getCachedMatch13Event,
+  getMatch13TeamMap,
+  getMatch13MatchMap,
+  isMatch13Disabled,
+  subscribeToMatch13Disabled,
+  deriveMatchPredictions as deriveMatch13Predictions
+} from './lib/match13Api';
 
 export default function App() {
   // Authentication State
@@ -104,6 +114,11 @@ export default function App() {
   const [statboticsArchiveMap, setStatboticsArchiveMap] = useState<Record<string, StatboticsArchiveTeam>>({});
   const [isLoadingStatbotics, setIsLoadingStatbotics] = useState<boolean>(false);
 
+  // Match 13 API Integration State
+  const [match13Disabled, setMatch13DisabledState] = useState<boolean>(() => isMatch13Disabled());
+  const [match13Data, setMatch13Data] = useState<Match13EventPayload | null>(() => isMatch13Disabled() ? null : getCachedMatch13Event(getActiveEventKey()));
+  const [isLoadingMatch13, setIsLoadingMatch13] = useState<boolean>(false);
+
   // Subscribe to real-time Statbotics killswitch toggle
   useEffect(() => {
     const unsub = subscribeToStatboticsDisabled((disabled) => {
@@ -116,11 +131,28 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Subscribe to real-time Match 13 killswitch toggle
+  useEffect(() => {
+    const unsub = subscribeToMatch13Disabled((disabled) => {
+      setMatch13DisabledState(disabled);
+      if (disabled) {
+        setMatch13Data(null);
+      }
+    });
+    return () => unsub();
+  }, []);
+
   // Determine if Statbotics live data is unavailable or empty (strictly false if Statbotics features are disabled)
   const isStatboticsOffline = useMemo(() => {
     if (statboticsDisabled) return false;
     return !statboticsData || !Array.isArray(statboticsData.teamEvents) || statboticsData.teamEvents.length === 0;
   }, [statboticsData, statboticsDisabled]);
+
+  // Determine if Match 13 live data is unavailable or empty (strictly false if Match 13 features are disabled)
+  const isMatch13Offline = useMemo(() => {
+    if (match13Disabled) return false;
+    return !match13Data || !Array.isArray(match13Data.teams) || match13Data.teams.length === 0;
+  }, [match13Data, match13Disabled]);
 
   // Pre-load Statbotics Historical Archive for resilient EPA calculation fallback
   useEffect(() => {
@@ -318,6 +350,25 @@ export default function App() {
     const key = (eventKeyToLoad || activeEventKey).toLowerCase().trim();
     setIsLoadingTBA(true);
     setIsLoadingStatbotics(true);
+    setIsLoadingMatch13(true);
+
+    // Fetch Match 13 in parallel if not disabled (client-side cached in localStorage)
+    if (!match13Disabled) {
+      fetchMatch13EventData(key)
+        .then(m13 => {
+          setMatch13Data(m13);
+        })
+        .catch(err => {
+          console.warn('Match 13 sync notice:', err);
+          setMatch13Data(null);
+        })
+        .finally(() => {
+          setIsLoadingMatch13(false);
+        });
+    } else {
+      setIsLoadingMatch13(false);
+      setMatch13Data(null);
+    }
 
     // Fetch Statbotics in parallel if not disabled (client-side cached in localStorage)
     if (!statboticsDisabled) {
@@ -459,10 +510,15 @@ export default function App() {
     return getStatboticsTeamMap(statboticsData?.teamEvents || []);
   }, [statboticsData]);
 
-  // Compute aggregated team stats reactively (blending Scouting, TBA OPR, and Statbotics EPA)
+  // Compute Match 13 Team Map from live event payload
+  const match13TeamMap = useMemo(() => {
+    return getMatch13TeamMap(match13Data?.teams || []);
+  }, [match13Data]);
+
+  // Compute aggregated team stats reactively (blending Scouting, TBA OPR, Statbotics EPA, and Match 13 xP)
   const teamsAggregated = useMemo(() => {
     const base = aggregateTeamStats(scoutingRecords, tbaTeams, tbaRankings, tbaOPRs);
-    if (statboticsDisabled) {
+    if (statboticsDisabled && match13Disabled) {
       return base;
     }
     return base.map(t => {
@@ -470,49 +526,94 @@ export default function App() {
       const archiveRecord = statboticsArchiveMap[t.team_number];
 
       // Tier 1: Live Statbotics API EPA
-      let epa = sb?.epa?.breakdown?.total_points ?? sb?.epa?.total_points?.mean;
-      let autoEpa = sb?.epa?.breakdown?.auto_points;
-      let teleopEpa = sb?.epa?.breakdown?.teleop_points;
-      let endgameEpa = sb?.epa?.breakdown?.endgame_points;
-      let rank = sb?.record?.qual?.rank;
-      let winrate = sb?.record?.qual?.winrate;
+      let epa = !statboticsDisabled ? (sb?.epa?.breakdown?.total_points ?? sb?.epa?.total_points?.mean) : undefined;
+      let autoEpa = !statboticsDisabled ? sb?.epa?.breakdown?.auto_points : undefined;
+      let teleopEpa = !statboticsDisabled ? sb?.epa?.breakdown?.teleop_points : undefined;
+      let endgameEpa = !statboticsDisabled ? sb?.epa?.breakdown?.endgame_points : undefined;
+      let rank = !statboticsDisabled ? sb?.record?.qual?.rank : undefined;
+      let winrate = !statboticsDisabled ? sb?.record?.qual?.winrate : undefined;
       let source: 'live' | 'opr' | 'archive' | 'scouted' | undefined = undefined;
 
-      if (epa != null) {
-        source = 'live';
-      } else if (t.tba_opr != null && t.tba_opr > 0) {
-        // Tier 2: TBA OPR (Empirical Expected Points Added per match at this event)
-        epa = Math.round(t.tba_opr * 10) / 10;
-        source = 'opr';
-      } else if (archiveRecord) {
-        // Tier 3: Statbotics Historical Archive EPA
-        const bestNorm = archiveRecord.norm_epa_recent || archiveRecord.norm_epa;
-        if (bestNorm) {
-          epa = convertNormEpaToMatchEpa(bestNorm);
-          source = 'archive';
-        }
-        if (winrate == null && archiveRecord.winrate != null) {
-          winrate = archiveRecord.winrate;
-        }
-      } else if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
-        // Tier 4: Scouted matches avg
-        epa = Math.round(t.avg_total_fuel * 10) / 10;
-        autoEpa = Math.round(t.avg_auto_fuel * 10) / 10;
-        teleopEpa = Math.round(t.avg_teleop_fuel * 10) / 10;
-        endgameEpa = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
-        source = 'scouted';
-      }
-
-      // If overall EPA exists but breakdown was missing (e.g. from OPR or archive), extrapolate typical ratios
-      if (epa != null && autoEpa == null && teleopEpa == null) {
-        if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+      if (!statboticsDisabled) {
+        if (epa != null) {
+          source = 'live';
+        } else if (t.tba_opr != null && t.tba_opr > 0) {
+          // Tier 2: TBA OPR (Empirical Expected Points Added per match at this event)
+          epa = Math.round(t.tba_opr * 10) / 10;
+          source = 'opr';
+        } else if (archiveRecord) {
+          // Tier 3: Statbotics Historical Archive EPA
+          const bestNorm = archiveRecord.norm_epa_recent || archiveRecord.norm_epa;
+          if (bestNorm) {
+            epa = convertNormEpaToMatchEpa(bestNorm);
+            source = 'archive';
+          }
+          if (winrate == null && archiveRecord.winrate != null) {
+            winrate = archiveRecord.winrate;
+          }
+        } else if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+          // Tier 4: Scouted matches avg
+          epa = Math.round(t.avg_total_fuel * 10) / 10;
           autoEpa = Math.round(t.avg_auto_fuel * 10) / 10;
           teleopEpa = Math.round(t.avg_teleop_fuel * 10) / 10;
           endgameEpa = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
-        } else {
-          autoEpa = Math.round(epa * 0.22 * 10) / 10;
-          teleopEpa = Math.round(epa * 0.63 * 10) / 10;
-          endgameEpa = Math.round(epa * 0.15 * 10) / 10;
+          source = 'scouted';
+        }
+
+        // If overall EPA exists but breakdown was missing (e.g. from OPR or archive), extrapolate typical ratios
+        if (epa != null && autoEpa == null && teleopEpa == null) {
+          if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+            autoEpa = Math.round(t.avg_auto_fuel * 10) / 10;
+            teleopEpa = Math.round(t.avg_teleop_fuel * 10) / 10;
+            endgameEpa = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
+          } else {
+            autoEpa = Math.round(epa * 0.22 * 10) / 10;
+            teleopEpa = Math.round(epa * 0.63 * 10) / 10;
+            endgameEpa = Math.round(epa * 0.15 * 10) / 10;
+          }
+        }
+      }
+
+      // Match 13 Advanced Analytics (xP, Auto xP, Teleop xP, Endgame xP)
+      const m13 = !match13Disabled ? match13TeamMap[t.team_number] : undefined;
+      let m13Xp = m13?.xp?.total_points?.mean ?? m13?.xp?.breakdown?.total_points;
+      let m13Auto = m13?.xp?.breakdown?.auto_points;
+      let m13Teleop = m13?.xp?.breakdown?.teleop_points;
+      let m13Endgame = m13?.xp?.breakdown?.endgame_points;
+      let m13Rank = m13?.record?.qual?.rank;
+      let m13Winrate = m13?.record?.qual?.winrate;
+      let m13Source: 'live' | 'opr' | 'archive' | 'scouted' | undefined = undefined;
+
+      if (!match13Disabled) {
+        if (m13Xp != null) {
+          m13Source = 'live';
+        } else if (epa != null) {
+          m13Xp = epa;
+          m13Auto = autoEpa;
+          m13Teleop = teleopEpa;
+          m13Endgame = endgameEpa;
+          m13Source = 'archive';
+        } else if (t.tba_opr != null && t.tba_opr > 0) {
+          m13Xp = Math.round(t.tba_opr * 10) / 10;
+          m13Source = 'opr';
+        } else if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+          m13Xp = Math.round(t.avg_total_fuel * 10) / 10;
+          m13Auto = Math.round(t.avg_auto_fuel * 10) / 10;
+          m13Teleop = Math.round(t.avg_teleop_fuel * 10) / 10;
+          m13Endgame = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
+          m13Source = 'scouted';
+        }
+
+        if (m13Xp != null && m13Auto == null && m13Teleop == null) {
+          if (t.matches_scouted > 0 && t.avg_total_fuel > 0) {
+            m13Auto = Math.round(t.avg_auto_fuel * 10) / 10;
+            m13Teleop = Math.round(t.avg_teleop_fuel * 10) / 10;
+            m13Endgame = Math.round((t.teleop_climb_rate > 50 ? 10 : 0) * 10) / 10;
+          } else {
+            m13Auto = Math.round(m13Xp * 0.22 * 10) / 10;
+            m13Teleop = Math.round(m13Xp * 0.63 * 10) / 10;
+            m13Endgame = Math.round(m13Xp * 0.15 * 10) / 10;
+          }
         }
       }
 
@@ -524,10 +625,17 @@ export default function App() {
         statbotics_endgame_epa: endgameEpa,
         statbotics_rank: rank,
         statbotics_winrate: winrate,
-        statbotics_source: source
+        statbotics_source: source,
+        match13_xp: m13Xp,
+        match13_auto_xp: m13Auto,
+        match13_teleop_xp: m13Teleop,
+        match13_endgame_xp: m13Endgame,
+        match13_rank: m13Rank ?? rank,
+        match13_winrate: m13Winrate ?? winrate,
+        match13_source: m13Source
       };
     });
-  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap, statboticsArchiveMap, statboticsDisabled]);
+  }, [scoutingRecords, tbaTeams, tbaRankings, tbaOPRs, statboticsTeamMap, statboticsArchiveMap, statboticsDisabled, match13TeamMap, match13Disabled]);
 
   // Compute Statbotics Match Map (using live predictions when available, falling back to derived predictions)
   const statboticsMatchMap = useMemo(() => {
@@ -541,6 +649,19 @@ export default function App() {
     }
     return liveMap;
   }, [statboticsData, tbaMatches, teamsAggregated, statboticsDisabled]);
+
+  // Compute Match 13 Match Map (using live predictions when available, falling back to derived predictions)
+  const match13MatchMap = useMemo(() => {
+    if (match13Disabled) return {};
+    const liveMap = getMatch13MatchMap(match13Data?.matches || []);
+    const hasLivePreds = Object.values(liveMap).some(m => m.pred != null);
+    if (hasLivePreds) return liveMap;
+
+    if (tbaMatches.length > 0 && teamsAggregated.length > 0) {
+      return deriveMatch13Predictions(tbaMatches, teamsAggregated);
+    }
+    return liveMap;
+  }, [match13Data, tbaMatches, teamsAggregated, match13Disabled]);
 
   // Handle quick action from dashboard to scout a specific team
   const handleScoutSpecificTeam = (teamNumber: string) => {
@@ -607,6 +728,9 @@ export default function App() {
         isStatboticsOffline={isStatboticsOffline}
         isLoadingStatbotics={isLoadingStatbotics}
         statboticsDisabled={statboticsDisabled}
+        isMatch13Offline={isMatch13Offline}
+        isLoadingMatch13={isLoadingMatch13}
+        match13Disabled={match13Disabled}
       />
 
       {/* TBA Live Empty/Warning Banner - Strict Live Mode: No Mock Data */}
@@ -667,6 +791,9 @@ export default function App() {
             isStatboticsOffline={isStatboticsOffline}
             isLoadingStatbotics={isLoadingStatbotics}
             statboticsDisabled={statboticsDisabled}
+            isMatch13Offline={isMatch13Offline}
+            isLoadingMatch13={isLoadingMatch13}
+            match13Disabled={match13Disabled}
           />
         )}
 
@@ -678,6 +805,9 @@ export default function App() {
             teamsData={teamsAggregated}
             tbaTeams={tbaTeams}
             statboticsData={statboticsData}
+            match13Data={match13Data}
+            match13Disabled={match13Disabled}
+            statboticsDisabled={statboticsDisabled}
           />
         )}
 
@@ -702,6 +832,8 @@ export default function App() {
             activeEventKey={activeEventKey}
             statboticsMatches={statboticsMatchMap}
             statboticsDisabled={statboticsDisabled}
+            match13Matches={match13MatchMap}
+            match13Disabled={match13Disabled}
           />
         )}
       </div>
@@ -733,6 +865,7 @@ export default function App() {
         onClose={() => setSelectedTeamDetail(null)}
         onScoutTeam={handleScoutSpecificTeam}
         statboticsDisabled={statboticsDisabled}
+        match13Disabled={match13Disabled}
         onAddToPicklist={() => {
           if (ROLE_PERMISSIONS[appUser.role]?.canAccessPickList || appUser.role === 'admin' || appUser.role === 'captain' || appUser.role === 'strategist' || appUser.role === 'viewer' || appUser.canViewPickList) {
             handleViewChange('picklists');
@@ -753,6 +886,10 @@ export default function App() {
           statboticsDisabled={statboticsDisabled}
           onToggleStatboticsDisabled={(disabled) => {
             setStatboticsDisabledState(disabled);
+          }}
+          match13Disabled={match13Disabled}
+          onToggleMatch13Disabled={(disabled) => {
+            setMatch13DisabledState(disabled);
           }}
           onDataReset={() => {
             setScoutingRecords([]);

@@ -90,10 +90,11 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
   }, [matches]);
 
   // Calculate alliance summary metrics
-  const totalAllianceEPA = ourStations.reduce((acc, s) => acc + (s.epa_total || 0), 0);
-  const totalAutoEPA = ourStations.reduce((acc, s) => acc + (s.epa_auto || 0), 0);
-  const totalTeleopEPA = ourStations.reduce((acc, s) => acc + (s.epa_teleop || 0), 0);
-  const totalEndgameEPA = ourStations.reduce((acc, s) => acc + (s.epa_endgame || 0), 0);
+  const totalAlliancePoints = ourStations.reduce((acc, s) => acc + (s.xp_total ?? s.epa_total ?? 0), 0);
+  const totalAutoPoints = ourStations.reduce((acc, s) => acc + (s.xp_auto ?? s.epa_auto ?? 0), 0);
+  const totalTeleopPoints = ourStations.reduce((acc, s) => acc + (s.xp_teleop ?? s.epa_teleop ?? 0), 0);
+  const totalEndgamePoints = ourStations.reduce((acc, s) => acc + (s.xp_endgame ?? s.epa_endgame ?? 0), 0);
+  const metricLabel = ourStations.some(s => s.xp_total != null) ? 'xP' : 'EPA';
 
   // Helper to resolve official TBA team info & description from scouting notes
   const getTeamInfo = (station: DriverStationInfo) => {
@@ -259,10 +260,10 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
           </div>
 
           <div className="flex items-center gap-3 text-xs font-medium text-[#68736D] dark:text-[#8D9891] flex-wrap">
-            <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{totalAutoEPA.toFixed(1)} pts</strong></span>
-            <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{totalTeleopEPA.toFixed(1)} pts</strong></span>
-            <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{totalEndgameEPA.toFixed(1)} pts</strong></span>
-            <span>Total EPA: <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-bold">{totalAllianceEPA.toFixed(1)} pts</strong></span>
+            <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{totalAutoPoints.toFixed(1)} pts</strong></span>
+            <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{totalTeleopPoints.toFixed(1)} pts</strong></span>
+            <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{totalEndgamePoints.toFixed(1)} pts</strong></span>
+            <span>Total {metricLabel}: <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-bold">{totalAlliancePoints.toFixed(1)} pts</strong></span>
           </div>
         </div>
 
@@ -372,20 +373,24 @@ export const DriverStationHeader: React.FC<DriverStationHeaderProps> = ({
                     </div>
                   </div>
 
-                  {/* EPA Total Badge */}
+                  {/* EPA / xP Total Badge */}
                   <div className="text-right shrink-0">
                     <div className="flex items-center gap-1 justify-end text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
                       <Zap className="w-3.5 h-3.5" />
-                      <span>{station.epa_total ? `${station.epa_total.toFixed(1)} EPA` : 'N/A'}</span>
+                      <span>
+                        {(station.xp_total ?? station.epa_total) != null 
+                          ? `${(station.xp_total ?? station.epa_total)!.toFixed(1)} ${station.xp_total != null ? 'xP' : 'EPA'}` 
+                          : 'N/A'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* EPA Metrics Strip (Auto, Tele-op, Endgame) */}
+                {/* Metrics Strip (Auto, Tele-op, Endgame) */}
                 <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-[11px] text-[#68736D]">
-                  <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{station.epa_auto ? `${station.epa_auto.toFixed(1)}` : '0'}</strong></span>
-                  <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{station.epa_teleop ? `${station.epa_teleop.toFixed(1)}` : '0'}</strong></span>
-                  <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{station.epa_endgame ? `${station.epa_endgame.toFixed(1)}` : '0'}</strong></span>
+                  <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{(station.xp_auto ?? station.epa_auto) != null ? `${(station.xp_auto ?? station.epa_auto)!.toFixed(1)}` : '0'}</strong></span>
+                  <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{(station.xp_teleop ?? station.epa_teleop) != null ? `${(station.xp_teleop ?? station.epa_teleop)!.toFixed(1)}` : '0'}</strong></span>
+                  <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{(station.xp_endgame ?? station.epa_endgame) != null ? `${(station.xp_endgame ?? station.epa_endgame)!.toFixed(1)}` : '0'}</strong></span>
                 </div>
 
                 {/* View Details / Hide Details Toggle Button */}

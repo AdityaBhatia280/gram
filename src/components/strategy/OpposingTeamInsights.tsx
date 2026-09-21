@@ -34,13 +34,14 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
     }));
   };
 
-  // Sort opponents by total EPA descending to identify primary threat
-  const sortedOpponents = [...opposingStations].sort((a, b) => (b.epa_total || 0) - (a.epa_total || 0));
-  const highestEPA = sortedOpponents[0]?.epa_total || 0;
-  const totalOpponentEPA = opposingStations.reduce((acc, s) => acc + (s.epa_total || 0), 0);
-  const totalOpponentAutoEPA = opposingStations.reduce((acc, s) => acc + (s.epa_auto || 0), 0);
-  const totalOpponentTeleopEPA = opposingStations.reduce((acc, s) => acc + (s.epa_teleop || 0), 0);
-  const totalOpponentEndgameEPA = opposingStations.reduce((acc, s) => acc + (s.epa_endgame || 0), 0);
+  // Sort opponents by total points descending to identify primary threat
+  const sortedOpponents = [...opposingStations].sort((a, b) => ((b.xp_total ?? b.epa_total) || 0) - ((a.xp_total ?? a.epa_total) || 0));
+  const highestPoints = (sortedOpponents[0]?.xp_total ?? sortedOpponents[0]?.epa_total) || 0;
+  const totalOpponentPoints = opposingStations.reduce((acc, s) => acc + (s.xp_total ?? s.epa_total ?? 0), 0);
+  const totalOpponentAutoPoints = opposingStations.reduce((acc, s) => acc + (s.xp_auto ?? s.epa_auto ?? 0), 0);
+  const totalOpponentTeleopPoints = opposingStations.reduce((acc, s) => acc + (s.xp_teleop ?? s.epa_teleop ?? 0), 0);
+  const totalOpponentEndgamePoints = opposingStations.reduce((acc, s) => acc + (s.xp_endgame ?? s.epa_endgame ?? 0), 0);
+  const metricLabel = opposingStations.some(s => s.xp_total != null) ? 'xP' : 'EPA';
 
   // Helper to resolve official TBA team info & real scouting description (no fabricated filler)
   const getTeamInfo = (station: DriverStationInfo) => {
@@ -61,10 +62,10 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
       ? rawComments
       : (scouted?.stats?.playstyle_summary ? `Playstyle: ${scouted.stats.playstyle_summary}` : 'N/A');
 
-    const epa = station.epa_total || 0;
-    const autoEPA = station.epa_auto || 0;
-    const teleEPA = station.epa_teleop || 0;
-    const isPrimaryThreat = epa === highestEPA && epa > 20;
+    const points = (station.xp_total ?? station.epa_total) || 0;
+    const autoPoints = (station.xp_auto ?? station.epa_auto) || 0;
+    const telePoints = (station.xp_teleop ?? station.epa_teleop) || 0;
+    const isPrimaryThreat = points === highestPoints && points > 20;
 
     let roleTag = 'Scouted Opponent';
     let roleColor = 'bg-slate-100 dark:bg-[#1E2422] text-[#68736D] dark:text-[#8D9891] border-[#E3E4DF] dark:border-[#29312E]';
@@ -72,10 +73,10 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
     if (isPrimaryThreat) {
       roleTag = 'Primary Threat';
       roleColor = 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60 font-bold';
-    } else if (epa >= 26) {
+    } else if (points >= 26) {
       roleTag = 'High Scorer';
       roleColor = 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60 font-bold';
-    } else if (autoEPA >= 8) {
+    } else if (autoPoints >= 8) {
       roleTag = 'Auto Specialist';
       roleColor = 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60 font-bold';
     }
@@ -112,10 +113,10 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
         </div>
 
         <div className="flex items-center gap-3 text-xs text-[#68736D] dark:text-[#8D9891] flex-wrap">
-          <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{totalOpponentAutoEPA.toFixed(1)} pts</strong></span>
-          <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{totalOpponentTeleopEPA.toFixed(1)} pts</strong></span>
-          <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{totalOpponentEndgameEPA.toFixed(1)} pts</strong></span>
-          <span>Total EPA: <strong className="font-bold text-rose-700 dark:text-rose-400">{totalOpponentEPA.toFixed(1)} pts</strong></span>
+          <span>Auto: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{totalOpponentAutoPoints.toFixed(1)} pts</strong></span>
+          <span>Tele: <strong className="text-sky-700 dark:text-sky-400 font-bold">{totalOpponentTeleopPoints.toFixed(1)} pts</strong></span>
+          <span>Endgame: <strong className="text-amber-700 dark:text-amber-400 font-bold">{totalOpponentEndgamePoints.toFixed(1)} pts</strong></span>
+          <span>Total {metricLabel}: <strong className="font-bold text-rose-700 dark:text-rose-400">{totalOpponentPoints.toFixed(1)} pts</strong></span>
         </div>
       </div>
 
@@ -124,6 +125,7 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
         {opposingStations.map((station, idx) => {
           const info = getTeamInfo(station);
           const isExpanded = !!expandedDetails[station.station];
+          const pts = (station.xp_total ?? station.epa_total);
 
           return (
             <div
@@ -152,7 +154,7 @@ export const OpposingTeamInsights: React.FC<OpposingTeamInsightsProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
                     <Zap className="w-3 h-3 text-amber-600" />
-                    <span>{station.epa_total ? `${station.epa_total.toFixed(1)} EPA` : 'N/A'}</span>
+                    <span>{pts != null ? `${pts.toFixed(1)} ${station.xp_total != null ? 'xP' : 'EPA'}` : 'N/A'}</span>
                   </div>
                 </div>
               </div>

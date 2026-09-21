@@ -62,9 +62,9 @@ import {
   activateTeamTestingMode
 } from '../lib/tbaApi';
 import {
-  isStatboticsDisabled,
-  setStatboticsDisabled
-} from '../lib/statboticsApi';
+  isMatch13Disabled,
+  setMatch13Disabled
+} from '../lib/match13Api';
 import { ScoutingAssignmentManager } from './ScoutingAssignmentManager';
 
 interface AdminPermissionsModalProps {
@@ -74,6 +74,8 @@ interface AdminPermissionsModalProps {
   teams?: TBATeam[];
   matches?: TBAMatch[];
   onDataReset?: () => void;
+  match13Disabled?: boolean;
+  onToggleMatch13Disabled?: (disabled: boolean) => void;
   statboticsDisabled?: boolean;
   onToggleStatboticsDisabled?: (disabled: boolean) => void;
 }
@@ -85,10 +87,13 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   teams = [],
   matches = [],
   onDataReset,
+  match13Disabled: propMatch13Disabled,
+  onToggleMatch13Disabled,
   statboticsDisabled: propStatboticsDisabled,
   onToggleStatboticsDisabled
 }) => {
   const currentEventKey = propEventKey || getActiveEventKey();
+  const effectiveDisabledProp = propMatch13Disabled !== undefined ? propMatch13Disabled : propStatboticsDisabled;
 
   // Navigation tabs
   type AdminTab = 'users' | 'assignments' | 'settings' | 'pit' | 'testing' | 'reset';
@@ -111,27 +116,28 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     status: 'idle',
     message: ''
   });
-  const [statboticsOff, setStatboticsOff] = useState<boolean>(() => 
-    propStatboticsDisabled !== undefined ? propStatboticsDisabled : isStatboticsDisabled()
+  const [match13Off, setMatch13Off] = useState<boolean>(() => 
+    effectiveDisabledProp !== undefined ? effectiveDisabledProp : isMatch13Disabled()
   );
-  const [isUpdatingStatbotics, setIsUpdatingStatbotics] = useState<boolean>(false);
+  const [isUpdatingMatch13, setIsUpdatingMatch13] = useState<boolean>(false);
 
   useEffect(() => {
-    if (propStatboticsDisabled !== undefined) {
-      setStatboticsOff(propStatboticsDisabled);
+    if (effectiveDisabledProp !== undefined) {
+      setMatch13Off(effectiveDisabledProp);
     }
-  }, [propStatboticsDisabled]);
+  }, [effectiveDisabledProp]);
 
-  const handleToggleStatbotics = async (newDisabled: boolean) => {
-    setIsUpdatingStatbotics(true);
-    setStatboticsOff(newDisabled);
+  const handleToggleMatch13 = async (newDisabled: boolean) => {
+    setIsUpdatingMatch13(true);
+    setMatch13Off(newDisabled);
     try {
-      await setStatboticsDisabled(newDisabled);
+      await setMatch13Disabled(newDisabled);
+      onToggleMatch13Disabled?.(newDisabled);
       onToggleStatboticsDisabled?.(newDisabled);
     } catch (e) {
-      console.error('Failed to toggle statbotics disabled state:', e);
+      console.error('Failed to toggle Match 13 disabled state:', e);
     } finally {
-      setIsUpdatingStatbotics(false);
+      setIsUpdatingMatch13(false);
     }
   };
 
@@ -947,63 +953,63 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                 </div>
               </div>
 
-              {/* Statbotics Features Master Killswitch Card */}
+              {/* Match 13 Features Master Killswitch Card */}
               <div 
-                id="statbotics-killswitch-card"
+                id="match13-killswitch-card"
                 className={`p-4 rounded-xl border space-y-3 transition-colors ${
-                  statboticsOff 
+                  match13Off 
                     ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50' 
                     : 'bg-white dark:bg-[#181D1B] border-[#E3E4DF] dark:border-[#29312E]'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Activity className={`w-4 h-4 ${statboticsOff ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                    <Activity className={`w-4 h-4 ${match13Off ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
                     <h3 className="text-xs font-bold uppercase font-mono text-[#1F2522] dark:text-[#E7ECE9]">
-                      Statbotics Features Master Killswitch
+                      Match 13 Analytics & xP Predictions Master Killswitch
                     </h3>
                   </div>
 
                   <span className={`text-[10px] uppercase px-2 py-0.5 rounded font-mono font-bold border ${
-                    statboticsOff
+                    match13Off
                       ? 'bg-rose-100 dark:bg-rose-900/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                       : 'bg-emerald-100 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
                   }`}>
-                    {statboticsOff ? 'Completely Disabled' : 'Online & Active'}
+                    {match13Off ? 'Completely Disabled' : 'Online & Active'}
                   </span>
                 </div>
 
                 <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
-                  Disable all Statbotics metrics, EPA data columns, match win predictions, and Statbotics telemetry cards across the entire application. Use this killswitch if Statbotics is down, uncalibrated, or if your scouting team wants to operate purely on The Blue Alliance data (OPR/DPR) and local scouting observations.
+                  Disable all Match 13 metrics, Expected Points (xP) ratings, match win probability forecasts, qualification simulations, and xP telemetry cards across the entire application. When disabled, the scouting dashboard and whiteboard operate purely on The Blue Alliance metrics (OPR/DPR) and local scouting observations.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E3E4DF] dark:border-[#29312E]">
                   <div className="text-xs">
                     <span className="font-mono text-[11px] text-[#68736D] dark:text-[#8B9892]">
-                      Current Status: <strong className={statboticsOff ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'}>
-                        {statboticsOff ? 'Statbotics Excluded from UI' : 'Statbotics EPA & Predictions Enabled'}
+                      Current Status: <strong className={match13Off ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'}>
+                        {match13Off ? 'Match 13 Excluded from UI' : 'Match 13 xP & Predictions Enabled'}
                       </strong>
                     </span>
                   </div>
 
                   <button
                     type="button"
-                    id="toggle-statbotics-killswitch-btn"
-                    disabled={isUpdatingStatbotics}
-                    onClick={() => handleToggleStatbotics(!statboticsOff)}
+                    id="toggle-match13-killswitch-btn"
+                    disabled={isUpdatingMatch13}
+                    onClick={() => handleToggleMatch13(!match13Off)}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-mono flex items-center gap-2 transition-all cursor-pointer ${
-                      statboticsOff
+                      match13Off
                         ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
                         : 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs'
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" />
                     <span>
-                      {isUpdatingStatbotics 
+                      {isUpdatingMatch13 
                         ? 'Updating...' 
-                        : statboticsOff 
-                        ? 'Re-enable Statbotics Features' 
-                        : 'Disable Statbotics Features Entirely'}
+                        : match13Off 
+                        ? 'Re-enable Match 13 Features' 
+                        : 'Disable Match 13 Features Entirely'}
                     </span>
                   </button>
                 </div>
@@ -1028,9 +1034,9 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                     <strong>{matches.length}</strong>
                   </div>
                   <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422]">
-                    <span className="text-[#68736D] block">Statbotics Status</span>
-                    <strong className={statboticsOff ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
-                      {statboticsOff ? 'Disabled' : 'Active'}
+                    <span className="text-[#68736D] block">Match 13 Status</span>
+                    <strong className={match13Off ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                      {match13Off ? 'Disabled' : 'Active'}
                     </strong>
                   </div>
                 </div>

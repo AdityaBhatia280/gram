@@ -346,6 +346,17 @@ export interface TeamAggregatedStats {
   statbotics_rank?: number;
   statbotics_winrate?: number;
   statbotics_source?: 'live' | 'opr' | 'archive' | 'scouted';
+  // Match 13 Advanced Analytics (xP, Auto xP, Teleop xP, Endgame xP, Simulation)
+  match13_xp?: number;
+  match13_auto_xp?: number;
+  match13_teleop_xp?: number;
+  match13_endgame_xp?: number;
+  match13_rank?: number;
+  match13_percentile?: number;
+  match13_norm_xp?: number;
+  match13_sim_rank?: number;
+  match13_sim_rps?: number;
+  match13_source?: 'live' | 'opr' | 'archive' | 'scouted';
   movement_rate?: number;
   breakdown_rate?: number;
   breakdowns_reported?: number;
@@ -555,6 +566,89 @@ export interface StatboticsEventPayload {
   fetchedAt: number;
 }
 
+// --- MATCH 13 EXPECTED POINTS (XP) & FORECASTING TYPES ---
+export interface Match13TeamEvent {
+  teamNumber: number;
+  xpStart?: number | null;
+  xpEnd?: number | null;
+  xpMean?: number | null;
+  xpMax?: number | null;
+  xAuto?: number | null;
+  xTele?: number | null;
+  xEnd?: number | null;
+  opr?: number | null;
+  dpr?: number | null;
+  epa?: number | null;
+  sos?: number | null;
+  xRp1?: number | null;
+  xRp2?: number | null;
+  xRp3?: number | null;
+  xVar?: number | null;
+  components?: Record<string, number>;
+  districtPoints?: {
+    total?: number;
+    qual?: number;
+    alliance?: number;
+    elim?: number;
+    award?: number;
+  } | null;
+}
+
+export interface Match13MatchPrediction {
+  redScore: number;
+  blueScore: number;
+  winProb: number; // probability of red alliance winning (0 to 1)
+  redRp1?: number;
+  redRp2?: number;
+  redRp3?: number;
+  blueRp1?: number;
+  blueRp2?: number;
+  blueRp3?: number;
+  redVar?: number;
+  blueVar?: number;
+}
+
+export interface Match13Match {
+  key: string;
+  match_number?: number;
+  comp_level?: string;
+  pred?: Match13MatchPrediction;
+  teams?: Record<string, {
+    xpPre?: number;
+    xpPost?: number;
+    xAutoPre?: number;
+    xAutoPost?: number;
+    xTelePre?: number;
+    xTelePost?: number;
+    xEndPre?: number;
+    xEndPost?: number;
+  }>;
+}
+
+export interface Match13SimTeam {
+  teamNumber: number;
+  meanRank: number;
+  meanRps: number;
+  p5: number;
+  p50: number;
+  p95: number;
+}
+
+export interface Match13EventSim {
+  eventKey: string;
+  iterations: number;
+  simmedAt: number;
+  teams: Match13SimTeam[];
+}
+
+export interface Match13EventPayload {
+  eventKey: string;
+  teams: Match13TeamEvent[];
+  matches: Match13Match[];
+  sim?: Match13EventSim | null;
+  fetchedAt: number;
+}
+
 // ====================================================
 // STRATEGY WHITEBOARD, PLAYBOOK & AI ENGINE TYPES
 // ====================================================
@@ -573,6 +667,11 @@ export interface DriverStationInfo {
   epa_auto?: number;
   epa_teleop?: number;
   epa_endgame?: number;
+  xp_total?: number;
+  xp_auto?: number;
+  xp_teleop?: number;
+  xp_endgame?: number;
+  xp_source?: string;
   rank?: number;
   scouted_rating?: number;
   playstyle?: string;

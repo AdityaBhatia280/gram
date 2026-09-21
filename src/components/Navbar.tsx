@@ -42,6 +42,9 @@ interface NavbarProps {
   isStatboticsOffline?: boolean;
   isLoadingStatbotics?: boolean;
   statboticsDisabled?: boolean;
+  isMatch13Offline?: boolean;
+  isLoadingMatch13?: boolean;
+  match13Disabled?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -63,8 +66,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   tbaError = null,
   isStatboticsOffline = false,
   isLoadingStatbotics = false,
-  statboticsDisabled = false
+  statboticsDisabled = false,
+  isMatch13Offline,
+  isLoadingMatch13,
+  match13Disabled
 }) => {
+  const isFeatureDisabled = match13Disabled !== undefined ? match13Disabled : statboticsDisabled;
+  const isFeatureOffline = isMatch13Offline !== undefined ? isMatch13Offline : isStatboticsOffline;
+  const isFeatureLoading = isLoadingMatch13 !== undefined ? isLoadingMatch13 : isLoadingStatbotics;
+
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [impersonatedTeam, setImpersonatedTeamState] = useState<string | null>(getImpersonatedTeam());
 
@@ -196,33 +206,33 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Persistent Statbotics EPA Offline / Online Indicator */}
-            {!statboticsDisabled && (
+            {/* Persistent Match 13 xP Offline / Online Indicator */}
+            {!isFeatureDisabled && (
               <div className="flex items-center gap-1 pl-1">
                 <span
-                  id="navbar-epa-status-indicator"
+                  id="navbar-match13-status-indicator"
                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border transition-colors select-none ${
-                    isStatboticsOffline
+                    isFeatureOffline
                       ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
                       : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
                   }`}
                   title={
-                    isLoadingStatbotics
-                      ? 'Fetching Statbotics EPA data...'
-                      : isStatboticsOffline
-                      ? `Statbotics EPA metrics are currently offline (upstream API unavailable or event unpopulated for ${activeEventKey}). Using calibrated OPR/historical fallbacks.`
-                      : 'Statbotics live EPA data connected'
+                    isFeatureLoading
+                      ? 'Fetching Match 13 data...'
+                      : isFeatureOffline
+                      ? `Match 13 xP metrics are currently offline (event unpopulated for ${activeEventKey}). Using calibrated OPR/historical fallbacks.`
+                      : 'Match 13 live xP & predictions connected'
                   }
                 >
                   <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    isLoadingStatbotics
+                    isFeatureLoading
                       ? 'bg-amber-500 animate-ping'
-                      : isStatboticsOffline
+                      : isFeatureOffline
                       ? 'bg-amber-500 animate-pulse'
                       : 'bg-emerald-500'
                   }`} />
                   <span className="font-semibold tracking-tight">
-                    {isStatboticsOffline ? 'EPA Offline' : 'EPA Live'}
+                    {isFeatureOffline ? 'xP Offline' : 'xP Live'}
                   </span>
                 </span>
               </div>
