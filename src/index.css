@@ -4,39 +4,54 @@
 
 @layer base {
   :root {
-    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     
-    /* Warm neutral + Forest Green Palette */
-    --background: #F7F6F2;
-    --surface: #FFFFFF;
-    --foreground: #1F2522;
-    --muted: #EBEAE5;
-    --muted-foreground: #68736D;
-    --border: #E3E4DF;
-    --border-subtle: #ECECE7;
+    /* Apple Design Tokens (from DESIGN.md) */
+    --color-primary-ink: #1d1d1f;
+    --color-mid-gray: #707070;
+    --color-deep-gray: #474747;
+    --color-hairline: #d6d6d6;
+    --color-canvas: #f5f5f7;
+    --color-paper: #ffffff;
+    --color-cool-wash: #e8e8ed;
+    --color-faded-surface: #fafafc;
+    --color-quiet-dot: #777779;
+    --color-electric-blue: #0071e3;
+    --color-link-blue: #0066cc;
+    --color-ember: #b64400;
 
-    --forest: #174A3A;
-    --forest-hover: #133E31;
-    --forest-secondary: #2F6B55;
-    --forest-light: #E7F0EA;
-    --forest-subtle: #F1F6F3;
+    /* Theme mappings */
+    --background: #f5f5f7;
+    --surface: #ffffff;
+    --foreground: #1d1d1f;
+    --muted: #e8e8ed;
+    --muted-foreground: #707070;
+    --border: #d6d6d6;
+    --border-subtle: #ebebed;
+
+    /* Primary action tokens */
+    --forest: #0071e3;
+    --forest-hover: #0077ed;
+    --forest-secondary: #0066cc;
+    --forest-light: #e8f2fe;
+    --forest-subtle: #f2f7ff;
   }
 
   .dark {
-    --background: #121514;
-    --surface: #181D1B;
-    --foreground: #E7ECE9;
-    --muted: #222825;
-    --muted-foreground: #8B9892;
-    --border: #29312E;
-    --border-subtle: #222825;
+    --background: #000000;
+    --surface: #1d1d1f;
+    --foreground: #f5f5f7;
+    --muted: #2c2c2e;
+    --muted-foreground: #86868b;
+    --border: #38383a;
+    --border-subtle: #2c2c2e;
 
-    --forest: #2F6B55;
-    --forest-hover: #3D7F67;
-    --forest-secondary: #488E75;
-    --forest-light: #1A2E26;
-    --forest-subtle: #15221D;
+    --forest: #0071e3;
+    --forest-hover: #2997ff;
+    --forest-secondary: #0066cc;
+    --forest-light: #0a2540;
+    --forest-subtle: #061526;
   }
 
   body {
@@ -44,62 +59,125 @@
     background-color: var(--background);
     color: var(--foreground);
     line-height: 1.5;
+    letter-spacing: -0.011em;
   }
 
-  /* Refined, quiet scrollbar */
+  /* Apple-style ultra-minimal quiet scrollbar */
   ::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(104, 115, 109, 0.2);
+    background: rgba(112, 112, 112, 0.25);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(23, 74, 58, 0.35);
+    background: rgba(0, 113, 227, 0.4);
   }
 }
 
-/* Subtle utility classes for clean human design */
+/* Apple typography & surface utilities */
+.bg-canvas {
+  background-color: #f5f5f7;
+}
+
+.bg-paper {
+  background-color: #ffffff;
+}
+
+.bg-cool-wash {
+  background-color: #e8e8ed;
+}
+
+.bg-faded-surface {
+  background-color: #fafafc;
+}
+
+.text-primary-ink {
+  color: #1d1d1f;
+}
+
+.text-mid-gray {
+  color: #707070;
+}
+
+.text-deep-gray {
+  color: #474747;
+}
+
+.text-electric-blue {
+  color: #0071e3;
+}
+
+.text-link-blue {
+  color: #0066cc;
+}
+
+.border-hairline {
+  border-color: #d6d6d6;
+}
+
+/* Backward compatibility aliases */
 .bg-warm-bg {
-  background-color: #F7F6F2;
+  background-color: #f5f5f7;
 }
 
 .bg-surface {
-  background-color: #FFFFFF;
+  background-color: #ffffff;
 }
 
 .text-charcoal {
-  color: #1F2522;
+  color: #1d1d1f;
 }
 
 .text-muted-forest {
-  color: #68736D;
+  color: #707070;
 }
 
 .border-warm {
-  border-color: #E3E4DF;
+  border-color: #d6d6d6;
 }
 
+/* Apple Card Style - 28px border radius, borderless or hairline, pure white canvas */
+.apple-card {
+  background-color: #ffffff;
+  border-radius: 28px;
+  border: 1px solid rgba(214, 214, 214, 0.6);
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .apple-card {
+  background-color: #1d1d1f;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Apple Pill Buttons */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #174A3A;
-  color: #FFFFFF;
+  background-color: #0071e3;
+  color: #ffffff;
   font-weight: 500;
   font-size: 0.875rem;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  transition: background-color 150ms ease, transform 100ms ease;
+  padding: 0.55rem 1.25rem;
+  border-radius: 980px;
+  letter-spacing: -0.01em;
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: none;
 }
 
 .btn-primary:hover {
-  background-color: #133E31;
+  background-color: #0077ed;
+  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
 }
 
 .btn-secondary {
@@ -107,17 +185,31 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #FFFFFF;
-  color: #1F2522;
+  background-color: #e8e8ed;
+  color: #1d1d1f;
   font-weight: 500;
   font-size: 0.875rem;
-  padding: 0.5rem 0.875rem;
-  border-radius: 0.5rem;
-  border: 1px solid #E3E4DF;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  padding: 0.55rem 1.125rem;
+  border-radius: 980px;
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  letter-spacing: -0.01em;
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-secondary:hover {
-  background-color: #F2F1EC;
-  border-color: #D6D7D1;
+  background-color: #dedee3;
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+.dark .btn-secondary {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #f5f5f7;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.dark .btn-secondary:hover {
+  background-color: rgba(255, 255, 255, 0.16);
 }

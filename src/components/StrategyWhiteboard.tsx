@@ -74,10 +74,21 @@ import {
   PlaybookArchiveModal 
 } from './strategy/PlaybookArchiveModal';
 import { 
+  StrategyAudioRecorder 
+} from './strategy/StrategyAudioRecorder';
+import { 
+  StrategyAudioListModal 
+} from './strategy/StrategyAudioListModal';
+import { 
   subscribeToEventStrategyBoards, 
   saveStrategyBoard, 
   deleteStrategyBoard 
 } from '../lib/strategyStore';
+import { 
+  getLocalRecordingsForEvent, 
+  saveLocalRecordingMetadata 
+} from '../lib/audioRecordingStore';
+import { StrategyAudioRecording } from '../types';
 import { 
   Pencil, 
   ArrowRight, 
@@ -107,7 +118,8 @@ import {
   Smartphone,
   Tablet,
   Monitor,
-  RefreshCw
+  RefreshCw,
+  ListMusic
 } from 'lucide-react';
 
 interface StrategyWhiteboardProps {
@@ -275,6 +287,16 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
   const [savedBoards, setSavedBoards] = useState<StrategyBoardDoc[]>([]);
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+
+  // 4. Strategy Audio Discussions & Playbook Recordings State
+  const [recordings, setRecordings] = useState<StrategyAudioRecording[]>([]);
+  const [isAudioListModalOpen, setIsAudioListModalOpen] = useState<boolean>(false);
+
+  // Load recordings for event on mount or event switch
+  useEffect(() => {
+    const local = getLocalRecordingsForEvent(activeEventKey);
+    setRecordings(local);
+  }, [activeEventKey]);
 
   // Setup Web Speech API for voice dictation
   useEffect(() => {
@@ -630,6 +652,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
       custom_notes: customNotes,
       ai_analysis: aiAnalysis,
       teams_involved: teamsInvolved,
+      recordings: recordings.map(r => ({ ...r, audioBase64: undefined })),
       updated_at: Date.now(),
       updated_by: currentUser?.uid || 'offline_coach',
       updated_by_name: currentUser?.displayName || currentUser?.email || 'Strategy Coach'
@@ -698,6 +721,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
           custom_notes: customNotes,
           ai_analysis: aiAnalysis,
           teams_involved: teamsInvolved,
+          recordings: recordings.map(r => ({ ...r, audioBase64: undefined })),
           updated_at: Date.now(),
           updated_by: currentUser?.uid || 'offline_coach',
           updated_by_name: currentUser?.displayName || currentUser?.email || 'Strategy Coach'
@@ -719,7 +743,7 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         clearTimeout(autoSaveTimeoutRef.current);
       }
     };
-  }, [strokes, waypoints, tokens, annotations, customNotes, activePhase, allianceColor, ourStations, opposingStations, selectedMatch, canEdit]);
+  }, [strokes, waypoints, tokens, annotations, customNotes, activePhase, allianceColor, ourStations, opposingStations, selectedMatch, recordings, canEdit]);
 
   // Load Saved Board from Archive
   const handleLoadBoard = (board: StrategyBoardDoc) => {
@@ -739,6 +763,14 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
     setAnnotations(board.annotations || []);
     setCustomNotes(board.custom_notes || '');
     setAiAnalysis(board.ai_analysis);
+    if (board.recordings && board.recordings.length > 0) {
+      setRecordings(prev => {
+        const map = new Map<string, StrategyAudioRecording>();
+        prev.forEach(r => map.set(r.id, r));
+        board.recordings!.forEach(r => map.set(r.id, r));
+        return Array.from(map.values());
+      });
+    }
     setHistory([]);
     setFutureHistory([]);
   };
@@ -1031,6 +1063,16 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             </span>
           )}
 
+          {/* Strategy Audio Recordings Modal Trigger */}
+          <button
+            onClick={() => setIsAudioListModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#141816] hover:bg-[#EDECE6] dark:hover:bg-[#1E2422] text-[#1F2522] dark:text-[#E7ECE9] text-xs font-semibold border border-[#E3E4DF] dark:border-[#29312E] shadow-xs transition cursor-pointer"
+            title="Browse recorded audio strategy discussions and AI transcripts"
+          >
+            <Mic className="w-4 h-4 text-rose-500" />
+            <span>Strategy Audio ({recordings.length})</span>
+          </button>
+
           {/* Saved Playbooks Archive Modal Trigger */}
           <button
             onClick={() => setIsArchiveModalOpen(true)}
@@ -1208,6 +1250,8 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
             annotations={annotations}
             customNotes={customNotes}
             savedAnalysis={aiAnalysis}
+            recordings={recordings}
+            onOpenRecordingsList={() => setIsAudioListModalOpen(true)}
             onAnalysisGenerated={(analysis) => setAiAnalysis(analysis)}
           />
         </div>
@@ -1222,6 +1266,45 @@ export const StrategyWhiteboard: React.FC<StrategyWhiteboardProps> = ({
         onClose={() => setIsArchiveModalOpen(false)}
         onLoadBoard={handleLoadBoard}
         onDeleteBoard={handleDeleteBoard}
+      />
+
+      {/* 7. Strategy Audio Discussions & Playbook Recordings Modal */}
+      <StrategyAudioListModal
+        isOpen={isAudioListModalOpen}
+        onClose={() => setIsAudioListModalOpen(false)}
+        recordings={recordings}
+        onRecordingsChange={(updatedRecs) => {
+          setRecordings(updatedRecs);
+        }}
+        currentMatchNumber={selectedMatch}
+        eventKey={activeEventKey}
+        allianceColor={allianceColor}
+        teamsInvolved={[
+          ...ourStations.map(s => s.team_number),
+          ...opposingStations.map(s => s.team_number)
+        ]}
+        currentWhiteboardNotes={customNotes}
+        onAppendNotesToWhiteboard={(notes) => {
+          setCustomNotes(prev => prev ? `${prev.trim()}\n\n${notes}` : notes);
+        }}
+      />
+
+      {/* 8. Live Strategy Audio Recorder (Bottom Left Floating Button & Recording Console - Fullscreen & Standard) */}
+      <StrategyAudioRecorder
+        matchNumber={selectedMatch}
+        eventKey={activeEventKey}
+        allianceColor={allianceColor}
+        teamsInvolved={ourStations.map(s => s.team_number)}
+        currentNotes={customNotes}
+        isFullscreen={isFullscreenMap}
+        recordings={recordings}
+        onRecordingsChange={(updatedRecs) => {
+          setRecordings(updatedRecs);
+        }}
+        onOpenRecordingsList={() => setIsAudioListModalOpen(true)}
+        onAppendNotesToWhiteboard={(notes) => {
+          setCustomNotes(prev => prev ? `${prev.trim()}\n\n${notes}` : notes);
+        }}
       />
 
       {/* 7. FULLSCREEN TABLET & PHONE DRAWING OVERLAY (Auto-Fit Screen Engine with Collapsible Floating Controls) */}

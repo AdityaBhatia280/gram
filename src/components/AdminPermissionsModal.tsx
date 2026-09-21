@@ -66,7 +66,8 @@ import {
   setMatch13Disabled,
   getClientMatch13Key,
   setClientMatch13Key,
-  testMatch13Ping
+  testMatch13Ping,
+  safeStringifyMessage
 } from '../lib/match13Api';
 import { ScoutingAssignmentManager } from './ScoutingAssignmentManager';
 
@@ -223,8 +224,9 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
   const assignableRoles = getAssignableRoles();
 
-  const showNotification = (msg: string) => {
-    setStatusMsg(msg);
+  const showNotification = (msg: any) => {
+    const text = typeof msg === 'string' ? msg : safeStringifyMessage(msg);
+    setStatusMsg(text);
     setTimeout(() => setStatusMsg(null), 3500);
   };
 
@@ -332,9 +334,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
         message: `Connected successfully! Retrieved ${result.length} matches for ${currentEventKey}`
       });
     } catch (err: any) {
+      const errStr = safeStringifyMessage(err?.message) || safeStringifyMessage(err) || 'Connection failed';
       setPingStatus({
         status: 'failed',
-        message: `TBA Error: ${err?.message || 'Connection failed'}`
+        message: `TBA Error: ${errStr}`
       });
     }
   };
@@ -349,21 +352,23 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
     setMatch13PingStatus({ status: 'testing', message: 'Testing Match 13 API connection...' });
     try {
       const result = await testMatch13Ping(currentEventKey, match13KeyInput.trim());
-      if (result.success) {
+      const msgStr = typeof result?.message === 'string' ? result.message : safeStringifyMessage(result?.message);
+      if (result?.success) {
         setMatch13PingStatus({
           status: 'success',
-          message: result.message
+          message: msgStr || 'Connected successfully!'
         });
       } else {
         setMatch13PingStatus({
           status: 'failed',
-          message: result.message || 'Match 13 connection failed'
+          message: msgStr || 'Match 13 connection failed'
         });
       }
     } catch (err: any) {
+      const errStr = typeof err?.message === 'string' ? err.message : (safeStringifyMessage(err?.message) || safeStringifyMessage(err) || 'Connection failed');
       setMatch13PingStatus({
         status: 'failed',
-        message: `Match 13 Error: ${err?.message || 'Connection failed'}`
+        message: `Match 13 Error: ${errStr}`
       });
     }
   };
@@ -523,25 +528,25 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs">
+      <div className="bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 rounded-[28px] w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white ${
-              canManage ? 'bg-[#174A3A]' : 'bg-[#1E2422]'
+        <div className="px-6 py-5 border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between bg-white dark:bg-[#1d1d1f]">
+          <div className="flex items-center gap-3.5">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white ${
+              canManage ? 'bg-[#0071e3]' : 'bg-[#1d1d1f] dark:bg-[#2c2c2e]'
             }`}>
-              {canManage ? <ShieldCheck className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+              {canManage ? <ShieldCheck className="w-5 h-5" /> : <Users className="w-5 h-5" />}
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+              <h2 className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {canManage 
                   ? (isSuperAdmin ? 'Primary Admin & Team Roster' : isCaptain ? 'Captain Control & Team Roster' : 'Admin Control & Team Roster')
                   : 'Team 7503 Roster Directory'}
               </h2>
-              <p className="text-[11px] text-[#68736D] dark:text-[#8B9892]">
-                Team 7503 Radicubs • Event: <span className="font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">{currentEventKey}</span>
+              <p className="text-xs text-[#86868b]">
+                Team 7503 Radicubs • Event: <span className="font-mono font-bold text-[#0071e3] dark:text-[#3898ec]">{currentEventKey}</span>
               </p>
             </div>
           </div>
@@ -549,21 +554,21 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
           <button
             id="admin-modal-close-btn"
             onClick={onClose}
-            className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Navigation (Visible for Leadership) */}
         {canManage && (
-          <div className="px-5 py-2 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <div className="px-6 py-3 border-b border-[#d6d6d6]/40 dark:border-white/10 bg-[#f5f5f7]/60 dark:bg-[#2c2c2e]/60 flex flex-wrap items-center gap-2 text-xs font-medium">
             <button
               onClick={() => setActiveTab('users')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'users'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-white dark:hover:bg-[#1d1d1f]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -577,16 +582,16 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('assignments')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'assignments'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-white dark:hover:bg-[#1d1d1f]'
               }`}
             >
               <ClipboardList className="w-3.5 h-3.5" />
               <span>Scout Assignments</span>
               {assignments.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white font-mono text-[10px]">
+                <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white font-mono text-[10px]">
                   {assignments.length}
                 </span>
               )}
@@ -594,10 +599,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('settings')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-white dark:hover:bg-[#1d1d1f]'
               }`}
             >
               <Key className="w-3.5 h-3.5" />
@@ -606,10 +611,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('pit')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'pit'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] font-semibold shadow-xs'
-                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-white dark:hover:bg-[#1d1d1f]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -618,10 +623,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('testing')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'testing'
-                  ? 'bg-white dark:bg-[#181D1B] text-amber-600 dark:text-amber-400 font-semibold shadow-xs'
-                  : 'text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522]'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-white dark:hover:bg-[#1d1d1f]'
               }`}
             >
               <FlaskConical className="w-3.5 h-3.5" />
@@ -635,10 +640,10 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
 
             <button
               onClick={() => setActiveTab('reset')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ml-auto ${
+              className={`px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer ml-auto ${
                 activeTab === 'reset'
-                  ? 'bg-rose-500 text-white font-semibold shadow-xs'
-                  : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -651,7 +656,7 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
         {statusMsg && (
           <div className="px-5 py-2 bg-[#E7F0EA] dark:bg-[#1A2E26] border-b border-[#A8C7B8]/30 flex items-center gap-2 text-xs text-[#174A3A] dark:text-[#A8C7B8]">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{statusMsg}</span>
+            <span>{typeof statusMsg === 'string' ? statusMsg : safeStringifyMessage(statusMsg)}</span>
           </div>
         )}
 
@@ -969,13 +974,13 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                     {pingStatus.status === 'success' && (
                       <span className="text-[#2F6B55] dark:text-[#A8C7B8] font-medium flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5" />
-                        {pingStatus.message}
+                        {typeof pingStatus.message === 'string' ? pingStatus.message : safeStringifyMessage(pingStatus.message)}
                       </span>
                     )}
                     {pingStatus.status === 'failed' && (
                       <span className="text-rose-600 font-medium flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        {pingStatus.message}
+                        {typeof pingStatus.message === 'string' ? pingStatus.message : safeStringifyMessage(pingStatus.message)}
                       </span>
                     )}
                   </div>
@@ -1057,13 +1062,13 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                     {match13PingStatus.status === 'success' && (
                       <span className="text-[#2F6B55] dark:text-[#A8C7B8] font-medium flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5" />
-                        {match13PingStatus.message}
+                        {typeof match13PingStatus.message === 'string' ? match13PingStatus.message : safeStringifyMessage(match13PingStatus.message)}
                       </span>
                     )}
                     {match13PingStatus.status === 'failed' && (
                       <span className="text-rose-600 font-medium flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        {match13PingStatus.message}
+                        {typeof match13PingStatus.message === 'string' ? match13PingStatus.message : safeStringifyMessage(match13PingStatus.message)}
                       </span>
                     )}
                   </div>

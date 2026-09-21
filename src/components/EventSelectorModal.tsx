@@ -28,7 +28,7 @@ import {
 } from '../lib/tbaApi';
 import { getActiveHomeTeam } from '../lib/scoutingStore';
 import { sortEventsByDateDesc, setGlobalActiveEvent } from '../lib/globalEventService';
-import { getClientMatch13Key, setClientMatch13Key, testMatch13Ping } from '../lib/match13Api';
+import { getClientMatch13Key, setClientMatch13Key, testMatch13Ping, safeStringifyMessage } from '../lib/match13Api';
 
 interface EventSelectorModalProps {
   isOpen: boolean;
@@ -98,17 +98,19 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     try {
       const targetEvent = activeKey || activeEventKey || '2026txirv';
       const res = await testMatch13Ping(targetEvent, match13KeyInput);
+      const cleanMessage = typeof res?.message === 'string' ? res.message : safeStringifyMessage(res?.message);
       setMatch13TestResult({
-        success: res.success,
-        message: res.message
+        success: Boolean(res?.success),
+        message: cleanMessage || (res?.success ? 'Connected successfully!' : 'Connection failed')
       });
-      if (res.success && match13KeyInput.trim()) {
+      if (res?.success && match13KeyInput.trim()) {
         setClientMatch13Key(match13KeyInput);
       }
     } catch (err: any) {
+      const errText = typeof err?.message === 'string' ? err.message : (safeStringifyMessage(err?.message) || safeStringifyMessage(err) || 'Connection failed');
       setMatch13TestResult({
         success: false,
-        message: `Connection failed: ${err?.message || err}`
+        message: `Connection failed: ${errText}`
       });
     } finally {
       setIsTestingMatch13(false);
@@ -234,34 +236,34 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fadeIn">
       <div 
         id="event-selector-modal"
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#1F2522] dark:text-[#E7ECE9] shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] shadow-2xl overflow-hidden"
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between bg-[#F7F6F2] dark:bg-[#1E2422]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] flex items-center justify-center shrink-0">
+        <div className="px-6 py-5 border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between bg-white dark:bg-[#1d1d1f]">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec] flex items-center justify-center shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold">
+                <h2 className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Competition Event
                 </h2>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-medium uppercase">
+                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec] font-semibold uppercase">
                   ACTIVE: {activeKey}
                 </span>
               </div>
-              <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+              <p className="text-xs text-[#86868b]">
                 Official FRC schedule sorted chronologically from newest to oldest
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9] transition-colors cursor-pointer"
+            className="p-2 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -269,24 +271,24 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
         {/* Primary Admin Notice or Read-Only Lock Banner */}
         {canChangeEvent ? (
-          <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2">
+          <div className="mx-6 mt-4 px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
                 <strong>Primary Admin Authority:</strong> Changing the event here will automatically change the competition for <strong>everyone</strong> across the team in real time.
               </span>
             </div>
-            <span className="text-[10px] font-mono font-bold bg-emerald-200 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 rounded shrink-0">
+            <span className="text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
               TEAM SYNC ACTIVE
             </span>
           </div>
         ) : (
-          <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+          <div className="mx-6 mt-4 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold">Event Switching Restricted</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-900 dark:text-amber-200">
                   READ ONLY
                 </span>
               </div>
@@ -299,30 +301,30 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
         {/* Transient Permission Alert if non-admin attempted to change */}
         {permissionNotice && (
-          <div className="mx-4 mt-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
+          <div className="mx-6 mt-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
             <Lock className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{permissionNotice}</span>
           </div>
         )}
 
         {/* Custom Event Key Input & Shortcuts */}
-        <div className="p-4 border-b border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] space-y-3">
+        <div className="p-6 border-b border-[#d6d6d6]/40 dark:border-white/10 bg-white dark:bg-[#1d1d1f] space-y-3.5">
           <form onSubmit={handleCustomSubmit} className="flex gap-2">
             <div className="relative flex-1">
-              <Globe2 className="w-4 h-4 text-[#68736D] absolute left-3 top-2.5" />
+              <Globe2 className="w-4 h-4 text-[#86868b] absolute left-3.5 top-3" />
               <input
                 type="text"
                 value={customKeyInput}
                 onChange={(e) => setCustomKeyInput(e.target.value)}
                 disabled={!canChangeEvent}
                 placeholder={canChangeEvent ? "Enter any TBA event key (e.g. 2026txfar, 2026txfor, 2026txcmp)..." : "Only Primary Admin can enter custom event keys"}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full pl-10 pr-4 py-2.5 text-xs rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3] disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
             <button
               type="submit"
               disabled={!canChangeEvent || !customKeyInput.trim()}
-              className="px-4 py-2 text-xs font-medium rounded-lg bg-[#174A3A] hover:bg-[#133E31] disabled:opacity-50 text-white transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+              className="h-10 px-5 text-xs font-medium rounded-full bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-50 text-white transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0 shadow-xs"
               title={canChangeEvent ? "Set event for everyone" : "Only Primary Admin can change event"}
             >
               {canChangeEvent ? <Plus className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -332,18 +334,18 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
           {/* Quick Shortcuts */}
           <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-            <span className="text-[11px] font-mono text-[#68736D] mr-1">Quick:</span>
+            <span className="text-[11px] font-mono text-[#86868b] mr-1">Quick:</span>
             {popularShortcuts.map(sc => (
               <button
                 key={sc.key}
                 type="button"
                 onClick={() => canChangeEvent ? handleSelect(sc.key, sc.label) : setPermissionNotice(`Only the Primary Admin (${SUPER_ADMIN_EMAIL}) can switch events.`)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
+                className={`px-3 py-1 rounded-full text-[11px] font-mono border transition-colors ${
                   activeKey.toLowerCase() === sc.key.toLowerCase()
-                    ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A] text-[#174A3A] dark:text-[#A8C7B8] font-medium'
+                    ? 'bg-[#0071e3] border-[#0071e3] text-white font-medium shadow-xs'
                     : canChangeEvent
-                    ? 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] cursor-pointer'
-                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] opacity-60 cursor-not-allowed'
+                    ? 'bg-[#f5f5f7] dark:bg-[#2c2c2e] border-[#d6d6d6]/60 dark:border-white/10 text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#38383a] cursor-pointer'
+                    : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] border-[#d6d6d6]/60 dark:border-white/10 text-[#86868b] opacity-60 cursor-not-allowed'
                 }`}
                 title={canChangeEvent ? `Switch to ${sc.label} for all scouters` : `Locked (Primary Admin only)`}
               >
@@ -353,15 +355,15 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
           </div>
 
           {/* Live TBA Transparency & Client Key Drawer Toggle */}
-          <div className="pt-2 border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 text-[#68736D]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="pt-2.5 border-t border-[#d6d6d6]/40 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-[#86868b]">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Direct TBA:</span>
               <a
                 href={`https://www.thebluealliance.com/event/${activeKey}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-[#174A3A] dark:text-[#A8C7B8] hover:underline flex items-center gap-0.5"
+                className="font-mono text-[#0071e3] dark:text-[#3898ec] hover:underline flex items-center gap-0.5"
               >
                 thebluealliance.com/event/{activeKey}
                 <ExternalLink className="w-2.5 h-2.5" />
@@ -372,14 +374,14 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowKeyConfig(!showKeyConfig)}
-                className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1.5 font-mono text-[10px] cursor-pointer px-2 py-1 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]"
+                className="text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#3898ec] flex items-center gap-1.5 font-mono text-[10px] cursor-pointer px-3 py-1 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/60 dark:border-white/10 transition-colors"
               >
-                <Key className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                <Key className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                 <span>API Keys</span>
-                <span className={`px-1 py-0.2 rounded text-[9px] ${getClientTBAKey() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
+                <span className={`px-2 py-0.5 rounded-full text-[9px] ${getClientTBAKey() ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
                   TBA: {getClientTBAKey() ? 'Custom' : 'Proxy'}
                 </span>
-                <span className={`px-1 py-0.2 rounded text-[9px] ${getClientMatch13Key() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
+                <span className={`px-2 py-0.5 rounded-full text-[9px] ${getClientMatch13Key() ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
                   M13: {getClientMatch13Key() ? 'Custom' : 'Default'}
                 </span>
               </button>
@@ -521,7 +523,7 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                         : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50'
                     }`}>
                       {match13TestResult.success ? '✓ ' : '✕ '}
-                      {match13TestResult.message}
+                      {typeof match13TestResult.message === 'string' ? match13TestResult.message : safeStringifyMessage(match13TestResult.message)}
                     </div>
                   )}
                 </div>
@@ -531,18 +533,18 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
         </div>
 
         {/* Filter Bar: Season Tabs & Search */}
-        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422]">
+        <div className="px-6 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#d6d6d6]/40 dark:border-white/10 bg-white dark:bg-[#1d1d1f]">
           {/* Season Filter Chips */}
-          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10 text-xs">
             {(['all', '2026', '2025', '2024', '2023'] as const).map(season => (
               <button
                 key={season}
                 type="button"
                 onClick={() => setSeasonFilter(season)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
                   seasonFilter === season
-                    ? 'bg-[#174A3A] text-white'
-                    : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+                    ? 'bg-[#0071e3] text-white shadow-xs'
+                    : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
                 }`}
               >
                 {season === 'all' ? 'All Seasons' : `${season}`}
@@ -553,31 +555,31 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
           {/* Search Box */}
           <div className="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs">
             <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-[#68736D] absolute left-3 top-2" />
+              <Search className="w-3.5 h-3.5 text-[#86868b] absolute left-3.5 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search event or city..."
-                className="w-full pl-8 pr-3 py-1 text-xs rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
               />
             </div>
             <button
               onClick={loadEvents}
               disabled={loading}
-              className="p-1 text-[#68736D] hover:text-[#1F2522] rounded-md transition-colors cursor-pointer"
+              className="p-2 text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] transition-colors cursor-pointer"
               title="Refresh events"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#174A3A]' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#0071e3]' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Date Ordering Notice */}
-        <div className="px-4 py-2 bg-[#F2F1EC] dark:bg-[#151A18] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-[11px] text-[#68736D] font-mono">
+        <div className="px-6 py-2 bg-[#f5f5f7]/60 dark:bg-[#2c2c2e]/60 border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between text-[11px] text-[#86868b] font-mono">
           <div className="flex items-center gap-1.5">
-            <ArrowDownNarrowWide className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-            <span className="font-semibold uppercase tracking-wider text-[#174A3A] dark:text-[#A8C7B8]">
+            <ArrowDownNarrowWide className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec]" />
+            <span className="font-semibold uppercase tracking-wider text-[#0071e3] dark:text-[#3898ec]">
               Sorted by date:
             </span>
             <span>Most recent to oldest</span>
@@ -586,17 +588,17 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
         </div>
 
         {/* Events List */}
-        <div className="p-4 overflow-y-auto max-h-[420px] space-y-2">
+        <div className="p-6 overflow-y-auto max-h-[420px] space-y-2.5">
           {sortedAndFilteredEvents.length === 0 ? (
-            <div className="py-8 px-4 text-center space-y-3 bg-[#F7F6F2] dark:bg-[#1E2422] rounded-lg border border-dashed border-[#E3E4DF] dark:border-[#29312E]">
-              <p className="text-xs text-[#68736D] font-mono">
+            <div className="py-10 px-4 text-center space-y-3 bg-[#f5f5f7] dark:bg-[#2c2c2e] rounded-2xl border border-dashed border-[#d6d6d6]/80 dark:border-white/10">
+              <p className="text-xs text-[#86868b] font-mono">
                 No events matched your search "{searchQuery}".
               </p>
               {searchQuery.trim() && canChangeEvent && (
                 <button
                   type="button"
                   onClick={() => handleSelect(searchQuery.trim().toLowerCase())}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-[#0071e3] text-white text-xs font-medium hover:bg-[#0077ed] transition-colors cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add "{searchQuery.trim()}" as Active Event for Team</span>
@@ -614,45 +616,45 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                 <div
                   key={event.key}
                   onClick={() => canChangeEvent ? handleSelect(event.key, event.name) : setPermissionNotice(`Only Primary Admin (${SUPER_ADMIN_EMAIL}) can change the active competition.`)}
-                  className={`p-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${
+                  className={`p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
                     isSelected
-                      ? 'border-[#174A3A] bg-[#E7F0EA] dark:bg-[#1A2E26] shadow-xs'
+                      ? 'border-[#0071e3] bg-[#0071e3]/5 dark:bg-[#0071e3]/10 shadow-xs'
                       : canChangeEvent
-                      ? 'border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F7F6F2] dark:hover:bg-[#1E2422] bg-white dark:bg-[#181D1B] cursor-pointer'
-                      : 'border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] opacity-85 cursor-not-allowed'
+                      ? 'border-[#d6d6d6]/60 dark:border-white/10 hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] bg-white dark:bg-[#1d1d1f] cursor-pointer'
+                      : 'border-[#d6d6d6]/60 dark:border-white/10 bg-white dark:bg-[#1d1d1f] opacity-85 cursor-not-allowed'
                   }`}
                 >
-                  <div className="space-y-1 min-w-0">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9]">
+                      <span className="font-semibold text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">
                         {event.name}
                       </span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D]">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-[#86868b]">
                         {event.key}
                       </span>
                       {isSelected && (
-                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-[#174A3A] text-white flex items-center gap-1">
+                        <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#0071e3] text-white flex items-center gap-1 shadow-xs">
                           <Check className="w-2.5 h-2.5" />
                           <span>ACTIVE FOR TEAM</span>
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2.5 text-[11px] text-[#68736D] flex-wrap">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#86868b] flex-wrap">
                       {/* Prominent Date Badge */}
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#174A3A] dark:text-[#A8C7B8] bg-[#E7F0EA] dark:bg-[#1A2E26] px-1.5 py-0.5 rounded border border-[#174A3A]/20">
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#0071e3] dark:text-[#3898ec] bg-[#0071e3]/10 px-2 py-0.5 rounded-full">
                         <Calendar className="w-3 h-3" />
                         {dateRange}
                       </span>
 
                       {(event.city || event.state_prov) && (
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-[#68736D]" />
+                          <MapPin className="w-3 h-3 text-[#86868b]" />
                           {[event.city, event.state_prov, event.country].filter(Boolean).join(', ')}
                         </span>
                       )}
 
                       {event.event_type_string && (
-                        <span className="text-[10px] text-[#68736D] border-l border-[#E3E4DF] dark:border-[#29312E] pl-2 font-mono">
+                        <span className="text-[10px] text-[#86868b] border-l border-[#d6d6d6]/60 dark:border-white/10 pl-2 font-mono">
                           {event.event_type_string}
                         </span>
                       )}
@@ -661,8 +663,8 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
 
                   <div className="shrink-0 pl-2">
                     {isSelected ? (
-                      <div className="w-6 h-6 rounded-full bg-[#174A3A] text-white flex items-center justify-center">
-                        <Check className="w-3.5 h-3.5" />
+                      <div className="w-7 h-7 rounded-full bg-[#0071e3] text-white flex items-center justify-center shadow-xs">
+                        <Check className="w-4 h-4" />
                       </div>
                     ) : canChangeEvent ? (
                       <button
@@ -671,16 +673,16 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
                           e.stopPropagation();
                           handleSelect(event.key, event.name);
                         }}
-                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-[#E7F0EA] dark:bg-[#1A2E26] hover:bg-[#174A3A] text-[#174A3A] hover:text-white dark:text-[#A8C7B8] dark:hover:text-white transition-colors cursor-pointer"
+                        className="h-8 px-4 text-xs font-medium rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3] text-[#0071e3] hover:text-white dark:text-[#3898ec] dark:hover:text-white transition-all cursor-pointer"
                       >
                         Select
                       </button>
                     ) : (
                       <div 
-                        className="flex items-center gap-1 text-[11px] text-[#8B9892] px-2 py-1 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]"
+                        className="flex items-center gap-1 text-[11px] text-[#86868b] px-2.5 py-1 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/60 dark:border-white/10"
                         title={`Only Primary Admin (${SUPER_ADMIN_EMAIL}) can switch events`}
                       >
-                        <Lock className="w-3 h-3 text-[#8B9892]" />
+                        <Lock className="w-3 h-3 text-[#86868b]" />
                         <span>Admin Only</span>
                       </div>
                     )}
@@ -692,16 +694,16 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 border-t border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] flex items-center justify-between text-xs text-[#68736D]">
+        <div className="px-6 py-4 border-t border-[#d6d6d6]/40 dark:border-white/10 bg-white dark:bg-[#1d1d1f] flex items-center justify-between text-xs text-[#86868b]">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-            <span>Active Event: <strong className="font-mono text-[#1F2522] dark:text-[#E7ECE9]">{activeKey}</strong></span>
+            <Sparkles className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec]" />
+            <span>Active Event: <strong className="font-mono text-[#1d1d1f] dark:text-[#f5f5f7]">{activeKey}</strong></span>
           </div>
           <a
             href={`https://www.thebluealliance.com/team/${getActiveHomeTeam()}`}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 text-[#174A3A] dark:text-[#A8C7B8] hover:underline"
+            className="flex items-center gap-1 text-[#0071e3] dark:text-[#3898ec] hover:underline"
           >
             <span>Team {getActiveHomeTeam()} on TBA</span>
             <ExternalLink className="w-3 h-3" />

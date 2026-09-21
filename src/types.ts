@@ -820,9 +820,41 @@ export interface StrategyBoardDoc {
   custom_notes: string;
   ai_analysis?: AIStrategyAnalysis;
   teams_involved: string[]; // For filtering, e.g. ["7503", "9182", "6369"]
+  recordings?: StrategyAudioRecording[];
   updated_at: number;
   updated_by: string;
   updated_by_name: string;
 }
+
+export interface StrategyAudioTacticalCommitment {
+  stationOrTeam: string;
+  phase: 'auto' | 'teleop' | 'endgame' | 'general';
+  commitment: string;
+}
+
+export interface StrategyAudioSummary {
+  shortSummary: string;
+  keyDiscussionPoints: string[];
+  tacticalCommitments: StrategyAudioTacticalCommitment[];
+  allianceRisksOrContingencies: string[];
+}
+
+export interface StrategyAudioRecording {
+  id: string;
+  createdAt: number;
+  durationSeconds: number;
+  matchNumber: string;
+  eventKey: string;
+  title: string;
+  audioBlobUrl?: string; // In-memory playback URL
+  audioBase64?: string; // Stored audio base64 or audio data
+  mimeType: string;
+  fileSizeBytes?: number;
+  transcript?: string;
+  aiSummary?: StrategyAudioSummary;
+  analyzedAt?: number;
+  recordedBy?: string;
+}
+
 
 

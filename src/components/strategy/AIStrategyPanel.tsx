@@ -19,9 +19,12 @@ import {
   Send, 
   RefreshCw, 
   Zap,
-  Check
+  Check,
+  Mic,
+  ListMusic
 } from 'lucide-react';
 import { analyzeStrategyWithAI, askStrategyAICoach } from '../../lib/strategyStore';
+import { StrategyAudioRecording } from '../../types';
 
 interface AIStrategyPanelProps {
   matchNumber: string;
@@ -36,6 +39,8 @@ interface AIStrategyPanelProps {
   annotations: StrategyAnnotation[];
   customNotes: string;
   savedAnalysis?: AIStrategyAnalysis;
+  recordings?: StrategyAudioRecording[];
+  onOpenRecordingsList?: () => void;
   onAnalysisGenerated: (analysis: AIStrategyAnalysis) => void;
 }
 
@@ -52,6 +57,8 @@ export const AIStrategyPanel: React.FC<AIStrategyPanelProps> = ({
   annotations,
   customNotes,
   savedAnalysis,
+  recordings = [],
+  onOpenRecordingsList,
   onAnalysisGenerated
 }) => {
   const [loading, setLoading] = useState(false);
@@ -89,6 +96,14 @@ export const AIStrategyPanel: React.FC<AIStrategyPanelProps> = ({
       endPoint: s.points?.[(s.points?.length || 1) - 1] || { x: 0, y: 0 }
     }));
 
+    const audioRecordingsSummary = recordings.map(r => ({
+      title: r.title,
+      matchNumber: r.matchNumber,
+      durationSeconds: r.durationSeconds,
+      transcript: r.transcript,
+      aiSummary: r.aiSummary
+    }));
+
     const result = await analyzeStrategyWithAI({
       matchNumber,
       eventKey,
@@ -100,7 +115,8 @@ export const AIStrategyPanel: React.FC<AIStrategyPanelProps> = ({
       waypoints,
       tokens,
       annotations,
-      customNotes
+      customNotes,
+      audioRecordingsSummary
     });
 
     setLoading(false);
@@ -130,7 +146,16 @@ export const AIStrategyPanel: React.FC<AIStrategyPanelProps> = ({
       analysis,
       customNotes,
       waypointsCount: waypoints.length,
-      strokesCount: strokes.length
+      strokesCount: strokes.length,
+      recordings: recordings.map(r => ({
+        title: r.title,
+        matchNumber: r.matchNumber,
+        durationSeconds: r.durationSeconds,
+        transcript: r.transcript,
+        shortSummary: r.aiSummary?.shortSummary,
+        tacticalCommitments: r.aiSummary?.tacticalCommitments,
+        keyDiscussionPoints: r.aiSummary?.keyDiscussionPoints
+      }))
     };
 
     const res = await askStrategyAICoach(userText, context);
@@ -380,6 +405,62 @@ export const AIStrategyPanel: React.FC<AIStrategyPanelProps> = ({
         <div className="flex items-center gap-2 text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
           <MessageSquare className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
           <span>ASK STRATEGY COACH (AI Q&A)</span>
+        </div>
+
+        {/* Recorded Audio Discussions Awareness Badge */}
+        {recordings && recordings.length > 0 && (
+          <div className="flex items-center justify-between p-2 rounded-lg bg-[#E7F0EA] dark:bg-[#15231C] border border-[#174A3A]/30 text-xs">
+            <div className="flex items-center gap-2">
+              <Mic className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+              <span className="font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                {recordings.length} Strategy Discussion{recordings.length > 1 ? 's' : ''} Attached
+              </span>
+            </div>
+            {onOpenRecordingsList && (
+              <button
+                type="button"
+                onClick={onOpenRecordingsList}
+                className="text-[11px] font-bold text-[#174A3A] dark:text-[#48C78E] hover:underline cursor-pointer flex items-center gap-1"
+              >
+                <ListMusic className="w-3 h-3" />
+                <span>Listen & Review</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Quick query chips */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {recordings && recordings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setChatQuestion("In this match, what did we talk about in our recorded strategy discussion?");
+              }}
+              className="px-2 py-1 rounded-md bg-[#F0F2EE] dark:bg-[#1E2522] hover:bg-[#E3E5DF] text-[11px] text-[#174A3A] dark:text-[#A8C7B8] font-medium border border-[#E3E4DF] dark:border-[#2B3530] transition cursor-pointer flex items-center gap-1"
+            >
+              <Mic className="w-3 h-3 text-rose-500" />
+              <span>"What did we discuss in our recording?"</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setChatQuestion("What are each team's tactical commitments for auto and teleop?");
+            }}
+            className="px-2 py-1 rounded-md bg-[#F0F2EE] dark:bg-[#1E2522] hover:bg-[#E3E5DF] text-[11px] text-[#174A3A] dark:text-[#A8C7B8] font-medium border border-[#E3E4DF] dark:border-[#2B3530] transition cursor-pointer"
+          >
+            <span>"What are our tactical commitments?"</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setChatQuestion("Are there any robot collisions or bottlenecks in our auto plan?");
+            }}
+            className="px-2 py-1 rounded-md bg-[#F0F2EE] dark:bg-[#1E2522] hover:bg-[#E3E5DF] text-[11px] text-[#174A3A] dark:text-[#A8C7B8] font-medium border border-[#E3E4DF] dark:border-[#2B3530] transition cursor-pointer"
+          >
+            <span>"Check for collision bottlenecks"</span>
+          </button>
         </div>
 
         {/* Chat History Box */}

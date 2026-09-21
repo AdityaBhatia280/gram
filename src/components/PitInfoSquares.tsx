@@ -243,7 +243,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
       case 'current_qual_match': {
         if (!currentOrLatestMatch) {
           return (
-            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#68736D] text-xs font-mono">
+            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#86868b] text-xs font-mono">
               <span>No match schedule loaded</span>
             </div>
           );
@@ -256,14 +256,14 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         const blueWon = isFinished && blueScore > redScore;
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+              <span className="text-xs font-mono font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 QUAL {m.match_number}
               </span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold uppercase ${
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${
                 isFinished 
-                  ? 'bg-[#E3E4DF] dark:bg-[#29312E] text-[#1F2522] dark:text-[#E7ECE9]' 
+                  ? 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#86868b]' 
                   : 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 animate-pulse'
               }`}>
                 {isFinished ? 'FINAL SCORE' : 'LIVE ON FIELD'}
@@ -271,11 +271,11 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             </div>
 
             {/* Red Alliance */}
-            <div className={`p-2 rounded-lg border flex items-center justify-between text-xs font-mono transition-colors ${
-              redWon ? 'bg-rose-500/15 border-rose-500/40 text-rose-900 dark:text-rose-200' : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E]'
+            <div className={`p-2.5 rounded-2xl border flex items-center justify-between text-xs font-mono transition-colors ${
+              redWon ? 'bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200' : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] border-[#d6d6d6]/40 dark:border-white/10'
             }`}>
               <div className="flex items-center gap-1.5 overflow-hidden">
-                <span className="px-1 py-0.2 rounded bg-rose-600 text-white text-[9px] font-bold">RED</span>
+                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold">RED</span>
                 <span className="truncate text-[11px] font-medium">
                   {m.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ')}
                 </span>
@@ -284,11 +284,11 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             </div>
 
             {/* Blue Alliance */}
-            <div className={`p-2 rounded-lg border flex items-center justify-between text-xs font-mono transition-colors ${
-              blueWon ? 'bg-blue-500/15 border-blue-500/40 text-blue-900 dark:text-blue-200' : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E]'
+            <div className={`p-2.5 rounded-2xl border flex items-center justify-between text-xs font-mono transition-colors ${
+              blueWon ? 'bg-[#0071e3]/10 border-[#0071e3]/30 text-[#0071e3] dark:text-[#3898ec]' : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] border-[#d6d6d6]/40 dark:border-white/10'
             }`}>
               <div className="flex items-center gap-1.5 overflow-hidden">
-                <span className="px-1 py-0.2 rounded bg-blue-600 text-white text-[9px] font-bold">BLUE</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#0071e3] text-white text-[9px] font-bold">BLUE</span>
                 <span className="truncate text-[11px] font-medium">
                   {m.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ')}
                 </span>
@@ -303,7 +303,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         const m = nextGeneralQualMatch;
         if (!m) {
           return (
-            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#68736D] text-xs font-mono">
+            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#86868b] text-xs font-mono">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 mb-1" />
               <span>All scheduled quals complete</span>
             </div>
@@ -311,26 +311,26 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         }
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+              <span className="text-xs font-mono font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 QUAL {m.match_number}
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">
                 {getCountdownText(m)}
               </span>
             </div>
 
             <div className="space-y-1.5 font-mono text-[11px]">
-              <div className="p-1.5 rounded bg-rose-500/10 border border-rose-500/20 flex items-center justify-between">
+              <div className="p-2 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-between">
                 <span className="text-[9px] font-bold text-rose-700 dark:text-rose-300">RED ALLIANCE</span>
                 <span className="font-medium text-rose-800 dark:text-rose-200">
                   {m.alliances.red.team_keys.map(k => k.replace('frc', '')).join(' • ')}
                 </span>
               </div>
-              <div className="p-1.5 rounded bg-blue-500/10 border border-blue-500/20 flex items-center justify-between">
-                <span className="text-[9px] font-bold text-blue-700 dark:text-blue-300">BLUE ALLIANCE</span>
-                <span className="font-medium text-blue-800 dark:text-blue-200">
+              <div className="p-2 rounded-2xl bg-[#0071e3]/10 border border-[#0071e3]/20 flex items-center justify-between">
+                <span className="text-[9px] font-bold text-[#0071e3] dark:text-[#3898ec]">BLUE ALLIANCE</span>
+                <span className="font-medium text-[#0071e3] dark:text-[#3898ec]">
                   {m.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(' • ')}
                 </span>
               </div>
@@ -342,7 +342,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
               const sb = statboticsMatches?.[m.key];
               if (!m13 && !sb?.pred) {
                 return (
-                  <div className="text-[10px] text-[#68736D] dark:text-[#8B9892] font-mono text-center">
+                  <div className="text-[10px] text-[#86868b] font-mono text-center">
                     Next on field queue
                   </div>
                 );
@@ -373,7 +373,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
               }
 
               return (
-                <div className="flex items-center justify-between text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
+                <div className="flex items-center justify-between text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
                   <span className="font-semibold">{sourceLabel}: {isRedWin ? 'RED' : 'BLUE'} {winProb}%</span>
                   <span>{redScore > 0 || blueScore > 0 ? `${redScore.toFixed(0)} - ${blueScore.toFixed(0)}` : 'Projected'}</span>
                 </div>
@@ -387,8 +387,8 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         const m = ourNextMatch;
         if (!m) {
           return (
-            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#68736D] text-xs font-mono">
-              <CheckCircle2 className="w-5 h-5 text-[#174A3A] dark:text-[#A8C7B8] mb-1" />
+            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#86868b] text-xs font-mono">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 mb-1" />
               <span>No more quals for Team #{activeHomeTeam}</span>
             </div>
           );
@@ -427,44 +427,44 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         }
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white text-[10px] font-mono font-bold tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-[#0071e3] text-white text-[10px] font-mono font-bold tracking-wider">
                   RADICUBS!
                 </span>
-                <span className="text-xs font-mono font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                <span className="text-xs font-mono font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   MATCH Q{m.match_number}
                 </span>
               </div>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
-                isRed ? 'bg-rose-500 text-white' : 'bg-blue-600 text-white'
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                isRed ? 'bg-rose-500 text-white' : 'bg-[#0071e3] text-white'
               }`}>
                 {allianceColor} STATION
               </span>
             </div>
 
-            <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-1 text-[11px] font-mono">
-              <div className="flex items-center justify-between text-[#1F2522] dark:text-[#E7ECE9]">
-                <span className="text-[#68736D] text-[10px]">PARTNERS:</span>
+            <div className="p-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10 space-y-1 text-[11px] font-mono">
+              <div className="flex items-center justify-between text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <span className="text-[#86868b] text-[10px]">PARTNERS:</span>
                 <span className="font-semibold">{partners.join(', ')}</span>
               </div>
-              <div className="flex items-center justify-between text-[#68736D] dark:text-[#8B9892]">
+              <div className="flex items-center justify-between text-[#86868b]">
                 <span className="text-[10px]">OPPONENTS:</span>
                 <span>{opponents.join(', ')}</span>
               </div>
             </div>
 
             {myProb != null && (
-              <div className="flex items-center justify-between text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
+              <div className="flex items-center justify-between text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">
                 <span>{predSource} Win Prob: <strong>{myProb}%</strong></span>
                 {projText && <span>{projText}</span>}
               </div>
             )}
 
             <div className="flex items-center justify-between text-[11px] font-mono px-1">
-              <span className="text-[#68736D]">Countdown:</span>
-              <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-semibold">
+              <span className="text-[#86868b]">Countdown:</span>
+              <strong className="text-[#0071e3] dark:text-[#3898ec] font-semibold">
                 {getCountdownText(m)}
               </strong>
             </div>
@@ -481,40 +481,40 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         const dpr = ourStats?.tba_dpr ? ourStats.tba_dpr.toFixed(1) : '—';
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1 font-mono">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2 font-mono">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-[#0071e3] text-white text-[10px] font-bold">
                   RADICUBS!
                 </span>
-                <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[110px]">
+                <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate max-w-[110px]">
                   #{activeHomeTeam} {activeHomeTeamName}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-base font-extrabold text-[#174A3A] dark:text-[#A8C7B8]">
+                <span className="text-base font-extrabold text-[#0071e3] dark:text-[#3898ec]">
                   #{rankNum}
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-                <div className="text-[9px] text-[#68736D] uppercase">Record</div>
-                <div className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">{record}</div>
+              <div className="p-2 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10">
+                <div className="text-[9px] text-[#86868b] uppercase">Record</div>
+                <div className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">{record}</div>
               </div>
-              <div className="p-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-                <div className="text-[9px] text-[#68736D] uppercase">TBA OPR</div>
-                <div className="text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">{opr}</div>
+              <div className="p-2 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10">
+                <div className="text-[9px] text-[#86868b] uppercase">TBA OPR</div>
+                <div className="text-xs font-bold text-[#0071e3] dark:text-[#3898ec]">{opr}</div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] text-[#68736D] border-t border-[#E3E4DF] dark:border-[#29312E] pt-1">
-              <span>DPR: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{dpr}</strong></span>
+            <div className="flex items-center justify-between text-[10px] text-[#86868b] border-t border-[#d6d6d6]/40 dark:border-white/10 pt-1.5">
+              <span>DPR: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{dpr}</strong></span>
               {!isFeatureDisabled && (ourStats?.match13_xp != null || ourStats?.statbotics_epa != null) ? (
                 <span>xP: <strong className="text-emerald-700 dark:text-emerald-400">{(ourStats.match13_xp ?? ourStats.statbotics_epa)?.toFixed(1)}</strong></span>
               ) : (
-                <span>RPs: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{(teamStatus?.qual?.ranking as any)?.extra_stats?.[0] ?? '—'}</strong></span>
+                <span>RPs: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{(teamStatus?.qual?.ranking as any)?.extra_stats?.[0] ?? '—'}</strong></span>
               )}
             </div>
           </div>
@@ -524,36 +524,36 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
       case 'event_progress': {
         const { total, played, pct, remaining } = eventProgress;
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1 font-mono">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2 font-mono">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+              <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 EVENT PROGRESS
               </span>
-              <span className="text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+              <span className="text-xs font-bold text-[#0071e3] dark:text-[#3898ec]">
                 {pct}%
               </span>
             </div>
 
             {/* Visual Progress Bar */}
-            <div className="w-full bg-[#E3E4DF] dark:bg-[#29312E] h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-[#f5f5f7] dark:bg-[#2c2c2e] h-2.5 rounded-full overflow-hidden border border-[#d6d6d6]/40 dark:border-white/10">
               <div 
-                className="bg-[#174A3A] dark:bg-[#A8C7B8] h-full rounded-full transition-all duration-500" 
+                className="bg-[#0071e3] h-full rounded-full transition-all duration-500" 
                 style={{ width: `${pct}%` }}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-center text-xs">
-              <div className="p-1.5 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-                <div className="text-[9px] text-[#68736D]">PLAYED</div>
-                <div className="font-bold text-[#1F2522] dark:text-[#E7ECE9]">{played} / {total}</div>
+              <div className="p-2 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10">
+                <div className="text-[9px] text-[#86868b]">PLAYED</div>
+                <div className="font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">{played} / {total}</div>
               </div>
-              <div className="p-1.5 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]">
-                <div className="text-[9px] text-[#68736D]">REMAINING</div>
-                <div className="font-bold text-amber-700 dark:text-amber-300">{remaining}</div>
+              <div className="p-2 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10">
+                <div className="text-[9px] text-[#86868b]">REMAINING</div>
+                <div className="font-bold text-amber-600 dark:text-amber-400">{remaining}</div>
               </div>
             </div>
 
-            <div className="text-[10px] text-[#68736D] text-center">
+            <div className="text-[10px] text-[#86868b] text-center">
               Pacing ~7.5 mins / cycle
             </div>
           </div>
@@ -563,36 +563,36 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
       case 'top_scorer_snapshot': {
         if (!topScorer) {
           return (
-            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#68736D] text-xs font-mono">
+            <div className="flex flex-col items-center justify-center flex-1 text-center py-4 text-[#86868b] text-xs font-mono">
               <span>No team stats recorded</span>
             </div>
           );
         }
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1 font-mono">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2 font-mono">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
-                <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   #{topScorer.team_number}
                 </span>
               </div>
-              <span className="text-[10px] text-[#68736D] truncate max-w-[90px]">
+              <span className="text-[10px] text-[#86868b] truncate max-w-[90px]">
                 {topScorer.team_name}
               </span>
             </div>
 
-            <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center">
+            <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center">
               <div className="text-[9px] text-amber-800 dark:text-amber-300 uppercase font-semibold">TBA OPR</div>
-              <div className="text-base font-extrabold text-[#174A3A] dark:text-[#A8C7B8]">
+              <div className="text-base font-extrabold text-[#0071e3] dark:text-[#3898ec]">
                 {topScorer.tba_opr ? topScorer.tba_opr.toFixed(1) : '—'}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 text-[10px] text-[#68736D] border-t border-[#E3E4DF] dark:border-[#29312E] pt-1">
-              <div>Driver: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{topScorer.avg_driver_skill ? `${topScorer.avg_driver_skill.toFixed(1)}★` : '—'}</strong></div>
-              <div>Defense: <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{topScorer.avg_defense_rating ? `${topScorer.avg_defense_rating.toFixed(1)}★` : '—'}</strong></div>
+            <div className="grid grid-cols-2 gap-1.5 text-[10px] text-[#86868b] border-t border-[#d6d6d6]/40 dark:border-white/10 pt-1.5">
+              <div>Driver: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{topScorer.avg_driver_skill ? `${topScorer.avg_driver_skill.toFixed(1)}★` : '—'}</strong></div>
+              <div>Defense: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{topScorer.avg_defense_rating ? `${topScorer.avg_defense_rating.toFixed(1)}★` : '—'}</strong></div>
             </div>
           </div>
         );
@@ -603,24 +603,24 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         const pickNum = teamStatus?.alliance?.pick;
 
         return (
-          <div className="flex flex-col justify-between flex-1 gap-2 pt-1 font-mono">
+          <div className="flex flex-col justify-between flex-1 gap-2 pt-2 font-mono">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9]">
+              <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 PLAYOFF OUTLOOK
               </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec] font-semibold">
                 ELIMS
               </span>
             </div>
 
-            <div className="p-2 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-1">
-              <div className="text-[10px] text-[#68736D] uppercase">Status</div>
-              <div className="text-xs font-bold text-[#174A3A] dark:text-[#A8C7B8] truncate">
+            <div className="p-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10 space-y-1">
+              <div className="text-[10px] text-[#86868b] uppercase">Status</div>
+              <div className="text-xs font-bold text-[#0071e3] dark:text-[#3898ec] truncate">
                 {allianceName} {pickNum !== undefined ? `(Pick ${pickNum})` : ''}
               </div>
             </div>
 
-            <div className="text-[10px] text-[#68736D] text-center">
+            <div className="text-[10px] text-[#86868b] text-center">
               Strategy Picklists Active
             </div>
           </div>
@@ -645,13 +645,13 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
     return (
       <div 
         id={`pit-info-square-${slotKey}`}
-        className="flex flex-col justify-between p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] shadow-xs hover:border-[#174A3A] transition-all min-h-[190px] group relative"
+        className="flex flex-col justify-between p-4 rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 shadow-xs hover:border-[#0071e3]/50 transition-all min-h-[200px] group relative"
       >
         {/* Top Header */}
-        <div className="flex items-center justify-between pb-2 border-b border-[#E3E4DF] dark:border-[#29312E]">
-          <div className="flex items-center gap-1.5">
-            <Icon className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#1F2522] dark:text-[#E7ECE9]">
+        <div className="flex items-center justify-between pb-2.5 border-b border-[#d6d6d6]/40 dark:border-white/10">
+          <div className="flex items-center gap-2">
+            <Icon className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec]" />
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-[#f5f5f7]">
               {widgetDef.label}
             </span>
           </div>
@@ -660,14 +660,14 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             {/* Step Left / Right */}
             <button
               onClick={() => handleStepWidget(slotKey, 'prev', currentWidget, setSlot)}
-              className="p-1 rounded hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-[#68736D] hover:text-[#1F2522] transition-colors"
+              className="p-1.5 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
               title="Previous Widget"
             >
               <ChevronLeft className="w-3 h-3" />
             </button>
             <button
               onClick={() => handleStepWidget(slotKey, 'next', currentWidget, setSlot)}
-              className="p-1 rounded hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-[#68736D] hover:text-[#1F2522] transition-colors"
+              className="p-1.5 rounded-full hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
               title="Next Widget"
             >
               <ChevronRight className="w-3 h-3" />
@@ -676,10 +676,10 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
             {/* Pin Button */}
             <button
               onClick={() => handleTogglePin(slotKey, currentWidget)}
-              className={`p-1 rounded transition-colors ${
+              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                 isPinned 
-                  ? 'text-[#174A3A] dark:text-[#A8C7B8] bg-[#E7F0EA] dark:bg-[#1A2E26]' 
-                  : 'text-[#68736D] hover:text-[#1F2522] hover:bg-[#F2F1EC] dark:hover:bg-[#222825]'
+                  ? 'text-[#0071e3] dark:text-[#3898ec] bg-[#0071e3]/10 dark:bg-[#0071e3]/20' 
+                  : 'text-[#86868b] hover:text-[#1d1d1f] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]'
               }`}
               title={isPinned ? "Pinned (click to unpin & auto-cycle)" : "Unpinned (click to pin this view)"}
             >
@@ -692,20 +692,20 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
         {renderWidgetContent(currentWidget)}
 
         {/* Bottom Status Bar: Cycling or Pinned Indicator */}
-        <div className="mt-2 pt-1.5 border-t border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between text-[9px] font-mono text-[#68736D]">
+        <div className="mt-2.5 pt-2 border-t border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between text-[9px] font-mono text-[#86868b]">
           {isPinned ? (
-            <span className="flex items-center gap-1 text-[#174A3A] dark:text-[#A8C7B8] font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#174A3A] dark:bg-[#A8C7B8]" />
+            <span className="flex items-center gap-1.5 text-[#0071e3] dark:text-[#3898ec] font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#3898ec]" />
               PINNED
             </span>
           ) : (
-            <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+            <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
               <RotateCw className="w-2.5 h-2.5 animate-spin" />
               CYCLE ({displayConfig.cycleIntervalSeconds || 8}s)
             </span>
           )}
 
-          <span className="text-[#8B9892]">
+          <span className="text-[#86868b]">
             {ALL_WIDGET_TYPES.findIndex(w => w.type === currentWidget) + 1}/{ALL_WIDGET_TYPES.length}
           </span>
         </div>
@@ -714,7 +714,7 @@ export const PitInfoSquares: React.FC<PitInfoSquaresProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 w-full">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
       {renderSquare('slot1', slot1Widget, setSlot1Widget)}
       {renderSquare('slot2', slot2Widget, setSlot2Widget)}
       {renderSquare('slot3', slot3Widget, setSlot3Widget)}

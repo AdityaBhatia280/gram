@@ -711,7 +711,7 @@ export default function App() {
   // 4. Approved User: Main Station Interface with Role Gating
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-200 ${
-      isDark ? 'bg-[#0F172A] text-slate-100' : 'bg-[#FAFAFA] text-[#0F172A]'
+      isDark ? 'bg-[#000000] text-[#f5f5f7]' : 'bg-[#f5f5f7] text-[#1d1d1f]'
     }`}>
       
       {/* Universal Radicubs Header Navigation */}
@@ -742,25 +742,25 @@ export default function App() {
 
       {/* TBA Live Empty/Warning Banner - Strict Live Mode: No Mock Data */}
       {tbaTeams.length === 0 && !isLoadingTBA && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 px-4 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-amber-500/10 dark:bg-amber-500/10 border-b border-amber-500/20 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              <strong>The Blue Alliance live query:</strong> 0 teams or match schedule found for event <code className="font-mono font-bold bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">{activeEventKey}</code>. 
+              <strong>The Blue Alliance live query:</strong> 0 teams or match schedule found for event <code className="font-mono font-bold bg-amber-500/20 px-1.5 py-0.5 rounded-full">{activeEventKey}</code>. 
               (No fallback or synthetic data is substituted).
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => loadTBAData(activeEventKey)}
-              className="px-2.5 py-1 rounded bg-[#174A3A] hover:bg-[#133E31] text-white font-medium text-[11px] transition-colors flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white font-medium text-[11px] transition-all flex items-center gap-1 cursor-pointer shadow-xs"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Retry TBA</span>
             </button>
             <button
               onClick={() => setIsEventSelectorOpen(true)}
-              className="px-2.5 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] hover:bg-stone-50 dark:hover:bg-stone-900 font-medium text-[11px] transition-colors cursor-pointer text-stone-800 dark:text-stone-200"
+              className="px-3 py-1 rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-white dark:bg-[#2c2c2e] hover:bg-[#f5f5f7] dark:hover:bg-[#38383a] font-medium text-[11px] transition-all cursor-pointer text-[#1d1d1f] dark:text-white shadow-xs"
             >
               Select Another Event
             </button>

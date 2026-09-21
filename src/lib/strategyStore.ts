@@ -170,6 +170,7 @@ export async function analyzeStrategyWithAI(payload: {
   annotations: any[];
   customNotes?: string;
   imageDataUrl?: string;
+  audioRecordingsSummary?: any[];
 }): Promise<{ success: boolean; analysis?: AIStrategyAnalysis; error?: string }> {
   try {
     const res = await fetch('/api/gemini/analyze-strategy', {

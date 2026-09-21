@@ -237,12 +237,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       
       {/* Header & Page Title */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E3E4DF] dark:border-[#29312E] pb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#d6d6d6]/60 dark:border-white/10 pb-6">
         <div>
-          <h1 className="text-2xl sm:text-[28px] font-semibold text-[#1F2522] dark:text-[#E7ECE9] tracking-tight">
+          <h1 className="text-3xl sm:text-[32px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
             Strategy & Team Telemetry
           </h1>
-          <p className="text-sm text-[#68736D] dark:text-[#8B9892] mt-1">
+          <p className="text-sm text-[#86868b] mt-1">
             Aggregated match data and performance metrics for alliance evaluation
           </p>
         </div>
@@ -252,10 +252,10 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
           <button
             id="toggle-picklist-drawer-btn"
             onClick={() => setShowPicklistDrawer(prev => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-all shadow-none cursor-pointer ${
               showPicklistDrawer
-                ? 'bg-[#174A3A] text-white border-[#174A3A]'
-                : 'bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825]'
+                ? 'bg-[#0071e3] text-white shadow-xs'
+                : 'bg-white dark:bg-[#1d1d1f] text-[#1d1d1f] dark:text-[#f5f5f7] border border-[#d6d6d6]/60 dark:border-white/10 hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -265,45 +265,45 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
           <button
             id="export-csv-btn"
             onClick={exportToCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] transition-all shadow-none cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#68736D] dark:text-[#8B9892]" />
+            <Download className="w-3.5 h-3.5 text-[#86868b]" />
             <span>Export CSV</span>
           </button>
         </div>
       </div>
 
       {/* TBA Telemetry & Event Synchronization Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 text-xs shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-1.5 text-[#174A3A] dark:text-[#A8C7B8] font-medium">
-            <CheckCircle2 className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
-            <span>The Blue Alliance Telemetry Live</span>
+          <div className="flex items-center gap-1.5 text-[#0071e3] dark:text-[#3898ec] font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[#0071e3] dark:text-[#3898ec]" />
+            <span>The Blue Alliance Live</span>
           </div>
-          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-          <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
-            Event: <strong className="text-[#1F2522] dark:text-[#E7ECE9] uppercase">{activeEventKey}</strong>
+          <span className="text-[#d6d6d6] dark:text-white/15">|</span>
+          <span className="font-mono text-[#86868b]">
+            Event: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] uppercase font-semibold">{activeEventKey}</strong>
           </span>
-          <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-          <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
-            <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{teamsData.length}</strong> Registered Teams
+          <span className="text-[#d6d6d6] dark:text-white/15">|</span>
+          <span className="font-mono text-[#86868b]">
+            <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">{teamsData.length}</strong> Registered Teams
           </span>
           {matchesCount > 0 && (
             <>
-              <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-              <span className="font-mono text-[#68736D] dark:text-[#8B9892]">
-                <strong className="text-[#1F2522] dark:text-[#E7ECE9]">{matchesCount}</strong> Scheduled Matches
+              <span className="text-[#d6d6d6] dark:text-white/15">|</span>
+              <span className="font-mono text-[#86868b]">
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">{matchesCount}</strong> Scheduled Matches
               </span>
             </>
           )}
           {!isFeatureDisabled && (
             <>
-              <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
+              <span className="text-[#d6d6d6] dark:text-white/15">|</span>
               <div className="flex items-center gap-1.5 font-mono text-[11px]">
                 <span className={`w-2 h-2 rounded-full shrink-0 ${isFeatureOffline ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
-                <span className="text-[#68736D] dark:text-[#8B9892]">
+                <span className="text-[#86868b]">
                   Match 13 xP:{' '}
-                  <strong className={isFeatureOffline ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
+                  <strong className={isFeatureOffline ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}>
                     {isFeatureOffline ? 'Offline (Fallbacks Active)' : 'Live Connected'}
                   </strong>
                 </span>
@@ -318,9 +318,9 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             type="button"
             onClick={onRefreshTBA}
             disabled={isLoadingTBA || isFeatureLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] font-medium text-xs text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#EBEAE5] transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 font-medium text-xs text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#38383a] transition-all disabled:opacity-50 cursor-pointer shadow-xs"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] ${isLoadingTBA || isFeatureLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec] ${isLoadingTBA || isFeatureLoading ? 'animate-spin' : ''}`} />
             <span>{isLoadingTBA || isFeatureLoading ? 'Syncing...' : 'Sync Data Sources'}</span>
           </button>
         )}
@@ -330,10 +330,10 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       {!isFeatureDisabled && isFeatureOffline && (
         <div 
           id="match13-offline-persistent-banner"
-          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-100 text-xs shadow-xs"
+          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-5 py-3.5 rounded-[20px] bg-amber-500/10 dark:bg-amber-500/10 border border-amber-500/25 text-amber-950 dark:text-amber-100 text-xs shadow-xs"
         >
           <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-300 shrink-0 mt-0.5 sm:mt-0">
+            <div className="p-2 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0 mt-0.5 sm:mt-0">
               <AlertTriangle className="w-4 h-4" />
             </div>
             <div>
@@ -341,12 +341,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 <strong className="font-semibold text-amber-950 dark:text-amber-100 text-sm">
                   Match 13 xP Metrics Currently Offline
                 </strong>
-                <span className="px-1.5 py-0.2 rounded font-mono text-[10px] font-bold uppercase bg-amber-200/90 dark:bg-amber-900 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase bg-amber-500/20 text-amber-950 dark:text-amber-200 border border-amber-500/30">
                   Match 13 Unavailable
                 </span>
               </div>
               <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90 mt-0.5 leading-relaxed">
-                Live Match 13 event data is currently unreachable or unpopulated for event <code className="font-mono font-bold uppercase bg-amber-200/60 dark:bg-amber-900/60 px-1 py-0.2 rounded">{activeEventKey}</code>. 
+                Live Match 13 event data is currently unreachable or unpopulated for event <code className="font-mono font-bold uppercase bg-amber-500/20 px-1.5 py-0.5 rounded-full">{activeEventKey}</code>. 
                 The system is actively utilizing calibrated fallback models (The Blue Alliance OPR, historical archive baselines, and local scouted points).
               </p>
             </div>
@@ -356,7 +356,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
               type="button"
               onClick={onRefreshTBA}
               disabled={isLoadingTBA || isFeatureLoading}
-              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-amber-300 dark:border-amber-700 hover:bg-amber-100/60 dark:hover:bg-amber-900/50 text-amber-950 dark:text-amber-100 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1d1d1f] border border-amber-500/30 hover:bg-amber-500/10 text-amber-950 dark:text-amber-100 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
               title="Attempt to reconnect and fetch live Match 13 data"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTBA || isFeatureLoading ? 'animate-spin' : ''}`} />
@@ -367,27 +367,27 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       )}
 
       {/* Clean Leader Highlights Banner */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isFeatureDisabled ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isFeatureDisabled ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3.5`}>
         {leaderRank && (
-          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="p-5 rounded-[24px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 flex items-center justify-between shadow-xs transition-all hover:border-[#0071e3]/40">
             <div>
-              <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
+              <span className="text-xs font-medium text-[#86868b]">
                 TBA Event Leader
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-lg font-mono font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
+                <span className="text-xl font-mono font-bold text-[#0071e3] dark:text-[#3898ec]">
                   #{leaderRank.team_number}
                 </span>
-                <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] truncate max-w-[110px] font-medium">
                   {leaderRank.team_name}
                 </span>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-xl font-mono font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+              <span className="text-2xl font-mono font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {leaderRank.tba_rank ? `Rank #${leaderRank.tba_rank}` : (leaderRank.tba_opr ? `${leaderRank.tba_opr.toFixed(1)} OPR` : '—')}
               </span>
-              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">
+              <span className="text-[11px] text-[#86868b] block mt-0.5">
                 {leaderRank.tba_record || 'official TBA'}
               </span>
             </div>
@@ -395,14 +395,14 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
         )}
 
         {!isFeatureDisabled && leaderEPA && (
-          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="p-5 rounded-[24px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 flex items-center justify-between shadow-xs transition-all hover:border-[#0071e3]/40">
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
+                <span className="text-xs font-medium text-[#86868b]">
                   Top Match 13 xP
                 </span>
                 {isFeatureOffline && (
-                  <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                  <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                     Offline
                   </span>
                 )}
@@ -411,23 +411,23 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 <TeamAvatar
                   teamNumber={leaderEPA.team_number}
                   teamName={leaderEPA.team_name}
-                  size={24}
+                  size={26}
                 />
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-base font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
                     #{leaderEPA.team_number}
                   </span>
-                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                  <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] truncate max-w-[110px] font-medium">
                     {leaderEPA.team_name}
                   </span>
                 </div>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-xl font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="text-2xl font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                 {(leaderEPA.match13_xp ?? leaderEPA.statbotics_epa)?.toFixed(1)}
               </span>
-              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">
+              <span className="text-[11px] text-[#86868b] block mt-0.5">
                 {isFeatureOffline
                   ? ((leaderEPA.match13_source ?? leaderEPA.statbotics_source) === 'opr' ? 'OPR calibrated' : 'archive baseline')
                   : 'live event xP'}
@@ -437,66 +437,66 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
         )}
 
         {leaderOPR && (
-          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="p-5 rounded-[24px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 flex items-center justify-between shadow-xs transition-all hover:border-[#0071e3]/40">
             <div>
-              <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
+              <span className="text-xs font-medium text-[#86868b]">
                 Highest TBA OPR
               </span>
               <div className="flex items-center gap-2 mt-1.5">
                 <TeamAvatar
                   teamNumber={leaderOPR.team_number}
                   teamName={leaderOPR.team_name}
-                  size={24}
+                  size={26}
                 />
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-base font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                  <span className="text-lg font-mono font-bold text-[#0071e3] dark:text-[#3898ec]">
                     #{leaderOPR.team_number}
                   </span>
-                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                  <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] truncate max-w-[110px] font-medium">
                     {leaderOPR.team_name}
                   </span>
                 </div>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-xl font-mono font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
-                {leaderOPR.tba_opr ? leaderOPR.tba_opr.toFixed(1) : '—'}
+              <span className="text-2xl font-mono font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                {leaderOPR.tba_opr?.toFixed(1) || '—'}
               </span>
-              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">offensive power</span>
+              <span className="text-[11px] text-[#86868b] block mt-0.5">official TBA OPR</span>
             </div>
           </div>
         )}
 
         {leaderDriver && (
-          <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="p-5 rounded-[24px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 flex items-center justify-between shadow-xs transition-all hover:border-[#0071e3]/40">
             <div>
-              <span className="text-xs font-medium text-[#68736D] dark:text-[#8B9892]">
+              <span className="text-xs font-medium text-[#86868b]">
                 Top Driver Rating
               </span>
               <div className="flex items-center gap-2 mt-1.5">
                 <TeamAvatar
                   teamNumber={leaderDriver.team_number}
                   teamName={leaderDriver.team_name}
-                  size={24}
+                  size={26}
                 />
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-base font-mono font-bold text-[#174A3A] dark:text-[#A8C7B8]">
+                  <span className="text-lg font-mono font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     #{leaderDriver.team_number}
                   </span>
-                  <span className="text-xs text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[100px]">
+                  <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] truncate max-w-[110px] font-medium">
                     {leaderDriver.team_name}
                   </span>
                 </div>
               </div>
             </div>
             <div className="text-right">
-              <div className="flex items-center justify-end gap-1 text-[#1F2522] dark:text-[#E7ECE9]">
+              <div className="flex items-center justify-end gap-1 text-[#1d1d1f] dark:text-[#f5f5f7]">
                 <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <span className="text-xl font-mono font-semibold">
+                <span className="text-2xl font-mono font-semibold">
                   {leaderDriver.avg_driver_skill ? leaderDriver.avg_driver_skill.toFixed(1) : '—'}
                 </span>
               </div>
-              <span className="text-[11px] text-[#68736D] dark:text-[#8B9892] block">scouted driver avg</span>
+              <span className="text-[11px] text-[#86868b] block mt-0.5">scouted driver avg</span>
             </div>
           </div>
         )}
@@ -504,41 +504,41 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
 
       {/* Target Board Drawer (Clean, Restrained) */}
       {showPicklistDrawer && (
-        <div className="p-5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-4">
-          <div className="flex items-center justify-between border-b border-[#E3E4DF] dark:border-[#29312E] pb-3">
-            <h3 className="text-sm font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+        <div className="p-6 rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 space-y-4 shadow-xs">
+          <div className="flex items-center justify-between border-b border-[#d6d6d6]/60 dark:border-white/10 pb-3">
+            <h3 className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
               Alliance Target Board
             </h3>
-            <span className="text-xs text-[#68736D] dark:text-[#8B9892]">
+            <span className="text-xs text-[#86868b]">
               Quickly draft target teams for alliance selection
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* 1st Pick Targets */}
-            <div className="p-3.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+            <div className="p-4 rounded-[20px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/60 border border-[#d6d6d6]/40 dark:border-white/5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
+                <span className="text-xs font-semibold text-[#0071e3] dark:text-[#3898ec]">
                   1st Pick Targets
                 </span>
-                <span className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">{picklist.round1.length}</span>
+                <span className="text-[11px] font-mono text-[#86868b]">{picklist.round1.length}</span>
               </div>
-              <div className="space-y-1.5 min-h-[50px]">
+              <div className="space-y-2 min-h-[50px]">
                 {picklist.round1.map(tNum => {
                   const tObj = teamsData.find(t => t.team_number === tNum);
                   return (
-                    <div key={tNum} className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-medium text-[#174A3A] dark:text-[#A8C7B8]">#{tNum}</span>
-                        <span className="text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
+                    <div key={tNum} className="flex items-center justify-between px-3 py-2 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/50 dark:border-white/10 text-xs shadow-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#0071e3] dark:text-[#3898ec]">#{tNum}</span>
+                        <span className="text-[#1d1d1f] dark:text-[#f5f5f7] font-medium truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[#68736D] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
+                        <span className="font-mono text-[#86868b] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
                         <button 
                           onClick={() => removeFromPicklist(tNum)} 
-                          className="text-[#68736D] hover:text-rose-600 transition-colors"
+                          className="text-[#86868b] hover:text-rose-600 transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -548,29 +548,29 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             </div>
 
             {/* 2nd Pick Targets */}
-            <div className="p-3.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+            <div className="p-4 rounded-[20px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/60 border border-[#d6d6d6]/40 dark:border-white/5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#2F6B55] dark:text-[#A8C7B8]">
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   2nd Pick Targets
                 </span>
-                <span className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">{picklist.round2.length}</span>
+                <span className="text-[11px] font-mono text-[#86868b]">{picklist.round2.length}</span>
               </div>
-              <div className="space-y-1.5 min-h-[50px]">
+              <div className="space-y-2 min-h-[50px]">
                 {picklist.round2.map(tNum => {
                   const tObj = teamsData.find(t => t.team_number === tNum);
                   return (
-                    <div key={tNum} className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-medium text-[#2F6B55] dark:text-[#A8C7B8]">#{tNum}</span>
-                        <span className="text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
+                    <div key={tNum} className="flex items-center justify-between px-3 py-2 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/50 dark:border-white/10 text-xs shadow-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">#{tNum}</span>
+                        <span className="text-[#1d1d1f] dark:text-[#f5f5f7] font-medium truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[#68736D] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
+                        <span className="font-mono text-[#86868b] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
                         <button 
                           onClick={() => removeFromPicklist(tNum)} 
-                          className="text-[#68736D] hover:text-rose-600 transition-colors"
+                          className="text-[#86868b] hover:text-rose-600 transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -580,29 +580,29 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             </div>
 
             {/* Backups */}
-            <div className="p-3.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
+            <div className="p-4 rounded-[20px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/60 border border-[#d6d6d6]/40 dark:border-white/5 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#68736D] dark:text-[#8B9892]">
+                <span className="text-xs font-semibold text-[#86868b]">
                   Backups & Defense
                 </span>
-                <span className="text-[11px] font-mono text-[#68736D] dark:text-[#8B9892]">{picklist.backups.length}</span>
+                <span className="text-[11px] font-mono text-[#86868b]">{picklist.backups.length}</span>
               </div>
-              <div className="space-y-1.5 min-h-[50px]">
+              <div className="space-y-2 min-h-[50px]">
                 {picklist.backups.map(tNum => {
                   const tObj = teamsData.find(t => t.team_number === tNum);
                   return (
-                    <div key={tNum} className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">#{tNum}</span>
-                        <span className="text-[#1F2522] dark:text-[#E7ECE9] truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
+                    <div key={tNum} className="flex items-center justify-between px-3 py-2 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/50 dark:border-white/10 text-xs shadow-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">#{tNum}</span>
+                        <span className="text-[#1d1d1f] dark:text-[#f5f5f7] font-medium truncate max-w-[110px]">{tObj?.team_name || 'Team'}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[#68736D] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
+                        <span className="font-mono text-[#86868b] text-[11px]">{tObj?.avg_overall_rating || '—'}</span>
                         <button 
                           onClick={() => removeFromPicklist(tNum)} 
-                          className="text-[#68736D] hover:text-rose-600 transition-colors"
+                          className="text-[#86868b] hover:text-rose-600 transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -615,32 +615,32 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E]">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-[24px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 shadow-xs">
         
         {/* Search Input */}
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#68736D]" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868b]" />
           <input
             id="team-search-input"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search team #, nickname, city..."
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] placeholder:text-[#68736D] focus:border-[#174A3A] focus:outline-none transition-colors"
+            className="w-full pl-10 pr-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] focus:border-[#0071e3] focus:outline-none transition-all"
           />
         </div>
 
         {/* Controls: Confidence & Playstyle */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <label className="text-xs text-[#68736D] dark:text-[#8B9892] whitespace-nowrap font-medium">
+            <label className="text-xs text-[#86868b] whitespace-nowrap font-medium">
               Confidence:
             </label>
             <select
               id="confidence-threshold-select"
               value={confidenceThreshold}
               onChange={(e) => setConfidenceThreshold(parseInt(e.target.value, 10))}
-              className="px-2.5 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A] cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3] cursor-pointer"
             >
               <option value={1}>≥1 Match</option>
               <option value={3}>≥3 Matches</option>
@@ -648,17 +648,17 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
             </select>
           </div>
 
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-[#68736D] dark:text-[#8B9892] mr-1">Style:</span>
+          <div className="flex items-center gap-1 text-xs bg-[#f5f5f7] dark:bg-[#2c2c2e] p-1 rounded-full border border-[#d6d6d6]/40 dark:border-white/10">
+            <span className="text-[#86868b] ml-2 mr-1 text-[11px] font-medium">Style:</span>
             {['ALL', 'Cycles', 'Feeds', 'Defense'].map((ps) => (
               <button
                 key={ps}
                 id={`filter-playstyle-${ps.toLowerCase()}`}
                 onClick={() => setPlaystyleFilter(ps)}
-                className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
+                className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${
                   playstyleFilter === ps
-                    ? 'bg-[#174A3A] text-white font-medium'
-                    : 'bg-[#F7F6F2] dark:bg-[#1E2422] text-[#68736D] dark:text-[#8B9892] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+                    ? 'bg-[#0071e3] text-white font-medium shadow-xs'
+                    : 'text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
                 }`}
               >
                 {ps}
@@ -670,22 +670,22 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
       </div>
 
       {/* Main Data Table */}
-      <div className="rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">
+      <div className="rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table id="strategy-picklist-table" className="w-full text-left text-xs">
             
             {/* Header */}
-            <thead className="bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] dark:text-[#8B9892] select-none">
+            <thead className="bg-[#f5f5f7]/80 dark:bg-[#161617] border-b border-[#d6d6d6]/60 dark:border-white/10 text-[#86868b] select-none text-[11px] tracking-wider uppercase">
               <tr>
                 {/* TBA Rank */}
                 <th 
                   onClick={() => handleSort('tba_rank')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center w-20"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center w-20"
                 >
                   <div className="flex items-center justify-center gap-1">
                     <span>RANK</span>
                     {sortField === 'tba_rank' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -695,12 +695,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Team Number */}
                 <th 
                   onClick={() => handleSort('team_number')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>TEAM</span>
                     {sortField === 'team_number' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -710,12 +710,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* TBA OPR */}
                 <th 
                   onClick={() => handleSort('tba_opr')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center"
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span>TBA OPR</span>
                     {sortField === 'tba_opr' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -726,13 +726,13 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {!isFeatureDisabled && (
                   <th 
                     onClick={() => handleSort('match13_xp')}
-                    className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
+                    className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center"
                   >
                     <div className="flex items-center justify-center gap-1.5">
-                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">MATCH 13 xP</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">MATCH 13 xP</span>
                       {isFeatureOffline && (
                         <span 
-                          className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 uppercase"
+                          className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-500/30 uppercase"
                           title="Match 13 xP metrics are offline. Fallback values (OPR, archive, or scouting) are displayed."
                         >
                           OFFLINE
@@ -750,12 +750,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Driver Skill */}
                 <th 
                   onClick={() => handleSort('avg_driver_skill')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>DRIVER</span>
                     {sortField === 'avg_driver_skill' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -765,12 +765,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Defense Rating */}
                 <th 
                   onClick={() => handleSort('avg_defense_rating')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>DEFENSE</span>
                     {sortField === 'avg_defense_rating' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -780,12 +780,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Auto Move % */}
                 <th 
                   onClick={() => handleSort('movement_rate')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center"
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span>AUTO MOVE</span>
                     {sortField === 'movement_rate' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -795,12 +795,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Breakdown Rate */}
                 <th 
                   onClick={() => handleSort('breakdowns_reported')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center hidden sm:table-cell"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center hidden sm:table-cell"
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span>BREAKDOWNS</span>
                     {sortField === 'breakdowns_reported' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -810,12 +810,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 {/* Matches Scouted */}
                 <th 
                   onClick={() => handleSort('matches_scouted')}
-                  className="py-3 px-3 font-medium hover:text-[#1F2522] dark:hover:text-[#E7ECE9] cursor-pointer transition-colors text-center"
+                  className="py-3.5 px-3 font-semibold hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] cursor-pointer transition-colors text-center"
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span>SCOUTED</span>
                     {sortField === 'matches_scouted' ? (
-                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" /> : <ArrowDown className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                      sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" /> : <ArrowDown className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                     ) : (
                       <ArrowUpDown className="w-3 h-3 opacity-30" />
                     )}
@@ -823,12 +823,12 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                 </th>
 
                 {/* Actions */}
-                <th className="py-3 px-3 font-medium text-right pr-4">ACTIONS</th>
+                <th className="py-3.5 px-3 font-semibold text-right pr-5">ACTIONS</th>
               </tr>
             </thead>
 
             {/* Body */}
-            <tbody className="divide-y divide-[#E3E4DF] dark:divide-[#29312E]">
+            <tbody className="divide-y divide-[#d6d6d6]/40 dark:divide-white/5">
               {processedTeams.map((team, idx) => {
                 const isUnderThreshold = team.matches_scouted < confidenceThreshold;
 
@@ -837,52 +837,52 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                     key={team.team_number}
                     id={`team-row-${team.team_number}`}
                     onClick={() => onSelectTeam(team)}
-                    className={`group cursor-pointer transition-colors hover:bg-[#F7F6F2] dark:hover:bg-[#1E2422] ${
+                    className={`group cursor-pointer transition-colors hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]/50 ${
                       isUnderThreshold ? 'opacity-85 hover:opacity-100' : 'opacity-100'
                     }`}
                   >
                     {/* Rank */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs">
+                    <td className="py-3 px-3 text-center font-mono text-xs">
                       {team.tba_rank ? (
                         <div className="inline-flex flex-col items-center">
-                          <span className="font-semibold text-[#174A3A] dark:text-[#A8C7B8]">
+                          <span className="font-semibold text-[#0071e3] dark:text-[#3898ec]">
                             #{team.tba_rank}
                           </span>
                           {team.tba_record && (
-                            <span className="text-[10px] text-[#68736D] dark:text-[#8B9892]">
+                            <span className="text-[10px] text-[#86868b]">
                               {team.tba_record}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[#8B9892]">#{idx + 1}</span>
+                        <span className="text-[#86868b]">#{idx + 1}</span>
                       )}
                     </td>
 
                     {/* Team Info */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
                         <TeamAvatar
                           teamNumber={team.team_number}
                           teamName={team.team_name}
-                          size={28}
+                          size={30}
                         />
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-sm text-[#174A3A] dark:text-[#A8C7B8]">
+                            <span className="font-mono font-bold text-sm text-[#0071e3] dark:text-[#3898ec]">
                               {team.team_number}
                             </span>
                             {team.team_number === getActiveHomeTeam() && (
-                              <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[9px] font-mono font-bold tracking-wider">
-                                RADICUBS!
+                              <span className="px-2 py-0.5 rounded-full bg-[#0071e3] text-white text-[9px] font-mono font-bold tracking-wider shadow-xs">
+                                RADICUBS
                               </span>
                             )}
                           </div>
-                          <span className="text-[#1F2522] dark:text-[#E7ECE9] font-medium text-xs truncate max-w-[140px] sm:max-w-[200px]">
+                          <span className="text-[#1d1d1f] dark:text-[#f5f5f7] font-medium text-xs truncate max-w-[140px] sm:max-w-[200px]">
                             {team.team_name}
                           </span>
                           {(team.city || team.state_prov) && (
-                            <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] truncate max-w-[140px]">
+                            <span className="text-[10px] text-[#86868b] truncate max-w-[140px]">
                               {[team.city, team.state_prov].filter(Boolean).join(', ')}
                             </span>
                           )}
@@ -891,19 +891,19 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                     </td>
 
                     {/* TBA OPR */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                    <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                       {team.tba_opr && team.tba_opr > 0 ? (
-                        <span className="px-1.5 py-0.5 rounded bg-[#F2F1EC] dark:bg-[#222825] border border-[#E3E4DF] dark:border-[#29312E]">
+                        <span className="px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10">
                           {team.tba_opr.toFixed(1)}
                         </span>
                       ) : (
-                        <span className="text-[#8B9892]">—</span>
+                        <span className="text-[#86868b]">—</span>
                       )}
                     </td>
 
                     {/* Match 13 xP */}
                     {!isFeatureDisabled && (
-                      <td className="py-2.5 px-3 text-center font-mono text-xs">
+                      <td className="py-3 px-3 text-center font-mono text-xs">
                         {(team.match13_xp != null || team.statbotics_epa != null) ? (
                           <div 
                             className="inline-flex flex-col items-center"
@@ -911,27 +911,27 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                               (team.match13_source ?? team.statbotics_source) === 'live' 
                                 ? 'Live Match 13 event Expected Points (xP)' 
                                 : (team.match13_source ?? team.statbotics_source) === 'opr' 
-                                ? 'TBA Event OPR (Calibrated Offensive Points Added)'
+                                ? 'TBA Event OPR (Calibrated Offensive Points Added)' 
                                 : (team.match13_source ?? team.statbotics_source) === 'archive'
                                 ? 'Historical Baseline Points'
                                 : 'Average points from scouted matches'
                             }
                           >
                             <div className="flex items-center gap-1">
-                              <span className="font-bold text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60">
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
                                 {(() => {
                                   const val = team.match13_xp ?? team.statbotics_epa;
                                   return val != null && !isNaN(Number(val)) ? Number(val).toFixed(1) : '—';
                                 })()}
                               </span>
                               {(team.match13_source ?? team.statbotics_source) && (team.match13_source ?? team.statbotics_source) !== 'live' && (
-                                <span className="text-[9px] uppercase px-1 py-0.2 rounded font-sans font-medium text-[#68736D] dark:text-[#8B9892] bg-[#E3E4DF]/60 dark:bg-[#29312E]">
+                                <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full font-sans font-medium text-[#86868b] bg-[#f5f5f7] dark:bg-[#2c2c2e]">
                                   {(team.match13_source ?? team.statbotics_source) === 'opr' ? 'OPR' : (team.match13_source ?? team.statbotics_source) === 'archive' ? 'HIST' : 'SCOUT'}
                                 </span>
                               )}
                             </div>
                             {((team.match13_auto_xp ?? team.statbotics_auto_epa) != null || (team.match13_teleop_xp ?? team.statbotics_teleop_epa) != null) && (
-                              <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] mt-0.5">
+                              <span className="text-[10px] text-[#86868b] mt-0.5">
                                 A:{(() => {
                                   const a = team.match13_auto_xp ?? team.statbotics_auto_epa;
                                   return a != null && !isNaN(Number(a)) ? Number(a).toFixed(0) : 0;
@@ -943,59 +943,59 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                             )}
                           </div>
                         ) : (
-                          <span className="text-[#8B9892]">—</span>
+                          <span className="text-[#86868b]">—</span>
                         )}
                       </td>
                     )}
 
                     {/* Driver Skill */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3">
                       {team.matches_scouted > 0 && team.avg_driver_skill > 0 ? (
-                        <div className="flex items-center gap-1 text-[#1F2522] dark:text-[#E7ECE9] font-mono text-xs">
-                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                        <div className="flex items-center gap-1 text-[#1d1d1f] dark:text-[#f5f5f7] font-mono text-xs">
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                           <span className="font-semibold">{team.avg_driver_skill.toFixed(1)}</span>
-                          <span className="text-[10px] text-[#8B9892]">/ 5</span>
+                          <span className="text-[10px] text-[#86868b]">/ 5</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-[#8B9892] font-mono">Unscouted</span>
+                        <span className="text-xs text-[#86868b] font-mono">Unscouted</span>
                       )}
                     </td>
 
                     {/* Defense Rating */}
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3">
                       {team.matches_scouted > 0 && team.avg_defense_rating > 0 ? (
-                        <div className="flex items-center gap-1 text-[#1F2522] dark:text-[#E7ECE9] font-mono text-xs">
-                          <Shield className="w-3 h-3 text-blue-500" />
+                        <div className="flex items-center gap-1 text-[#1d1d1f] dark:text-[#f5f5f7] font-mono text-xs">
+                          <Shield className="w-3.5 h-3.5 text-[#0071e3]" />
                           <span className="font-semibold">{team.avg_defense_rating.toFixed(1)}</span>
-                          <span className="text-[10px] text-[#8B9892]">/ 5</span>
+                          <span className="text-[10px] text-[#86868b]">/ 5</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-[#8B9892] font-mono">—</span>
+                        <span className="text-xs text-[#86868b] font-mono">—</span>
                       )}
                     </td>
 
                     {/* Auto Move % */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs">
+                    <td className="py-3 px-3 text-center font-mono text-xs">
                       {team.matches_scouted > 0 ? (
-                        <span className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                           (team.movement_rate ?? team.auto_move_rate) >= 75
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                             : (team.movement_rate ?? team.auto_move_rate) >= 40
-                            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
                         }`}>
                           {team.movement_rate ?? team.auto_move_rate}%
                         </span>
                       ) : (
-                        <span className="text-[#8B9892]">—</span>
+                        <span className="text-[#86868b]">—</span>
                       )}
                     </td>
 
                     {/* Breakdowns */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs hidden sm:table-cell">
+                    <td className="py-3 px-3 text-center font-mono text-xs hidden sm:table-cell">
                       {team.matches_scouted > 0 ? (
                         (team.breakdowns_reported ?? team.disabled_count) > 0 ? (
-                          <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[11px] font-medium">
+                          <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-medium border border-rose-500/20">
                             {team.breakdowns_reported ?? team.disabled_count} reported
                           </span>
                         ) : (
@@ -1004,23 +1004,23 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                           </span>
                         )
                       ) : (
-                        <span className="text-[#8B9892]">—</span>
+                        <span className="text-[#86868b]">—</span>
                       )}
                     </td>
 
                     {/* Matches Scouted */}
-                    <td className="py-2.5 px-3 text-center font-mono text-xs text-[#68736D] dark:text-[#8B9892]">
+                    <td className="py-3 px-3 text-center font-mono text-xs text-[#86868b]">
                       {team.matches_scouted}
                     </td>
 
                     {/* Actions */}
-                    <td className="py-2.5 px-3 text-right pr-4" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 px-3 text-right pr-5" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           id={`quick-scout-team-${team.team_number}`}
                           onClick={() => onScoutTeam(team.team_number)}
                           title="Scout match for team"
-                          className="px-2 py-1 rounded-md border border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-[11px] font-medium text-[#1F2522] dark:text-[#E7ECE9] transition-colors"
+                          className="px-3 py-1 rounded-full border border-[#d6d6d6]/60 dark:border-white/10 hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[11px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transition-all cursor-pointer shadow-xs"
                         >
                           Scout
                         </button>
@@ -1028,7 +1028,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
                           id={`add-picklist-team-${team.team_number}`}
                           onClick={() => addToPicklist(team.team_number, 'round1')}
                           title="Add to Target Board"
-                          className="px-2 py-1 rounded-md bg-[#E7F0EA] hover:bg-[#174A3A] text-[#174A3A] hover:text-white dark:bg-[#1A2E26] dark:hover:bg-[#2F6B55] dark:text-[#A8C7B8] dark:hover:text-white text-[11px] font-mono font-medium transition-colors"
+                          className="px-3 py-1 rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3] text-[#0071e3] hover:text-white dark:bg-[#0071e3]/20 dark:hover:bg-[#0071e3] dark:text-[#3898ec] dark:hover:text-white text-[11px] font-medium transition-all cursor-pointer shadow-xs"
                         >
                           +Target
                         </button>
@@ -1043,7 +1043,7 @@ export const StrategyDashboard: React.FC<StrategyDashboardProps> = ({
         </div>
 
         {/* Footer info summary */}
-        <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-2 text-xs text-[#68736D] dark:text-[#8B9892]">
+        <div className="px-5 py-3.5 bg-[#f5f5f7]/80 dark:bg-[#161617] border-t border-[#d6d6d6]/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#86868b]">
           <span className="font-mono text-[11px]">
             Showing {processedTeams.length} teams ({processedTeams.filter(t => t.matches_scouted >= confidenceThreshold).length} meet threshold of ≥{confidenceThreshold} matches)
           </span>

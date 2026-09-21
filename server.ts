@@ -8,7 +8,8 @@ dotenv.config();
 const app = express();
 const PORT = 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // API health route
 app.get('/api/health', (req, res) => {
@@ -360,6 +361,42 @@ function extractMatch13Key(req: express.Request): string | undefined {
   return undefined;
 }
 
+function normalizeErrorToString(err: any): string {
+  if (err === null || err === undefined) return '';
+  if (typeof err === 'string') return err;
+  if (typeof err === 'number' || typeof err === 'boolean') return String(err);
+  if (typeof err === 'object') {
+    if (typeof err.message === 'string') {
+      const codeStr = err.code != null && (typeof err.code === 'string' || typeof err.code === 'number') ? `[${err.code}] ` : '';
+      return `${codeStr}${err.message}`;
+    }
+    if (err.message && typeof err.message === 'object') {
+      return normalizeErrorToString(err.message);
+    }
+    if (typeof err.detail === 'string') {
+      return err.detail;
+    }
+    if (err.detail && typeof err.detail === 'object') {
+      return normalizeErrorToString(err.detail);
+    }
+    if (typeof err.error === 'string') {
+      return err.error;
+    }
+    if (err.error && typeof err.error === 'object') {
+      return normalizeErrorToString(err.error);
+    }
+    if (typeof err.title === 'string') {
+      return err.title;
+    }
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return String(err);
+    }
+  }
+  return String(err);
+}
+
 async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{ data: any; status: number; error?: string }> {
   let apiKey = (clientKey || process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
   apiKey = apiKey.replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
@@ -395,17 +432,21 @@ async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{
       try {
         const parsed = JSON.parse(text);
         if (parsed.detail) {
-          errorMsg = parsed.detail;
-        } else if (parsed.title) {
-          errorMsg = parsed.title;
+          errorMsg = normalizeErrorToString(parsed.detail);
         } else if (parsed.message) {
-          errorMsg = parsed.message;
+          errorMsg = normalizeErrorToString(parsed.message);
+        } else if (parsed.error) {
+          errorMsg = normalizeErrorToString(parsed.error);
+        } else if (parsed.title) {
+          errorMsg = normalizeErrorToString(parsed.title);
+        } else {
+          errorMsg = normalizeErrorToString(parsed);
         }
       } catch {}
       return { 
         data: null, 
         status: res.status, 
-        error: errorMsg 
+        error: normalizeErrorToString(errorMsg)
       };
     }
 
@@ -416,7 +457,7 @@ async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{
     return { data: json, status: 200 };
   } catch (err: any) {
     console.error(`Match 13 fetch failed for ${endpoint}:`, err);
-    return { data: null, status: 502, error: `Failed to connect to Match 13 API: ${err?.message || err}` };
+    return { data: null, status: 502, error: `Failed to connect to Match 13 API: ${normalizeErrorToString(err?.message || err)}` };
   }
 }
 
@@ -453,7 +494,7 @@ app.get('/api/match13/test', async (req, res) => {
     } else if (archiveCheck.status === 401 || archiveCheck.status === 403) {
       return res.status(archiveCheck.status).json({
         status: 'error',
-        message: archiveCheck.error || 'Match 13 rejected the Authorization key (Unauthorized).'
+        message: normalizeErrorToString(archiveCheck.error) || 'Match 13 rejected the Authorization key (Unauthorized).'
       });
     }
   }
@@ -472,7 +513,7 @@ app.get('/api/match13/test', async (req, res) => {
   } else {
     return res.status(testRes.status || 400).json({
       status: 'error',
-      message: testRes.error || `Match 13 API returned HTTP ${testRes.status}`
+      message: normalizeErrorToString(testRes.error) || `Match 13 API returned HTTP ${testRes.status}`
     });
   }
 });
@@ -606,9 +647,142 @@ app.get('/api/gemini/status', (req, res) => {
   const hasKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
   res.json({
     hasKey,
-    model: 'gemini-3.6-flash',
+    model: 'gemini-3.8-flash',
     status: hasKey ? 'ready' : 'missing_api_key'
   });
+});
+
+// Audio Recording Transcription & Strategic AI Analysis
+app.post('/api/gemini/analyze-audio', async (req, res) => {
+  try {
+    const { 
+      audioBase64, 
+      mimeType, 
+      transcriptText, 
+      durationSeconds,
+      matchNumber, 
+      eventKey, 
+      allianceColor, 
+      teamsInvolved, 
+      whiteboardNotes 
+    } = req.body;
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Please set GEMINI_API_KEY in environment variables.',
+        isConfigured: false
+      });
+    }
+
+    const ai = getGeminiClient();
+
+    const systemPrompt = `You are the Lead FRC Strategy AI Coach for Team 7503 Radicubs in the 2026 REBUILT season.
+You have been provided with an audio recording (or transcript) of a live strategy discussion between drive team members, mentors, and alliance partner teams (such as Teams ${teamsInvolved?.join(', ') || '7503, 9182, 6369'}) for Match #${matchNumber || 'Upcoming'} at Event ${eventKey || '2026'}.
+
+Your mission is to:
+1. Provide an accurate, high-fidelity transcript of the conversation, correctly recognizing FRC 2026 terminology (e.g. Reef, Coral Level 1/2/3/4, Algae, Processor, Barge climb, Auto paths, Leave, Source station, Driver Stations DS1/DS2/DS3, Defense, Cycle times).
+2. Generate an Executive Summary (1-3 clear sentences of the main game plan agreed upon).
+3. Extract Key Discussion Points (3-5 concise bullets).
+4. Extract Tactical Commitments per team/station (e.g., who is scoring coral, who is playing defense, who is climbing which level).
+5. Highlight any Alliance Risks, Bottlenecks, or Contingencies discussed.
+
+Respond with ONLY valid JSON with this exact schema:
+{
+  "transcript": "Full text transcript of what was discussed in the audio recording...",
+  "aiSummary": {
+    "shortSummary": "Executive summary of the alliance strategy agreed upon in this discussion...",
+    "keyDiscussionPoints": [
+      "Key point 1...",
+      "Key point 2..."
+    ],
+    "tacticalCommitments": [
+      {
+        "stationOrTeam": "DS1 / Team 7503",
+        "phase": "auto | teleop | endgame | general",
+        "commitment": "Scores 4 Coral on Reef Level 4 then cycles from Left Source"
+      }
+    ],
+    "allianceRisksOrContingencies": [
+      "Contingency or risk 1..."
+    ]
+  }
+}
+
+Do NOT wrap in markdown code blocks. Output pure JSON.`;
+
+    const contents: any[] = [];
+    const userTextContext = `CONTEXT:
+- Match: ${matchNumber || 'Practice/Match'}
+- Event: ${eventKey || '2026'}
+- Alliance Color: ${allianceColor || 'Red'}
+- Teams Involved: ${(teamsInvolved || []).join(', ')}
+- Additional Whiteboard Notes: "${whiteboardNotes || 'None'}"
+- Audio Duration: approx ${durationSeconds ? Math.round(durationSeconds) + ' seconds' : 'N/A'}`;
+
+    if (audioBase64) {
+      // Clean base64 data
+      const cleanData = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+      const cleanMime = (mimeType || 'audio/webm').split(';')[0]; // Strip codec info if present
+
+      contents.push({
+        role: 'user',
+        parts: [
+          { text: systemPrompt + '\n\n' + userTextContext },
+          {
+            inlineData: {
+              data: cleanData,
+              mimeType: cleanMime
+            }
+          }
+        ]
+      });
+    } else if (transcriptText) {
+      contents.push({
+        role: 'user',
+        parts: [
+          { text: systemPrompt + '\n\n' + userTextContext + '\n\nRECORDED TRANSCRIPT:\n' + transcriptText }
+        ]
+      });
+    } else {
+      return res.status(400).json({ error: 'No audio data or transcript provided' });
+    }
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: contents,
+      config: {
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const responseText = response.text || '{}';
+    let parsed: any = {};
+    try {
+      parsed = JSON.parse(responseText);
+    } catch {
+      const cleaned = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
+      parsed = JSON.parse(cleaned);
+    }
+
+    return res.json({
+      success: true,
+      transcript: parsed.transcript || transcriptText || 'Discussion audio processed.',
+      aiSummary: parsed.aiSummary || {
+        shortSummary: parsed.shortSummary || 'Strategy discussion analyzed.',
+        keyDiscussionPoints: parsed.keyDiscussionPoints || [],
+        tacticalCommitments: parsed.tacticalCommitments || [],
+        allianceRisksOrContingencies: parsed.allianceRisksOrContingencies || []
+      },
+      analyzedAt: Date.now()
+    });
+  } catch (err: any) {
+    console.error('Gemini analyze audio error:', err);
+    return res.status(500).json({
+      error: `Gemini audio analysis failed: ${err?.message || err}`,
+      success: false
+    });
+  }
 });
 
 // AI Strategy & Auto Pathing Analysis
@@ -626,7 +800,8 @@ app.post('/api/gemini/analyze-strategy', async (req, res) => {
       tokens, 
       annotations, 
       customNotes,
-      imageDataUrl
+      imageDataUrl,
+      audioRecordingsSummary
     } = req.body;
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -640,7 +815,7 @@ app.post('/api/gemini/analyze-strategy', async (req, res) => {
     const ai = getGeminiClient();
 
     const systemPrompt = `You are the Lead FRC Strategy Analyst & Drive Coach for Team 7503 Radicubs in the 2026 REBUILT season.
-Your job is to analyze alliance match strategy whiteboard drawings, driver station assignments, autonomous path plans, and team telemetry to provide an actionable, high-precision tactical playbook.
+Your job is to analyze alliance match strategy whiteboard drawings, driver station assignments, autonomous path plans, team telemetry, and any recorded drive team strategy discussions to provide an actionable, high-precision tactical playbook.
 
 Key 2026 REBUILT rules & features to keep in mind:
 - Auto (0:00-0:20): Leave starting zone, autonomous scoring sequences, center game piece pickup and routing.
@@ -653,10 +828,11 @@ You will receive:
 - Our Alliance (${allianceColor || 'Red'}): Driver Stations 1, 2, 3 with team stats
 - Opposing Alliance: Driver Stations 1, 2, 3 with team stats
 - Whiteboard contents: ${waypoints?.length || 0} waypoints, ${tokens?.length || 0} placed robot positions, ${annotations?.length || 0} text notes, path strokes data, and drive coach discussion notes.
+- Strategy Audio Recordings & Discussion Transcripts (if recorded with alliance partners).
 
 Produce a structured, comprehensive JSON response with these EXACT keys:
 {
-  "summary": "Executive 2-3 sentence overview of this alliance game plan",
+  "summary": "Executive 2-3 sentence overview of this alliance game plan incorporating both whiteboard paths and alliance audio agreements",
   "autoClassification": [
     {
       "station": "DS1 / Team XXXX",
@@ -729,6 +905,8 @@ WHITEBOARD STRATEGY ELEMENTS:
 - Robot Field Placements: ${JSON.stringify(tokens || [])}
 - Whiteboard Strategy Notes: ${JSON.stringify(annotations || [])}
 - Alliance Meeting Discussions / Coach Notes: "${customNotes || 'Alliance discussed maximizing auto leave and splitting Reef branches evenly'}"
+- RECORDED STRATEGY AUDIO DISCUSSIONS & TRANSCRIPTS:
+${JSON.stringify(audioRecordingsSummary || [], null, 2)}
 `;
 
     const contents: any[] = [];
@@ -757,7 +935,7 @@ WHITEBOARD STRATEGY ELEMENTS:
     }
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: 'gemini-3.8-flash',
       contents: contents,
       config: {
         responseMimeType: 'application/json'
@@ -778,7 +956,7 @@ WHITEBOARD STRATEGY ELEMENTS:
       success: true,
       analysis: parsedJson,
       analyzedAt: Date.now(),
-      model: 'gemini-3.6-flash'
+      model: 'gemini-3.8-flash'
     });
   } catch (err: any) {
     console.error('Gemini analyze strategy error:', err);
@@ -804,16 +982,22 @@ app.post('/api/gemini/strategy-chat', async (req, res) => {
 
     const ai = getGeminiClient();
 
-    const prompt = `You are the Lead FRC Strategy AI Coach for Team 7503 Radicubs.
+    const prompt = `You are the Lead FRC Strategy AI Coach for Team 7503 Radicubs in the 2026 REBUILT season.
+You have complete access to the current match whiteboard diagram, telemetry, robot stats, AND ALL RECORDED STRATEGY AUDIO DISCUSSIONS AND TRANSCRIPTS for this match.
+
 Current Match Strategy Context:
 ${JSON.stringify(strategyContext || {}, null, 2)}
 
 User Question: "${question}"
 
-Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC 2026 REBUILT game knowledge.`;
+Special Instructions regarding recordings & discussions:
+- If the user asks questions like "In this match, what did we talk about?", "What did we discuss in our strategy recording?", "What did team 9182/6369 agree to do?", or "What are our tactical commitments?", carefully review the recordings, transcripts, and discussion summaries provided in the context above.
+- Quote or cite the specific agreements, roles, and auto paths mentioned in those recordings.
+- If no recordings have been made yet, politely let them know and summarize whatever notes or whiteboard paths are present.
+- Provide a concise, tactically sharp answer (2-4 bullet points or short paragraphs) directly addressing their tactical query for the drive team, with realistic FRC 2026 REBUILT game knowledge.`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: 'gemini-3.8-flash',
       contents: prompt
     });
 

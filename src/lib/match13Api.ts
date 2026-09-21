@@ -249,6 +249,40 @@ export async function fetchMatch13EventData(
 }
 
 /**
+ * Helper to safely extract a clean readable string from any error, detail, or message object.
+ * Prevents React child rendering errors (e.g. Minified React Error #31 with objects like {code, message}).
+ */
+export function safeStringifyMessage(val: any): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (typeof val === 'object') {
+    if (typeof val.message === 'string') {
+      const codeStr = val.code != null && (typeof val.code === 'string' || typeof val.code === 'number') ? `[${val.code}] ` : '';
+      return `${codeStr}${val.message}`;
+    }
+    if (val.message && typeof val.message === 'object') {
+      return safeStringifyMessage(val.message);
+    }
+    if (typeof val.detail === 'string') return val.detail;
+    if (val.detail && typeof val.detail === 'object') {
+      return safeStringifyMessage(val.detail);
+    }
+    if (typeof val.error === 'string') return val.error;
+    if (val.error && typeof val.error === 'object') {
+      return safeStringifyMessage(val.error);
+    }
+    if (typeof val.title === 'string') return val.title;
+    try {
+      return JSON.stringify(val);
+    } catch {
+      return String(val);
+    }
+  }
+  return String(val);
+}
+
+/**
  * Pings the Match 13 API test endpoint to verify if the Authorization key works.
  */
 export async function testMatch13Ping(
@@ -269,25 +303,34 @@ export async function testMatch13Ping(
       headers
     });
 
-    const data = await res.json().catch(() => null);
+    let data: any = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
 
     if (res.ok && data?.status === 'ok') {
+      const okMsg = safeStringifyMessage(data?.message) || `Match 13 Authorization valid! Connected to event ${eventKey}.`;
       return {
         success: true,
-        message: data.message || `Match 13 Authorization valid! Connected to event ${eventKey}.`,
+        message: String(okMsg),
         data
       };
     } else {
+      const extracted = safeStringifyMessage(data?.message) || safeStringifyMessage(data?.error) || safeStringifyMessage(data?.detail) || (data ? safeStringifyMessage(data) : '');
+      const fallback = `Match 13 returned HTTP ${res.status}: ${res.statusText || 'Error'}`;
       return {
         success: false,
-        message: data?.message || data?.error || `Match 13 returned HTTP ${res.status}: ${res.statusText}`,
+        message: String(extracted || fallback),
         data
       };
     }
   } catch (err: any) {
+    const errText = safeStringifyMessage(err?.message) || safeStringifyMessage(err) || 'Failed to connect to Match 13 endpoint.';
     return {
       success: false,
-      message: `Network error contacting Match 13 API: ${err?.message || err}`
+      message: String(`Network error contacting Match 13 API: ${errText}`)
     };
   }
 }

@@ -190,9 +190,9 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
   return (
     <div 
       ref={containerRef}
-      className={`w-full flex flex-col gap-4 max-w-[1920px] mx-auto transition-all ${
+      className={`w-full flex flex-col gap-5 max-w-[1920px] mx-auto transition-all ${
         isFullscreen || isMonitorDisplayMode
-          ? 'fixed inset-0 z-50 p-4 sm:p-5 bg-[#F7F6F2] dark:bg-[#121715] overflow-y-auto h-screen'
+          ? 'fixed inset-0 z-50 p-4 sm:p-6 bg-[#f5f5f7] dark:bg-[#000000] overflow-y-auto h-screen'
           : 'min-h-[calc(100vh-4rem)] p-4 sm:p-6'
       }`}
     >
@@ -200,44 +200,44 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
       {/* 1. TOP STATUS BAR */}
       <header 
         id="pit-monitor-header"
-        className="px-5 py-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-4 shrink-0"
+        className="px-6 py-4 rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0 shadow-xs"
       >
         {/* Left: Radicubs / US Status & Active Event */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] font-mono font-bold text-base shadow-xs">
+          <div className="flex items-center justify-center w-11 h-11 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec] font-mono font-bold text-base shadow-xs">
             {homeTeam}
           </div>
 
           <div className="flex flex-col">
             <div className="flex items-center flex-wrap gap-2">
-              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-[#1F2522] dark:text-[#E7ECE9] flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-2">
                 <span>{homeTeamName} #{homeTeam}</span>
-                <span className="px-1.5 py-0.2 rounded bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] text-[10px] font-mono font-bold tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-[#0071e3] text-white text-[10px] font-mono font-bold tracking-wider">
                   RADICUBS!
                 </span>
-                <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-                <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
-                  Rank: <strong className="text-[#174A3A] dark:text-[#A8C7B8] font-mono font-semibold">{rank}</strong>
+                <span className="text-[#d6d6d6] dark:text-white/20">|</span>
+                <span className="text-[#86868b] font-normal text-xs sm:text-sm">
+                  Rank: <strong className="text-[#0071e3] dark:text-[#3898ec] font-mono font-semibold">{rank}</strong>
                 </span>
-                <span className="text-[#E3E4DF] dark:text-[#29312E]">|</span>
-                <span className="text-[#68736D] dark:text-[#8B9892] font-normal text-xs sm:text-sm">
-                  Record: <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono">{recordStr}</strong>
+                <span className="text-[#d6d6d6] dark:text-white/20">|</span>
+                <span className="text-[#86868b] font-normal text-xs sm:text-sm">
+                  Record: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-mono">{recordStr}</strong>
                 </span>
               </h1>
             </div>
             
-            <div className="flex items-center gap-2 mt-0.5 text-xs text-[#68736D] dark:text-[#8B9892]">
+            <div className="flex items-center gap-2 mt-0.5 text-xs text-[#86868b]">
               <span>Event:</span>
               <button
                 type="button"
                 onClick={onOpenEventSelector}
-                className="font-mono font-medium text-[#174A3A] dark:text-[#A8C7B8] hover:underline uppercase"
+                className="font-mono font-medium text-[#0071e3] dark:text-[#3898ec] hover:underline uppercase"
               >
                 {currentEventKey}
               </button>
               <span>•</span>
-              <span className="text-xs text-[#174A3A] dark:text-[#A8C7B8] flex items-center gap-1.5 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#174A3A] dark:bg-[#A8C7B8]" />
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
             </div>
@@ -247,17 +247,17 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
         {/* Right: Next Match Countdown & Clock & Fullscreen */}
         <div className="flex items-center gap-3 flex-wrap">
           {activeUpcomingMatch && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs">
-              <Timer className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8]" />
+            <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10 text-xs">
+              <Timer className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec]" />
               <div>
-                <span className="text-[10px] text-[#68736D] dark:text-[#8B9892] block">
+                <span className="text-[10px] text-[#86868b] block">
                   {nextMatchForUs ? `Next Match for RADICUBS! (#${homeTeam})` : 'Upcoming Match'}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <strong className="text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
+                  <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-mono font-medium">
                     Q{activeUpcomingMatch.match_number}
                   </strong>
-                  <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-[#E7F0EA] text-[#174A3A] dark:bg-[#1A2E26] dark:text-[#A8C7B8]">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec]">
                     {matchCountdownStr}
                   </span>
                 </div>
@@ -265,8 +265,8 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] font-mono font-medium">
-            <Clock className="w-3.5 h-3.5 text-[#68736D]" />
+          <div className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/40 dark:border-white/10 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] font-mono font-medium">
+            <Clock className="w-3.5 h-3.5 text-[#86868b]" />
             <span>{currentTime || 'LIVE'}</span>
           </div>
 
@@ -275,10 +275,10 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             id="pit-monitor-display-mode-btn"
             type="button"
             onClick={toggleMonitorDisplayMode}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-2 transition-all shadow-xs ${
+            className={`px-4 py-2 rounded-full border text-xs font-medium flex items-center gap-2 transition-all shadow-xs cursor-pointer ${
               isFullscreen || isMonitorDisplayMode
-                ? 'bg-[#174A3A] text-white dark:bg-[#A8C7B8] dark:text-[#121715] border-[#174A3A] dark:border-[#A8C7B8]'
-                : 'bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] border-[#E3E4DF] dark:border-[#29312E] hover:bg-[#F2F1EC] dark:hover:bg-[#222825]'
+                ? 'bg-[#0071e3] text-white border-[#0071e3]'
+                : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-[#d6d6d6]/50 dark:border-white/10 hover:border-[#0071e3]'
             }`}
             title="Toggle Monitor Display Mode (Full Screen kiosk for Pit TVs & Monitors)"
           >
@@ -290,7 +290,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               </>
             ) : (
               <>
-                <Tv className="w-3.5 h-3.5 text-[#174A3A] dark:text-[#A8C7B8] shrink-0" />
+                <Tv className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#3898ec] shrink-0" />
                 <span className="hidden sm:inline">Display Mode (Full Screen)</span>
                 <span className="sm:hidden">Display Mode</span>
               </>
@@ -303,19 +303,19 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-[580px]">
         
         {/* LEFT COLUMN: 1920x1080 Aspect Feed + 3 Interchanging Squares (8 Cols) */}
-        <div className="lg:col-span-8 flex flex-col gap-4">
+        <div className="lg:col-span-8 flex flex-col gap-5">
           
           {/* STREAM PANEL */}
-          <main className="flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden shadow-xs">
+          <main className="flex flex-col rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 overflow-hidden shadow-xs">
             
             {/* Stream Header */}
-            <div className="px-4 py-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="px-5 py-3.5 bg-white dark:bg-[#1d1d1f] border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
                 <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
-                <span className="text-xs font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                <span className="text-xs font-mono font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Live Competition Feed ({currentEventKey.toUpperCase()})
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#86868b]">
                   16:9 Webcast
                 </span>
               </div>
@@ -324,16 +324,16 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                 <button
                   id="toggle-stream-settings-btn"
                   onClick={() => setShowStreamSettings(prev => !prev)}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] text-xs flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Settings className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                  <Settings className="w-3 h-3 text-[#0071e3] dark:text-[#3898ec]" />
                   <span>Change Stream</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="p-1 rounded-md bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] transition-colors"
+                  className="p-2 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
                   title="Fullscreen Window Mode"
                 >
                   {isFullscreen ? (
@@ -347,17 +347,17 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
             {/* Stream Settings */}
             {showStreamSettings && (
-              <div className="p-3 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center gap-2">
+              <div className="p-3.5 bg-[#f5f5f7] dark:bg-[#2c2c2e] border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center gap-2">
                 <input
                   type="text"
                   value={customStreamInput}
                   onChange={(e) => setCustomStreamInput(e.target.value)}
                   placeholder="Paste YouTube or Twitch stream URL..."
-                  className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                  className="flex-1 px-4 py-2 rounded-full bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/50 dark:border-white/10 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
                 />
                 <button
                   onClick={handleApplyStream}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#174A3A] text-white font-medium text-xs hover:bg-[#133E31] transition-colors"
+                  className="px-4 py-2 rounded-full bg-[#0071e3] text-white font-medium text-xs hover:bg-[#0077ed] transition-colors cursor-pointer shadow-xs"
                 >
                   Apply
                 </button>
@@ -375,29 +375,29 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                 allowFullScreen
               />
 
-              <div className="pointer-events-none absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-[#181D1B]/80 backdrop-blur-xs border border-[#29312E] text-xs text-stone-300 flex items-center gap-2">
-                <Radio className="w-3 h-3 text-[#A8C7B8]" />
+              <div className="pointer-events-none absolute bottom-3.5 left-3.5 px-3.5 py-1.5 rounded-full bg-[#1d1d1f]/80 backdrop-blur-md border border-white/10 text-xs text-white flex items-center gap-2">
+                <Radio className="w-3 h-3 text-[#3898ec]" />
                 <span className="font-mono text-[11px]">Field Webcast • {currentEventKey.toUpperCase()}</span>
               </div>
             </div>
 
             {/* Next Match strip or Event Completion Summary */}
             {activeUpcomingMatch ? (
-              <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 bg-white dark:bg-[#1d1d1f] border-t border-[#d6d6d6]/40 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                  <span className="font-mono font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
                     Match Q{activeUpcomingMatch.match_number}:
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-mono text-[10px] font-semibold">RED</span>
-                    <span className="font-mono text-xs text-rose-700">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 font-mono text-[10px] font-semibold">RED</span>
+                    <span className="font-mono text-xs text-rose-600">
                       {activeUpcomingMatch.alliances.red.team_keys.map(k => k.replace('frc', '')).join(', ')}
                     </span>
                   </div>
-                  <span className="text-[#68736D]">vs</span>
+                  <span className="text-[#86868b]">vs</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono text-[10px] font-semibold">BLUE</span>
-                    <span className="font-mono text-xs text-blue-700">
+                    <span className="px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] font-mono text-[10px] font-semibold">BLUE</span>
+                    <span className="font-mono text-xs text-[#0071e3] dark:text-[#3898ec]">
                       {activeUpcomingMatch.alliances.blue.team_keys.map(k => k.replace('frc', '')).join(', ')}
                     </span>
                   </div>
@@ -435,23 +435,23 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     }
 
                     return (
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold border border-emerald-500/20">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold border border-emerald-500/20">
                         {label}: {isRed ? 'RED' : 'BLUE'} {prob}% {rScore > 0 || bScore > 0 ? `(${rScore.toFixed(0)}-${bScore.toFixed(0)})` : ''}
                       </span>
                     );
                   })()}
-                  <div className="text-[11px] font-mono text-[#68736D]">
-                    Countdown: <strong className="text-[#174A3A] dark:text-[#A8C7B8]">{matchCountdownStr}</strong>
+                  <div className="text-[11px] font-mono text-[#86868b]">
+                    Countdown: <strong className="text-[#0071e3] dark:text-[#3898ec]">{matchCountdownStr}</strong>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 bg-white dark:bg-[#1d1d1f] border-t border-[#d6d6d6]/40 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono text-[10px] font-bold uppercase">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#3898ec] font-mono text-[10px] font-bold uppercase">
                     Event Status
                   </span>
-                  <span className="font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                  <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
                     {matches.length > 0 ? `All ${matches.length} Scheduled Qualification Matches Finished` : 'Standings Synced'}
                   </span>
                 </div>
@@ -477,13 +477,13 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
         </div>
 
         {/* SIDEBAR: Live Leaderboard (4 Cols) */}
-        <aside className="lg:col-span-4 flex flex-col rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] overflow-hidden">
+        <aside className="lg:col-span-4 flex flex-col rounded-[28px] bg-white dark:bg-[#1d1d1f] border border-[#d6d6d6]/60 dark:border-white/10 overflow-hidden shadow-xs">
           
           {/* Header */}
-          <div className="p-3.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-b border-[#E3E4DF] dark:border-[#29312E] flex items-center justify-between">
+          <div className="p-4 bg-white dark:bg-[#1d1d1f] border-b border-[#d6d6d6]/40 dark:border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-amber-500" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1F2522] dark:text-[#E7ECE9]">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Live Standings
               </h2>
             </div>
@@ -492,11 +492,11 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
               <button
                 id="pause-scroll-btn"
                 onClick={() => setIsPaused(prev => !prev)}
-                className="px-2 py-0.5 rounded text-[11px] bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] text-[#68736D] hover:text-[#1F2522] transition-colors"
+                className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-[#d6d6d6]/50 dark:border-white/10 text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] transition-colors cursor-pointer"
               >
                 {isPaused ? '▶ Resume' : '⏸ Pause'}
               </button>
-              <span className="text-[11px] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-medium">
+              <span className="text-[11px] text-[#0071e3] dark:text-[#3898ec] font-mono font-medium">
                 {sortedLeaderboard.length} TEAMS
               </span>
             </div>
@@ -504,17 +504,17 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
 
           {/* Scrolling List */}
           <div 
-            className="relative flex-1 overflow-hidden h-[480px] bg-white dark:bg-[#181D1B] select-none"
+            className="relative flex-1 overflow-hidden h-[480px] bg-white dark:bg-[#1d1d1f] select-none"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             {scrollingItems.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#68736D] font-mono">
+              <div className="p-8 text-center text-xs text-[#86868b] font-mono">
                 No scouting data recorded yet.
               </div>
             ) : (
               <motion.div
-                className="space-y-2 p-3"
+                className="space-y-2 p-3.5"
                 animate={isPaused ? {} : { y: ['0%', '-50%'] }}
                 transition={{
                   y: {
@@ -535,28 +535,28 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                     <div
                       key={`${team.team_number}-${index}`}
                       onClick={() => onSelectTeam(team)}
-                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                      className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                         isRadicubs
-                          ? 'bg-[#E7F0EA] dark:bg-[#1A2E26] border-[#174A3A]'
-                          : 'bg-[#F7F6F2] dark:bg-[#1E2422] border-[#E3E4DF] dark:border-[#29312E] hover:border-[#174A3A]'
+                          ? 'bg-[#0071e3]/10 dark:bg-[#0071e3]/20 border-[#0071e3]/40'
+                          : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] border-[#d6d6d6]/40 dark:border-white/10 hover:border-[#0071e3]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 font-mono text-xs font-semibold text-[#174A3A] dark:text-[#A8C7B8] text-center">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-6 font-mono text-xs font-semibold text-[#0071e3] dark:text-[#3898ec] text-center">
                             #{displayRank}
                           </span>
 
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-xs text-[#1F2522] dark:text-[#E7ECE9] font-mono">
+                              <span className="font-semibold text-xs text-[#1d1d1f] dark:text-[#f5f5f7] font-mono">
                                 {team.team_number}
                               </span>
-                              <span className="text-[#1F2522] dark:text-[#E7ECE9] text-xs font-medium truncate max-w-[120px]">
+                              <span className="text-[#1d1d1f] dark:text-[#f5f5f7] text-xs font-medium truncate max-w-[120px]">
                                 {team.team_name}
                               </span>
                             </div>
-                            <div className="text-[10px] text-[#68736D] mt-0.5 font-mono flex items-center gap-1">
+                            <div className="text-[10px] text-[#86868b] mt-0.5 font-mono flex items-center gap-1">
                               {team.tba_record && <span>{team.tba_record}</span>}
                               {team.tba_record && <span>•</span>}
                               <span>{team.matches_scouted} scouted</span>
@@ -571,14 +571,14 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
                         </div>
 
                         <div className="text-right font-mono">
-                          <div className="text-xs font-semibold text-[#1F2522] dark:text-[#E7ECE9]">
+                          <div className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                             {team.tba_opr && team.tba_opr > 0 ? (
-                              <span>{team.tba_opr.toFixed(1)} <span className="text-[10px] font-normal text-[#68736D]">OPR</span></span>
+                              <span>{team.tba_opr.toFixed(1)} <span className="text-[10px] font-normal text-[#86868b]">OPR</span></span>
                             ) : (
                               <span>{team.matches_scouted > 0 ? `${team.avg_driver_skill}★` : '—'}</span>
                             )}
                           </div>
-                          <span className="text-[10px] text-[#68736D] block">
+                          <span className="text-[10px] text-[#86868b] block">
                             ★ {team.avg_driver_skill > 0 ? team.avg_driver_skill.toFixed(1) : '—'} • Def: {team.avg_defense_rating > 0 ? team.avg_defense_rating.toFixed(1) : '—'}
                           </span>
                         </div>
@@ -590,7 +590,7 @@ export const PitMonitor: React.FC<PitMonitorProps> = ({
             )}
           </div>
 
-          <div className="p-2.5 bg-[#F7F6F2] dark:bg-[#1E2422] border-t border-[#E3E4DF] dark:border-[#29312E] text-[10px] font-mono text-[#68736D] text-center">
+          <div className="p-3 bg-[#f5f5f7] dark:bg-[#2c2c2e] border-t border-[#d6d6d6]/40 dark:border-white/10 text-[10px] font-mono text-[#86868b] text-center">
             Click team card to view telemetry
           </div>
         </aside>

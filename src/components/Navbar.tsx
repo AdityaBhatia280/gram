@@ -124,67 +124,63 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F7F6F2] dark:bg-[#121514] border-b border-[#E3E4DF] dark:border-[#29312E] transition-colors duration-150">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 bg-white/85 dark:bg-[#1d1d1f]/85 backdrop-blur-xl border-b border-[#d6d6d6]/60 dark:border-white/10 transition-colors duration-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         
         {/* Left: App Logo, Name & Event Badge */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] p-1 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full bg-white dark:bg-[#2c2c2e] border border-[#d6d6d6]/70 dark:border-white/10 p-1 flex items-center justify-center shadow-xs shrink-0">
             <img 
               src="/Radicubs%20Robotics.png" 
               alt="Radicubs 7503" 
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain rounded-full"
             />
           </div>
           
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-semibold text-[#1F2522] dark:text-[#E7ECE9] tracking-tight">
+            <span className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">
               {impersonatedTeam ? getActiveHomeTeamName() : 'Radicubs'}
             </span>
-            <span className="text-xs font-mono text-[#68736D] dark:text-[#8B9892]">
+            <span className="text-[11px] font-mono font-medium text-[#707070] dark:text-[#a1a1a6] bg-[#f5f5f7] dark:bg-white/5 px-2 py-0.5 rounded-full">
               #{impersonatedTeam || '7503'}
             </span>
 
             {impersonatedTeam && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30">
                 TEST MODE
               </span>
             )}
 
-            <span className="text-[#E3E4DF] dark:text-[#29312E] mx-0.5">•</span>
+            <span className="text-[#d6d6d6] dark:text-white/20 mx-0.5">•</span>
 
-            {/* Subtle Active Event Pill */}
+            {/* Apple Ghost Pill: Active Event */}
             <button
               type="button"
               onClick={onOpenEventSelector}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium text-[#68736D] hover:text-[#174A3A] dark:text-[#8B9892] dark:hover:text-[#A8C7B8] hover:bg-[#E7F0EA]/60 dark:hover:bg-[#1A2E26]/60 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[#1d1d1f] dark:text-white bg-[#f5f5f7] dark:bg-white/5 hover:bg-[#e8e8ed] dark:hover:bg-white/10 border border-[#d6d6d6]/50 dark:border-white/10 transition-all cursor-pointer shadow-xs"
               title={
                 isPrimaryAdmin(user)
                   ? "Primary Admin: Change competition event (updates for all team members)"
                   : "Active competition event (Controlled by Primary Admin). Click to view dates and schedule."
               }
             >
-              <Calendar className="w-3.5 h-3.5 opacity-70" />
-              <span className="font-mono uppercase text-[11px] font-semibold">{activeEventKey}</span>
+              <Calendar className="w-3.5 h-3.5 text-[#707070] dark:text-[#a1a1a6]" />
+              <span className="font-mono uppercase text-[11px] font-semibold tracking-wide">{activeEventKey}</span>
               {isPrimaryAdmin(user) ? (
-                <ChevronDown className="w-3 h-3 opacity-60" />
+                <ChevronDown className="w-3 h-3 text-[#707070] dark:text-[#a1a1a6]" />
               ) : (
-                <Lock className="w-2.5 h-2.5 opacity-60 text-amber-600 dark:text-amber-400" />
+                <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
               )}
             </button>
 
             {/* TBA Live Indicator & Manual Refresh */}
             {onRefreshTBA && (
-              <div className="flex items-center gap-1 pl-1">
+              <div className="flex items-center gap-1 pl-0.5">
                 <button
                   type="button"
                   onClick={onRefreshTBA}
                   disabled={isLoadingTBA}
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors ${
-                    tbaTeamsCount > 0
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
-                      : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium border border-[#d6d6d6]/50 dark:border-white/10 bg-[#f5f5f7] dark:bg-white/5 hover:bg-[#e8e8ed] dark:hover:bg-white/10 text-[#1d1d1f] dark:text-white transition-all cursor-pointer shadow-xs"
                   title={
                     isLoadingTBA
                       ? 'Fetching live data directly from The Blue Alliance...'
@@ -193,29 +189,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : `TBA: No teams found for ${activeEventKey}. Click to retry.`
                   }
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${
                     isLoadingTBA 
                       ? 'bg-amber-500 animate-ping' 
                       : tbaTeamsCount > 0 
-                      ? 'bg-emerald-500' 
-                      : 'bg-amber-500'
+                      ? 'bg-[#34c759]' 
+                      : 'bg-[#ff9500]'
                   }`} />
                   <span className="hidden sm:inline font-semibold">TBA</span>
-                  <RefreshCw className={`w-2.5 h-2.5 ${isLoadingTBA ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-2.5 h-2.5 text-[#707070] dark:text-[#a1a1a6] ${isLoadingTBA ? 'animate-spin' : ''}`} />
                 </button>
               </div>
             )}
 
             {/* Persistent Match 13 xP Offline / Online Indicator */}
             {!isFeatureDisabled && (
-              <div className="flex items-center gap-1 pl-1">
+              <div className="flex items-center gap-1 pl-0.5">
                 <span
                   id="navbar-match13-status-indicator"
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border transition-colors select-none ${
-                    isFeatureOffline
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium border border-[#d6d6d6]/50 dark:border-white/10 bg-[#f5f5f7] dark:bg-white/5 text-[#1d1d1f] dark:text-white select-none shadow-xs"
                   title={
                     isFeatureLoading
                       ? 'Fetching Match 13 data...'
@@ -224,12 +216,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'Match 13 live xP & predictions connected'
                   }
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${
                     isFeatureLoading
                       ? 'bg-amber-500 animate-ping'
                       : isFeatureOffline
-                      ? 'bg-amber-500 animate-pulse'
-                      : 'bg-emerald-500'
+                      ? 'bg-[#ff9500] animate-pulse'
+                      : 'bg-[#34c759]'
                   }`} />
                   <span className="font-semibold tracking-tight">
                     {isFeatureOffline ? 'xP Offline' : 'xP Live'}
@@ -240,17 +232,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Center: Main Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 bg-[#EBEAE5] dark:bg-[#1E2422] p-1 rounded-lg">
+        {/* Center: Apple Segmented Pill Navigation Tabs */}
+        <nav className="hidden md:inline-flex items-center gap-0.5 bg-[#e8e8ed]/80 dark:bg-white/10 p-1 rounded-full border border-[#d6d6d6]/40 dark:border-white/5 shadow-xs">
           {/* Scout Form */}
           {roleConfig.canAccessScout && (
             <button
               id="nav-scout-btn"
               onClick={() => onViewChange('scout')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                 currentView === 'scout'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 font-medium'
               }`}
             >
               <ClipboardList className="w-3.5 h-3.5" />
@@ -263,19 +255,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="nav-dashboard-btn"
               onClick={() => onViewChange('dashboard')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                 currentView === 'dashboard'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 font-medium'
               }`}
             >
               <BarChart2 className="w-3.5 h-3.5" />
               <span>Strategy</span>
               {recordCount > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-medium ${
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-semibold ${
                   currentView === 'dashboard'
-                    ? 'bg-[#E7F0EA] text-[#174A3A] dark:bg-[#2F6B55]/30 dark:text-[#A8C7B8]'
-                    : 'text-[#68736D] dark:text-[#8B9892]'
+                    ? 'bg-[#0071e3]/10 text-[#0071e3] dark:bg-[#0071e3]/25 dark:text-[#64b5f6]'
+                    : 'bg-[#d6d6d6]/60 text-[#707070] dark:bg-white/10 dark:text-[#a1a1a6]'
                 }`}>
                   {recordCount}
                 </span>
@@ -288,10 +280,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="nav-strategy-board-btn"
               onClick={() => onViewChange('strategy-board')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                 currentView === 'strategy-board'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] font-bold shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 font-medium'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -304,10 +296,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="nav-picklists-btn"
               onClick={() => onViewChange('picklists')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                 currentView === 'picklists'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 font-medium'
               }`}
             >
               <Trophy className="w-3.5 h-3.5" />
@@ -320,10 +312,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="nav-pit-btn"
               onClick={() => onViewChange('pit')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                 currentView === 'pit'
-                  ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                  : 'text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9]'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5 font-medium'
               }`}
             >
               <Tv className="w-3.5 h-3.5" />
@@ -332,20 +324,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </nav>
 
-        {/* Right: Thoughtfully Balanced Controls */}
+        {/* Right: Thoughtfully Balanced Apple-style Controls */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Team Roster & Administration Link (Available for all logged-in members) */}
+          {/* Team Roster & Administration Link */}
           {onOpenAdminModal && (
             <button
               id="open-admin-permissions-btn"
               onClick={onOpenAdminModal}
               title={roleConfig.canManagePermissions ? "Team Roster & Administration" : "Team Roster Directory"}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#1F2522] dark:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] text-xs font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-[#38383a] text-xs font-medium transition-all shadow-xs cursor-pointer"
             >
-              <Users className="w-3.5 h-3.5 text-[#68736D] dark:text-[#8B9892]" />
+              <Users className="w-3.5 h-3.5 text-[#707070] dark:text-[#a1a1a6]" />
               <span className="hidden sm:inline">Roster</span>
               {roleConfig.canManagePermissions && pendingUsersCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#174A3A] text-white text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-[#0071e3] text-white text-[10px] font-mono font-bold">
                   {pendingUsersCount}
                 </span>
               )}
@@ -354,10 +346,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Online Indicator (Minimal, Quiet) */}
           <div 
-            className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium text-[#68736D] dark:text-[#8B9892]"
+            className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium text-[#707070] dark:text-[#a1a1a6]"
             title={isOnline ? 'Online • Real-time cloud sync' : 'Offline • Local cache active'}
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-[#2F6B55]' : 'bg-amber-600'}`} />
+            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#34c759]' : 'bg-[#ff9500]'}`} />
             <span className="hidden lg:inline">{isOnline ? 'Synced' : 'Offline'}</span>
           </div>
 
@@ -365,7 +357,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {impersonatedTeam && (
             <div 
               id="testing-mode-active-pill"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs font-mono font-semibold animate-pulse"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-mono font-semibold"
               title={`Testing Mode active: Impersonating Team #${impersonatedTeam}`}
             >
               <FlaskConical className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -373,7 +365,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setImpersonatedTeam(null)}
-                className="ml-1 p-0.5 rounded hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+                className="ml-1 p-0.5 rounded-full hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
                 title="Exit Testing Mode"
               >
                 <X className="w-3 h-3" />
@@ -386,13 +378,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             id="theme-toggle-btn"
             onClick={onToggleTheme}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="p-1.5 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] transition-colors"
+            className="w-8 h-8 rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-white dark:bg-[#2c2c2e] text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-[#f5f5f7] dark:hover:bg-[#38383a] transition-all flex items-center justify-center shadow-xs cursor-pointer"
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
 
           {/* Divider */}
-          <div className="h-4 w-px bg-[#E3E4DF] dark:bg-[#29312E] mx-0.5" />
+          <div className="h-4 w-px bg-[#d6d6d6]/60 dark:border-white/10 mx-0.5" />
 
           {/* User Profile & Sign Out */}
           <div className="flex items-center gap-1.5">
@@ -400,13 +392,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img
                 src={user.photoURL}
                 alt={user.displayName}
-                className="w-7 h-7 rounded-full object-cover border border-[#E3E4DF] dark:border-[#29312E]"
+                className="w-7 h-7 rounded-full object-cover border border-[#d6d6d6]/60 dark:border-white/10 shadow-xs"
                 referrerPolicy="no-referrer"
                 title={`${user.displayName} (${user.email})`}
               />
             ) : (
               <div 
-                className="w-7 h-7 rounded-full bg-[#174A3A] text-white font-medium text-xs flex items-center justify-center"
+                className="w-7 h-7 rounded-full bg-[#0071e3] text-white font-medium text-xs flex items-center justify-center shadow-xs"
                 title={`${user.displayName} (${user.email})`}
               >
                 {user.displayName.charAt(0).toUpperCase()}
@@ -417,7 +409,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="navbar-signout-btn"
               onClick={onSignOut}
               title="Sign Out"
-              className="p-1.5 rounded-lg text-[#68736D] hover:text-[#1F2522] dark:text-[#8B9892] dark:hover:text-[#E7ECE9] hover:bg-[#F2F1EC] dark:hover:bg-[#222825] transition-colors"
+              className="w-8 h-8 rounded-full text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-[#e8e8ed] dark:hover:bg-white/10 transition-all flex items-center justify-center cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
@@ -428,14 +420,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Navigation Strip */}
-      <div className="md:hidden border-t border-[#E3E4DF] dark:border-[#29312E] px-3 py-1.5 flex items-center justify-around gap-1 bg-[#F7F6F2] dark:bg-[#121514]">
+      <div className="md:hidden border-t border-[#d6d6d6]/60 dark:border-white/10 px-3 py-1.5 flex items-center justify-around gap-1 bg-white/90 dark:bg-[#1d1d1f]/90 backdrop-blur-xl">
         {roleConfig.canAccessScout && (
           <button
             onClick={() => onViewChange('scout')}
-            className={`flex-1 py-1.5 rounded-md text-xs font-medium text-center ${
+            className={`flex-1 py-1.5 rounded-full text-xs font-medium text-center transition-all ${
               currentView === 'scout'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892]'
+                ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white shadow-xs font-semibold'
+                : 'text-[#707070] dark:text-[#a1a1a6]'
             }`}
           >
             Scout
@@ -444,10 +436,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         {roleConfig.canAccessStrategy && (
           <button
             onClick={() => onViewChange('dashboard')}
-            className={`flex-1 py-1.5 rounded-md text-xs font-medium text-center ${
+            className={`flex-1 py-1.5 rounded-full text-xs font-medium text-center transition-all ${
               currentView === 'dashboard'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892]'
+                ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white shadow-xs font-semibold'
+                : 'text-[#707070] dark:text-[#a1a1a6]'
             }`}
           >
             Analytics
@@ -456,22 +448,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         {roleConfig.canAccessStrategyBoard && (
           <button
             onClick={() => onViewChange('strategy-board')}
-            className={`flex-1 py-1.5 rounded-md text-xs font-bold text-center ${
+            className={`flex-1 py-1.5 rounded-full text-xs font-bold text-center transition-all ${
               currentView === 'strategy-board'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892]'
+                ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white shadow-xs font-semibold'
+                : 'text-[#707070] dark:text-[#a1a1a6]'
             }`}
           >
-            Strategy Board
+            Playbook
           </button>
         )}
         {canViewPickLists && (
           <button
             onClick={() => onViewChange('picklists')}
-            className={`flex-1 py-1.5 rounded-md text-xs font-medium text-center ${
+            className={`flex-1 py-1.5 rounded-full text-xs font-medium text-center transition-all ${
               currentView === 'picklists'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892]'
+                ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white shadow-xs font-semibold'
+                : 'text-[#707070] dark:text-[#a1a1a6]'
             }`}
           >
             Pick Lists
@@ -480,10 +472,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         {roleConfig.canAccessPit && (
           <button
             onClick={() => onViewChange('pit')}
-            className={`flex-1 py-1.5 rounded-md text-xs font-medium text-center ${
+            className={`flex-1 py-1.5 rounded-full text-xs font-medium text-center transition-all ${
               currentView === 'pit'
-                ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#E7ECE9] shadow-xs'
-                : 'text-[#68736D] dark:text-[#8B9892]'
+                ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white shadow-xs font-semibold'
+                : 'text-[#707070] dark:text-[#a1a1a6]'
             }`}
           >
             Pit Monitor
