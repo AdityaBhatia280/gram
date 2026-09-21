@@ -63,7 +63,10 @@ import {
 } from '../lib/tbaApi';
 import {
   isMatch13Disabled,
-  setMatch13Disabled
+  setMatch13Disabled,
+  getClientMatch13Key,
+  setClientMatch13Key,
+  testMatch13Ping
 } from '../lib/match13Api';
 import { ScoutingAssignmentManager } from './ScoutingAssignmentManager';
 
@@ -113,6 +116,14 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
   const [customKeyInput, setCustomKeyInput] = useState(() => getClientTBAKey() || '');
   const [showKey, setShowKey] = useState(false);
   const [pingStatus, setPingStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'failed'; message: string }>({
+    status: 'idle',
+    message: ''
+  });
+
+  // Match 13 Client Key State
+  const [match13KeyInput, setMatch13KeyInput] = useState(() => getClientMatch13Key() || '');
+  const [showMatch13Key, setShowMatch13Key] = useState(false);
+  const [match13PingStatus, setMatch13PingStatus] = useState<{ status: 'idle' | 'testing' | 'success' | 'failed'; message: string }>({
     status: 'idle',
     message: ''
   });
@@ -324,6 +335,35 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
       setPingStatus({
         status: 'failed',
         message: `TBA Error: ${err?.message || 'Connection failed'}`
+      });
+    }
+  };
+
+  // Match 13 Key Actions
+  const handleSaveMatch13Key = () => {
+    setClientMatch13Key(match13KeyInput.trim());
+    showNotification('Match 13 Authorization key configuration updated');
+  };
+
+  const handleTestMatch13Ping = async () => {
+    setMatch13PingStatus({ status: 'testing', message: 'Testing Match 13 API connection...' });
+    try {
+      const result = await testMatch13Ping(currentEventKey, match13KeyInput.trim());
+      if (result.success) {
+        setMatch13PingStatus({
+          status: 'success',
+          message: result.message
+        });
+      } else {
+        setMatch13PingStatus({
+          status: 'failed',
+          message: result.message || 'Match 13 connection failed'
+        });
+      }
+    } catch (err: any) {
+      setMatch13PingStatus({
+        status: 'failed',
+        message: `Match 13 Error: ${err?.message || 'Connection failed'}`
       });
     }
   };
@@ -949,6 +989,94 @@ export const AdminPermissionsModal: React.FC<AdminPermissionsModalProps> = ({
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${pingStatus.status === 'testing' ? 'animate-spin' : ''}`} />
                     <span>Test TBA Connection</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Match 13 API Key Information */}
+              <div className="p-4 rounded-xl bg-white dark:bg-[#181D1B] border border-[#E3E4DF] dark:border-[#29312E] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Key className="w-4 h-4 text-[#174A3A] dark:text-[#A8C7B8]" />
+                    <h3 className="text-xs font-bold text-[#1F2522] dark:text-[#E7ECE9] uppercase font-mono">
+                      Match 13 Authorization Key
+                    </h3>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E7F0EA] dark:bg-[#1A2E26] text-[#174A3A] dark:text-[#A8C7B8] font-mono font-medium">
+                    Live Match 13 API
+                  </span>
+                </div>
+
+                <p className="text-xs text-[#68736D] dark:text-[#8B9892]">
+                  Match 13 provides team Expected Points (xP) ratings, auto/teleop breakdowns, and simulated match win probabilities. Input your custom Bearer token or authorization key below to configure or override access.
+                </p>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[#1F2522] dark:text-[#E7ECE9]">
+                    Active Match 13 Authorization Key:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        id="match13-custom-key-input"
+                        type={showMatch13Key ? 'text' : 'password'}
+                        value={match13KeyInput}
+                        onChange={(e) => setMatch13KeyInput(e.target.value)}
+                        placeholder="Defaulting to server-configured key..."
+                        className="w-full py-2 pl-3 pr-10 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] text-xs font-mono text-[#1F2522] dark:text-[#E7ECE9] focus:outline-none focus:border-[#174A3A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowMatch13Key(!showMatch13Key)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#68736D] hover:text-[#1F2522] cursor-pointer"
+                      >
+                        {showMatch13Key ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      id="save-match13-key-btn"
+                      onClick={handleSaveMatch13Key}
+                      className="py-2 px-3 rounded-lg bg-[#174A3A] hover:bg-[#133E31] text-white text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      Save Key
+                    </button>
+                  </div>
+                </div>
+
+                {/* Connection Ping Test */}
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E4DF] dark:border-[#29312E]">
+                  <div className="text-xs">
+                    {match13PingStatus.status === 'idle' && (
+                      <span className="text-[#68736D]">Click test to verify Match 13 API key & event status</span>
+                    )}
+                    {match13PingStatus.status === 'testing' && (
+                      <span className="text-amber-600 font-medium">Contacting Match 13 API...</span>
+                    )}
+                    {match13PingStatus.status === 'success' && (
+                      <span className="text-[#2F6B55] dark:text-[#A8C7B8] font-medium flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5" />
+                        {match13PingStatus.message}
+                      </span>
+                    )}
+                    {match13PingStatus.status === 'failed' && (
+                      <span className="text-rose-600 font-medium flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {match13PingStatus.message}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    id="test-match13-ping-btn"
+                    disabled={match13PingStatus.status === 'testing'}
+                    onClick={handleTestMatch13Ping}
+                    className="py-1.5 px-3 rounded-lg border border-[#E3E4DF] dark:border-[#29312E] bg-[#F7F6F2] dark:bg-[#1E2422] text-xs font-medium hover:bg-[#EBEAE5] transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${match13PingStatus.status === 'testing' ? 'animate-spin' : ''}`} />
+                    <span>Test Match 13 Connection</span>
                   </button>
                 </div>
               </div>

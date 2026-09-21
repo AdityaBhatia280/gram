@@ -348,13 +348,28 @@ function setMatch13Cached(key: string, data: any, ttlMs: number): void {
   });
 }
 
-async function fetchFromMatch13(endpoint: string): Promise<{ data: any; status: number; error?: string }> {
-  const apiKey = (process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
+function extractMatch13Key(req: express.Request): string | undefined {
+  const custom = (req.headers['x-match13-auth-key'] || req.headers['x-match13-key']) as string | undefined;
+  if (custom && custom.trim()) {
+    return custom.trim().replace(/^Bearer\s+/i, '');
+  }
+  const auth = req.headers['authorization'] as string | undefined;
+  if (auth && auth.trim()) {
+    return auth.trim().replace(/^Bearer\s+/i, '');
+  }
+  return undefined;
+}
+
+async function fetchFromMatch13(endpoint: string, clientKey?: string): Promise<{ data: any; status: number; error?: string }> {
+  let apiKey = (clientKey || process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
+  apiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
+
   if (!apiKey) {
     return { data: null, status: 500, error: 'MATCH13_API_KEY is not configured in server environment' };
   }
 
-  const cacheKey = `m13_${endpoint}`;
+  const keySig = clientKey ? `_c_${clientKey.slice(-8)}` : '';
+  const cacheKey = `m13_${endpoint}${keySig}`;
   const cached = getMatch13Cached(cacheKey);
   if (cached) {
     return { data: cached, status: 200 };
@@ -396,20 +411,46 @@ async function fetchFromMatch13(endpoint: string): Promise<{ data: any; status: 
 
 // Match 13 Status / Health check
 app.get('/api/match13/status', (req, res) => {
-  const apiKey = (process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
+  const clientKey = extractMatch13Key(req);
+  const activeKey = (clientKey || process.env.MATCH13_API_KEY || MATCH13_DEFAULT_KEY).trim();
   res.json({
     status: 'ok',
-    configured: Boolean(apiKey),
+    configured: Boolean(activeKey),
+    source: clientKey ? 'client_authorization_key' : (process.env.MATCH13_API_KEY ? 'server_env' : 'default_key'),
     cachedEntries: match13Cache.size
   });
 });
 
+// Match 13 Key Test / Ping check
+app.get('/api/match13/test', async (req, res) => {
+  const clientKey = extractMatch13Key(req);
+  const eventKey = (req.query.eventKey as string || DEFAULT_EVENT_KEY).toLowerCase().trim();
+  const testRes = await fetchFromMatch13(`/v1/events/${eventKey}/teams`, clientKey);
+
+  if (testRes.status === 200 && testRes.data) {
+    const teamsCount = Array.isArray(testRes.data.teams) ? testRes.data.teams.length : 0;
+    return res.json({
+      status: 'ok',
+      message: `Match 13 Authorization verified! Retrieved ${teamsCount} teams for ${eventKey}.`,
+      teamsCount,
+      eventKey
+    });
+  } else {
+    return res.status(testRes.status || 400).json({
+      status: 'error',
+      message: testRes.error || `Match 13 API returned HTTP ${testRes.status}`
+    });
+  }
+});
+
 // Event Combined Endpoint: fetches teams ratings, match predictions, and simulations in parallel
 app.get('/api/match13/event/:eventKey', async (req, res) => {
+  const clientKey = extractMatch13Key(req);
   const rawKey = req.params.eventKey || DEFAULT_EVENT_KEY;
   const eventKey = rawKey.toLowerCase().trim();
 
-  const combinedCacheKey = `m13_event_bundle_${eventKey}`;
+  const keySig = clientKey ? `_c_${clientKey.slice(-8)}` : '';
+  const combinedCacheKey = `m13_event_bundle_${eventKey}${keySig}`;
   const cachedBundle = getMatch13Cached(combinedCacheKey);
   if (cachedBundle) {
     return res.json(cachedBundle);
@@ -417,9 +458,9 @@ app.get('/api/match13/event/:eventKey', async (req, res) => {
 
   try {
     const [teamsRes, matchesRes, simRes] = await Promise.allSettled([
-      fetchFromMatch13(`/v1/events/${eventKey}/teams`),
-      fetchFromMatch13(`/v1/events/${eventKey}/matches`),
-      fetchFromMatch13(`/v1/events/${eventKey}/sim`)
+      fetchFromMatch13(`/v1/events/${eventKey}/teams`, clientKey),
+      fetchFromMatch13(`/v1/events/${eventKey}/matches`, clientKey),
+      fetchFromMatch13(`/v1/events/${eventKey}/sim`, clientKey)
     ]);
 
     let teams: any[] = [];
@@ -464,9 +505,10 @@ app.get('/api/match13/event/:eventKey', async (req, res) => {
 
 // Team Season Rating endpoint
 app.get('/api/match13/team/:teamNumber/year/:year', async (req, res) => {
+  const clientKey = extractMatch13Key(req);
   const teamNum = req.params.teamNumber.replace(/\D/g, '');
   const year = req.params.year || '2026';
-  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}`);
+  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}`, clientKey);
   if (result.status === 200) {
     return res.json(result.data);
   }
@@ -475,9 +517,10 @@ app.get('/api/match13/team/:teamNumber/year/:year', async (req, res) => {
 
 // Team Events endpoint
 app.get('/api/match13/team/:teamNumber/year/:year/events', async (req, res) => {
+  const clientKey = extractMatch13Key(req);
   const teamNum = req.params.teamNumber.replace(/\D/g, '');
   const year = req.params.year || '2026';
-  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}/events`);
+  const result = await fetchFromMatch13(`/v1/teams/${teamNum}/years/${year}/events`, clientKey);
   if (result.status === 200) {
     return res.json(result.data);
   }
@@ -486,8 +529,9 @@ app.get('/api/match13/team/:teamNumber/year/:year/events', async (req, res) => {
 
 // Match Prediction endpoint
 app.get('/api/match13/match/:matchKey', async (req, res) => {
+  const clientKey = extractMatch13Key(req);
   const matchKey = req.params.matchKey.trim();
-  const result = await fetchFromMatch13(`/v1/matches/${matchKey}`);
+  const result = await fetchFromMatch13(`/v1/matches/${matchKey}`, clientKey);
   if (result.status === 200) {
     return res.json(result.data);
   }

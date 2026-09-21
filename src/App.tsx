@@ -434,6 +434,10 @@ export default function App() {
       loadTBAData(activeEventKey);
     };
 
+    const handleMatch13KeyChanged = () => {
+      loadTBAData(activeEventKey);
+    };
+
     const handleImpersonationChanged = () => {
       const currentKey = getActiveEventKey();
       setActiveEventKey(currentKey);
@@ -442,12 +446,14 @@ export default function App() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('tbaKeyChanged', handleTBAKeyChanged);
+    window.addEventListener('match13KeyChanged', handleMatch13KeyChanged);
     window.addEventListener('teamImpersonationChanged', handleImpersonationChanged);
 
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('tbaKeyChanged', handleTBAKeyChanged);
+      window.removeEventListener('match13KeyChanged', handleMatch13KeyChanged);
       window.removeEventListener('teamImpersonationChanged', handleImpersonationChanged);
     };
   }, [activeEventKey, loadTBAData]);

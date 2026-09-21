@@ -21,8 +21,39 @@ export type {
 };
 
 const STORAGE_PREFIX = 'match13_event_';
+export const CLIENT_MATCH13_KEY_STORAGE = 'radicubs_client_match13_key';
 export const MATCH13_DISABLED_KEY = 'radicubs_match13_disabled_v1';
 export const LEGACY_STATBOTICS_DISABLED_KEY = 'radicubs_statbotics_disabled_v1';
+
+/**
+ * Gets the custom client-side Match 13 Authorization key if configured by the user.
+ */
+export function getClientMatch13Key(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem(CLIENT_MATCH13_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Sets or removes the custom client-side Match 13 Authorization key.
+ */
+export function setClientMatch13Key(key: string): void {
+  if (typeof window === 'undefined') return;
+  const clean = key.trim().replace(/^Bearer\s+/i, '');
+  try {
+    if (clean) {
+      localStorage.setItem(CLIENT_MATCH13_KEY_STORAGE, clean);
+    } else {
+      localStorage.removeItem(CLIENT_MATCH13_KEY_STORAGE);
+    }
+  } catch (e) {
+    console.warn('Could not save Match 13 key to localStorage:', e);
+  }
+  window.dispatchEvent(new CustomEvent('match13KeyChanged', { detail: { key: clean } }));
+}
 
 /**
  * Checks if Match 13 features have been completely disabled by an admin.
@@ -155,10 +186,12 @@ export function getCachedMatch13Event(eventKey: string): Match13EventPayload | n
 
 /**
  * Fetches real-time Match 13 Expected Points (xP) data, match predictions, and simulations via server-side proxy.
+ * Automatically transmits the user's custom Match 13 Authorization key if configured.
  * Falls back to local storage cache if offline.
  */
 export async function fetchMatch13EventData(
-  eventKey: string
+  eventKey: string,
+  customKey?: string
 ): Promise<Match13EventPayload | null> {
   if (isMatch13Disabled()) {
     return null;
@@ -166,8 +199,18 @@ export async function fetchMatch13EventData(
   const cleanKey = (eventKey || '').trim().toLowerCase();
   if (!cleanKey) return null;
 
+  const clientKey = (customKey !== undefined ? customKey : getClientMatch13Key()).trim();
+
   try {
-    const res = await fetch(`/api/match13/event/${cleanKey}`);
+    const headers: Record<string, string> = {
+      'Accept': 'application/json'
+    };
+    if (clientKey) {
+      headers['X-Match13-Auth-Key'] = clientKey;
+      headers['Authorization'] = `Bearer ${clientKey}`;
+    }
+
+    const res = await fetch(`/api/match13/event/${cleanKey}`, { headers });
     if (res.ok) {
       const data = await res.json();
       const teams: Match13TeamEvent[] = Array.isArray(data.teams) ? data.teams : [];
@@ -203,6 +246,50 @@ export async function fetchMatch13EventData(
   if (cached) return cached;
 
   return null;
+}
+
+/**
+ * Pings the Match 13 API test endpoint to verify if the Authorization key works.
+ */
+export async function testMatch13Ping(
+  eventKey: string = '2026txirv',
+  customKey?: string
+): Promise<{ success: boolean; message: string; data?: any }> {
+  try {
+    const key = (customKey !== undefined ? customKey : getClientMatch13Key()).trim();
+    const headers: Record<string, string> = {
+      'Accept': 'application/json'
+    };
+    if (key) {
+      headers['X-Match13-Auth-Key'] = key;
+      headers['Authorization'] = `Bearer ${key}`;
+    }
+
+    const res = await fetch(`/api/match13/test?eventKey=${encodeURIComponent(eventKey)}`, {
+      headers
+    });
+
+    const data = await res.json().catch(() => null);
+
+    if (res.ok && data?.status === 'ok') {
+      return {
+        success: true,
+        message: data.message || `Match 13 Authorization valid! Connected to event ${eventKey}.`,
+        data
+      };
+    } else {
+      return {
+        success: false,
+        message: data?.message || data?.error || `Match 13 returned HTTP ${res.status}: ${res.statusText}`,
+        data
+      };
+    }
+  } catch (err: any) {
+    return {
+      success: false,
+      message: `Network error contacting Match 13 API: ${err?.message || err}`
+    };
+  }
 }
 
 /**

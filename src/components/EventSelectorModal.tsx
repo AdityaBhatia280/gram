@@ -28,6 +28,7 @@ import {
 } from '../lib/tbaApi';
 import { getActiveHomeTeam } from '../lib/scoutingStore';
 import { sortEventsByDateDesc, setGlobalActiveEvent } from '../lib/globalEventService';
+import { getClientMatch13Key, setClientMatch13Key } from '../lib/match13Api';
 
 interface EventSelectorModalProps {
   isOpen: boolean;
@@ -66,8 +67,11 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [seasonFilter, setSeasonFilter] = useState<'all' | '2026' | '2025' | '2024' | '2023'>('all');
   const [showKeyConfig, setShowKeyConfig] = useState<boolean>(false);
+  const [keyConfigTab, setKeyConfigTab] = useState<'tba' | 'match13'>('tba');
   const [clientKeyInput, setClientKeyInput] = useState<string>(() => getClientTBAKey());
+  const [match13KeyInput, setMatch13KeyInput] = useState<string>(() => getClientMatch13Key());
   const [savedKeyMsg, setSavedKeyMsg] = useState<string | null>(null);
+  const [savedMatch13KeyMsg, setSavedMatch13KeyMsg] = useState<string | null>(null);
   const [permissionNotice, setPermissionNotice] = useState<string | null>(null);
 
   const handleSaveClientKey = (e: React.FormEvent) => {
@@ -76,6 +80,13 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
     setSavedKeyMsg(clientKeyInput.trim() ? 'Direct Client TBA API Key applied!' : 'Client key cleared. Using server proxy.');
     setTimeout(() => setSavedKeyMsg(null), 3000);
     loadEvents();
+  };
+
+  const handleSaveMatch13Key = (e: React.FormEvent) => {
+    e.preventDefault();
+    setClientMatch13Key(match13KeyInput);
+    setSavedMatch13KeyMsg(match13KeyInput.trim() ? 'Match 13 Authorization Key applied!' : 'Match 13 key cleared. Using server default.');
+    setTimeout(() => setSavedMatch13KeyMsg(null), 3000);
   };
 
   useEffect(() => {
@@ -331,55 +342,140 @@ export const EventSelectorModal: React.FC<EventSelectorModalProps> = ({
               </a>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowKeyConfig(!showKeyConfig)}
-              className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1 font-mono text-[10px] cursor-pointer"
-            >
-              <Key className="w-3 h-3" />
-              <span>{getClientTBAKey() ? 'Client Key: Active' : 'Configure TBA Key'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowKeyConfig(!showKeyConfig)}
+                className="text-[#68736D] hover:text-[#174A3A] dark:hover:text-[#A8C7B8] flex items-center gap-1.5 font-mono text-[10px] cursor-pointer px-2 py-1 rounded bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E]"
+              >
+                <Key className="w-3 h-3 text-[#174A3A] dark:text-[#A8C7B8]" />
+                <span>API Keys</span>
+                <span className={`px-1 py-0.2 rounded text-[9px] ${getClientTBAKey() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
+                  TBA: {getClientTBAKey() ? 'Custom' : 'Proxy'}
+                </span>
+                <span className={`px-1 py-0.2 rounded text-[9px] ${getClientMatch13Key() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'}`}>
+                  M13: {getClientMatch13Key() ? 'Custom' : 'Default'}
+                </span>
+              </button>
+            </div>
           </div>
 
-          {/* Expandable Client TBA Auth Key Drawer */}
+          {/* Expandable Client API Keys Drawer (TBA & Match 13) */}
           {showKeyConfig && (
-            <div className="p-2.5 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2">
-              <div className="text-[11px] text-[#68736D]">
-                Enter your optional read key from <a href="https://www.thebluealliance.com/account" target="_blank" rel="noreferrer" className="text-[#174A3A] dark:text-[#A8C7B8] underline">thebluealliance.com/account</a> to query TBA directly from your browser. Leave blank to use server proxy.
-              </div>
-              <form onSubmit={handleSaveClientKey} className="flex gap-1.5">
-                <input
-                  type="password"
-                  value={clientKeyInput}
-                  onChange={(e) => setClientKeyInput(e.target.value)}
-                  placeholder="Paste X-TBA-Auth-Key..."
-                  className="flex-1 px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
-                />
+            <div className="p-3 rounded-lg bg-[#F7F6F2] dark:bg-[#1E2422] border border-[#E3E4DF] dark:border-[#29312E] space-y-2.5">
+              {/* Tab Selector */}
+              <div className="flex items-center gap-1 border-b border-[#E3E4DF] dark:border-[#29312E] pb-2">
                 <button
-                  type="submit"
-                  className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setKeyConfigTab('tba')}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    keyConfigTab === 'tba'
+                      ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs border border-[#E3E4DF] dark:border-[#29312E]'
+                      : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+                  }`}
                 >
-                  Save
+                  <span>The Blue Alliance</span>
+                  {getClientTBAKey() && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
                 </button>
-                {clientKeyInput && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClientKeyInput('');
-                      setClientTBAKey('');
-                      setSavedKeyMsg('Client key removed.');
-                      setTimeout(() => setSavedKeyMsg(null), 3000);
-                      loadEvents();
-                    }}
-                    className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
-              </form>
-              {savedKeyMsg && (
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
-                  ✓ {savedKeyMsg}
+
+                <button
+                  type="button"
+                  onClick={() => setKeyConfigTab('match13')}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md font-mono transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    keyConfigTab === 'match13'
+                      ? 'bg-white dark:bg-[#181D1B] text-[#174A3A] dark:text-[#A8C7B8] shadow-xs border border-[#E3E4DF] dark:border-[#29312E]'
+                      : 'text-[#68736D] hover:text-[#1F2522] dark:hover:text-[#E7ECE9]'
+                  }`}
+                >
+                  <span>Match 13 (xP)</span>
+                  {getClientMatch13Key() && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                </button>
+              </div>
+
+              {/* TBA Key Config Tab */}
+              {keyConfigTab === 'tba' && (
+                <div className="space-y-2">
+                  <div className="text-[11px] text-[#68736D]">
+                    Enter your optional read key from <a href="https://www.thebluealliance.com/account" target="_blank" rel="noreferrer" className="text-[#174A3A] dark:text-[#A8C7B8] underline">thebluealliance.com/account</a> to query TBA directly from your browser. Leave blank to use server proxy.
+                  </div>
+                  <form onSubmit={handleSaveClientKey} className="flex gap-1.5">
+                    <input
+                      type="password"
+                      value={clientKeyInput}
+                      onChange={(e) => setClientKeyInput(e.target.value)}
+                      placeholder="Paste X-TBA-Auth-Key..."
+                      className="flex-1 px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
+                    >
+                      Save
+                    </button>
+                    {clientKeyInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClientKeyInput('');
+                          setClientTBAKey('');
+                          setSavedKeyMsg('Client TBA key removed.');
+                          setTimeout(() => setSavedKeyMsg(null), 3000);
+                          loadEvents();
+                        }}
+                        className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 dark:hover:bg-[#2A332F] cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </form>
+                  {savedKeyMsg && (
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                      ✓ {savedKeyMsg}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Match 13 Key Config Tab */}
+              {keyConfigTab === 'match13' && (
+                <div className="space-y-2">
+                  <div className="text-[11px] text-[#68736D]">
+                    Enter your Match 13 Bearer / Authorization key to power team Expected Points (xP), telemetry breakdowns, and simulation win probabilities. Leave blank to default to server configuration.
+                  </div>
+                  <form onSubmit={handleSaveMatch13Key} className="flex gap-1.5">
+                    <input
+                      type="password"
+                      value={match13KeyInput}
+                      onChange={(e) => setMatch13KeyInput(e.target.value)}
+                      placeholder="Paste Match 13 Authorization key..."
+                      className="flex-1 px-2.5 py-1 text-xs rounded border border-[#E3E4DF] dark:border-[#29312E] bg-white dark:bg-[#181D1B] font-mono text-[#1F2522] dark:text-[#E7ECE9]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1 rounded bg-[#174A3A] text-white text-xs font-medium hover:bg-[#133E31] transition-colors cursor-pointer"
+                    >
+                      Save
+                    </button>
+                    {match13KeyInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMatch13KeyInput('');
+                          setClientMatch13Key('');
+                          setSavedMatch13KeyMsg('Match 13 key removed. Using server configuration.');
+                          setTimeout(() => setSavedMatch13KeyMsg(null), 3000);
+                        }}
+                        className="px-2 py-1 rounded border border-[#E3E4DF] dark:border-[#29312E] text-xs text-[#68736D] hover:bg-stone-200 dark:hover:bg-[#2A332F] cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </form>
+                  {savedMatch13KeyMsg && (
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                      ✓ {savedMatch13KeyMsg}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
