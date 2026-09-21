@@ -32,6 +32,7 @@ import {
   requestGeminiAudioAnalysis,
   saveLocalRecordingMetadata 
 } from '../../lib/audioRecordingStore';
+import { getUserSettings } from '../../lib/userSettingsStore';
 
 interface StrategyAudioListModalProps {
   isOpen: boolean;
@@ -113,6 +114,12 @@ export const StrategyAudioListModal: React.FC<StrategyAudioListModalProps> = ({
     setCurrentTime(0);
 
     if (audioRef.current) {
+      const settings = getUserSettings();
+      if (typeof (audioRef.current as any).setSinkId === 'function' && settings.audioOutputDeviceId && settings.audioOutputDeviceId !== 'default') {
+        (audioRef.current as any).setSinkId(settings.audioOutputDeviceId).catch(() => {});
+      }
+      audioRef.current.volume = Math.min(1, Math.max(0, settings.soundVolume / 100));
+
       audioRef.current.src = url;
       audioRef.current.playbackRate = playbackRate;
       audioRef.current.load();

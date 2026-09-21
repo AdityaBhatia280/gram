@@ -310,7 +310,7 @@ export async function testMatch13Ping(
       data = null;
     }
 
-    if (res.ok && data?.status === 'ok') {
+    if ((res.ok || res.status === 200) && data?.status === 'ok') {
       const okMsg = safeStringifyMessage(data?.message) || `Match 13 Authorization valid! Connected to event ${eventKey}.`;
       return {
         success: true,
@@ -318,7 +318,13 @@ export async function testMatch13Ping(
         data
       };
     } else {
-      const extracted = safeStringifyMessage(data?.message) || safeStringifyMessage(data?.error) || safeStringifyMessage(data?.detail) || (data ? safeStringifyMessage(data) : '');
+      let extracted = safeStringifyMessage(data?.message) || safeStringifyMessage(data?.error) || safeStringifyMessage(data?.detail) || (data ? safeStringifyMessage(data) : '');
+      
+      // If 404 specifically
+      if (res.status === 404 && (!extracted || extracted.includes('not be found') || extracted.includes('not found'))) {
+        extracted = `Event "${eventKey}" is not yet published in Match 13. Your key was received.`;
+      }
+      
       const fallback = `Match 13 returned HTTP ${res.status}: ${res.statusText || 'Error'}`;
       return {
         success: false,

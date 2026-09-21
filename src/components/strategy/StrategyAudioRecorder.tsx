@@ -27,6 +27,7 @@ import {
   getPlayableAudioUrl,
   requestGeminiAudioAnalysis 
 } from '../../lib/audioRecordingStore';
+import { getUserSettings } from '../../lib/userSettingsStore';
 
 interface StrategyAudioRecorderProps {
   matchNumber: string;
@@ -164,12 +165,19 @@ export const StrategyAudioRecorder: React.FC<StrategyAudioRecorderProps> = ({
     }
 
     try {
+      const userSettings = getUserSettings();
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation: userSettings.micEchoCancellation,
+        noiseSuppression: userSettings.micNoiseSuppression,
+        autoGainControl: true
+      };
+
+      if (userSettings.audioInputDeviceId && userSettings.audioInputDeviceId !== 'default') {
+        audioConstraints.deviceId = { exact: userSettings.audioInputDeviceId };
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ 
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        } 
+        audio: audioConstraints 
       });
 
       // Find best supported mimeType
@@ -298,6 +306,12 @@ export const StrategyAudioRecorder: React.FC<StrategyAudioRecorderProps> = ({
       previewAudioRef.current.pause();
       setIsPlayingPreview(false);
     } else {
+      const settings = getUserSettings();
+      if (typeof (previewAudioRef.current as any).setSinkId === 'function' && settings.audioOutputDeviceId && settings.audioOutputDeviceId !== 'default') {
+        (previewAudioRef.current as any).setSinkId(settings.audioOutputDeviceId).catch(() => {});
+      }
+      previewAudioRef.current.volume = Math.min(1, Math.max(0, settings.soundVolume / 100));
+
       previewAudioRef.current.play().then(() => {
         setIsPlayingPreview(true);
       }).catch(err => {

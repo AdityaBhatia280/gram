@@ -656,3 +656,22 @@ export async function fetchEventAvatars(eventKey: string): Promise<Record<string
   return {};
 }
 
+/**
+ * Clears cached TBA and API event data from local storage
+ */
+export function clearTbaCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('tba_') || k.startsWith('radicubs_tba_') || k.startsWith('statbotics_') || k.startsWith('match13_'))) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch (e) {
+    console.warn('Failed clearing cache:', e);
+  }
+}
+

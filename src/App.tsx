@@ -19,6 +19,7 @@ import { TeamDetailModal } from './components/TeamDetailModal';
 import { LoginPage } from './components/LoginPage';
 import { PendingApprovalView } from './components/PendingApprovalView';
 import { AdminPermissionsModal } from './components/AdminPermissionsModal';
+import { UserSettingsModal } from './components/UserSettingsModal';
 import { 
   ScoutingRecord, 
   TBATeam, 
@@ -77,6 +78,7 @@ export default function App() {
   // Admin Pending Users tracking
   const [pendingUsersCount, setPendingUsersCount] = useState<number>(0);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [isEventSelectorOpen, setIsEventSelectorOpen] = useState<boolean>(false);
 
   const [currentView, setCurrentView] = useState<'scout' | 'dashboard' | 'strategy-board' | 'pit' | 'picklists'>(() => {
@@ -724,6 +726,7 @@ export default function App() {
         user={appUser}
         onSignOut={handleSignOut}
         onOpenAdminModal={() => setIsAdminModalOpen(true)}
+        onOpenSettings={() => setIsSettingsModalOpen(true)}
         pendingUsersCount={pendingUsersCount}
         onOpenEventSelector={() => setIsEventSelectorOpen(true)}
         activeEventKey={activeEventKey}
@@ -904,6 +907,17 @@ export default function App() {
           }}
         />
       )}
+
+      {/* User Settings Modal */}
+      <UserSettingsModal
+        isOpen={isSettingsModalOpen}
+        onClose={() => setIsSettingsModalOpen(false)}
+        user={appUser}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        onSignOut={handleSignOut}
+        onOpenAdminModal={() => setIsAdminModalOpen(true)}
+      />
 
     </div>
   );

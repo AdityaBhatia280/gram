@@ -15,7 +15,8 @@ import {
   X,
   Layers,
   Sparkles,
-  Lock
+  Lock,
+  Settings
 } from 'lucide-react';
 import { getActiveEventKey } from '../lib/tbaApi';
 import { AppUser, ROLE_PERMISSIONS, isPrimaryAdmin } from '../types';
@@ -31,6 +32,7 @@ interface NavbarProps {
   user: AppUser;
   onSignOut: () => void;
   onOpenAdminModal?: () => void;
+  onOpenSettings?: () => void;
   pendingUsersCount?: number;
   onOpenEventSelector?: () => void;
   activeEventKey?: string;
@@ -56,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   user,
   onSignOut,
   onOpenAdminModal,
+  onOpenSettings,
   pendingUsersCount = 0,
   onOpenEventSelector,
   activeEventKey: activeEventKeyProp,
@@ -77,6 +80,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [impersonatedTeam, setImpersonatedTeamState] = useState<string | null>(getImpersonatedTeam());
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
+  const profileMenuRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    if (isProfileMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isProfileMenuOpen]);
 
   useEffect(() => {
     const handleImpChange = () => {
@@ -373,6 +390,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
+          {/* Settings Button */}
+          <button
+            id="navbar-settings-btn"
+            onClick={onOpenSettings}
+            title="Settings & Audio Preferences"
+            className="w-8 h-8 rounded-full border border-[#d6d6d6]/60 dark:border-white/10 bg-white dark:bg-[#2c2c2e] text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-[#f5f5f7] dark:hover:bg-[#38383a] transition-all flex items-center justify-center shadow-xs cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+
           {/* Theme Toggle */}
           <button
             id="theme-toggle-btn"
@@ -386,22 +413,102 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Divider */}
           <div className="h-4 w-px bg-[#d6d6d6]/60 dark:border-white/10 mx-0.5" />
 
-          {/* User Profile & Sign Out */}
-          <div className="flex items-center gap-1.5">
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={user.displayName}
-                className="w-7 h-7 rounded-full object-cover border border-[#d6d6d6]/60 dark:border-white/10 shadow-xs"
-                referrerPolicy="no-referrer"
-                title={`${user.displayName} (${user.email})`}
-              />
-            ) : (
-              <div 
-                className="w-7 h-7 rounded-full bg-[#0071e3] text-white font-medium text-xs flex items-center justify-center shadow-xs"
-                title={`${user.displayName} (${user.email})`}
-              >
-                {user.displayName.charAt(0).toUpperCase()}
+          {/* User Profile & Dropdown Menu */}
+          <div className="relative flex items-center" ref={profileMenuRef}>
+            <button
+              id="navbar-profile-btn"
+              onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+              className="flex items-center gap-1.5 p-0.5 rounded-full hover:ring-2 hover:ring-[#0071e3]/30 transition-all cursor-pointer focus:outline-none"
+              title={`${user.displayName} (${user.email}) • Click for Profile & Settings`}
+            >
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName}
+                  className="w-7 h-7 rounded-full object-cover border border-[#d6d6d6]/60 dark:border-white/10 shadow-xs"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div 
+                  className="w-7 h-7 rounded-full bg-[#0071e3] text-white font-medium text-xs flex items-center justify-center shadow-xs"
+                >
+                  {user.displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </button>
+
+            {/* Profile Dropdown Popover */}
+            {isProfileMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-[#1d1d1f] rounded-[22px] border border-[#d6d6d6]/70 dark:border-white/10 shadow-xl py-2 z-50 animate-in fade-in duration-150">
+                {/* User Identity Header */}
+                <div className="px-4 py-2.5 border-b border-[#d6d6d6]/40 dark:border-white/5">
+                  <div className="text-xs font-bold text-[#1d1d1f] dark:text-white truncate">
+                    {user.displayName}
+                  </div>
+                  <div className="text-[11px] text-[#707070] dark:text-[#a1a1a6] truncate">
+                    {user.email}
+                  </div>
+                  <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#0071e3]/10 text-[#0071e3]">
+                    <span>Role: {user.role.toUpperCase()}</span>
+                  </div>
+                </div>
+
+                {/* Menu Items */}
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      onOpenSettings?.();
+                    }}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-[#0071e3]" />
+                    <span>Settings & Audio</span>
+                  </button>
+
+                  {(user.role === 'admin' || user.role === 'captain') && onOpenAdminModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        onOpenAdminModal();
+                      }}
+                      className="w-full px-4 py-2 text-left text-xs font-medium text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-[#ff9500]" />
+                      <span>Admin Console</span>
+                    </button>
+                  )}
+
+                  {onOpenEventSelector && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        onOpenEventSelector();
+                      }}
+                      className="w-full px-4 py-2 text-left text-xs font-medium text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/5 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#34c759]" />
+                      <span>Change Active Event</span>
+                    </button>
+                  )}
+
+                  <div className="h-px bg-[#d6d6d6]/40 dark:border-white/5 my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      onSignOut();
+                    }}
+                    className="w-full px-4 py-2 text-left text-xs font-medium text-[#ff3b30] hover:bg-[#ff3b30]/10 flex items-center gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -409,7 +516,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="navbar-signout-btn"
               onClick={onSignOut}
               title="Sign Out"
-              className="w-8 h-8 rounded-full text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-[#e8e8ed] dark:hover:bg-white/10 transition-all flex items-center justify-center cursor-pointer"
+              className="ml-1 w-8 h-8 rounded-full text-[#707070] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white hover:bg-[#e8e8ed] dark:hover:bg-white/10 transition-all flex items-center justify-center cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
